@@ -480,8 +480,10 @@ serializer changes it back into XML.
 }
 ```
 
-`warnings` contains one message for each item that the parser ignored. The
-page does not show these messages. To read them, call the API:
+`warnings` contains one message for each ignored view, element or property.
+It does not contain a message for ignored blocks directly below `<theme>`,
+such as `<include>` and `<variant>`. The page does not show these messages. To
+read them, call the API:
 
 ```bash
 curl -F "file=@theme.xml" http://localhost:8000/theme/parse
