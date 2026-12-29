@@ -1,307 +1,568 @@
-# ES-DE Theme Editor — item 1 (editor)
+# ESTh: ES-DE Theme Editor
 
-Esboço inicial. Escopo: editar visualmente `pos`/`size`/`origin` de
-elementos de tema ES-DE (carousel, image, text) com import/export de
-`theme.xml`, sem depender do binário do ES-DE para o preview (preview
-aproximado, conforme decidido).
+ESTh is a visual editor for ES-DE themes. You open a theme file, move and
+resize the parts of the screen with the mouse, and save the file again.
+You do not need ES-DE on your computer to use ESTh.
 
-## Arquitetura
+![The ESTh window: toolbar at the top, canvas in the center, Inspector on the right](docs/images/editor.png)
 
+> **Status:** ESTh is under development. The preview is approximate. Some
+> theme functions are not supported, and an export does not keep them. Read
+> [Limits](#limits) before you edit a theme that you want to keep.
+
+## Contents
+
+- [What problem ESTh solves](#what-problem-esth-solves)
+- [Words that you must know](#words-that-you-must-know)
+- [Install and start](#install-and-start)
+- [First theme in 10 minutes](#first-theme-in-10-minutes)
+- [The screen](#the-screen)
+- [How position and size operate](#how-position-and-size-operate)
+- [Edit a theme that exists](#edit-a-theme-that-exists)
+- [Colors and variables](#colors-and-variables)
+- [Supported elements](#supported-elements)
+- [Where ESTh keeps your work](#where-esth-keeps-your-work)
+- [Limits](#limits)
+- [Problems and solutions](#problems-and-solutions)
+- [For developers](#for-developers)
+
+## What problem ESTh solves
+
+ES-DE (EmulationStation Desktop Edition) is a program that shows a collection
+of retro games and starts them. A **theme** controls how ES-DE looks: the
+images, the text, the colors and the position of each item.
+
+A theme is a set of XML text files. To move an image, you usually change
+numbers in a file, start ES-DE, look at the result, and do it again. ESTh
+replaces that cycle with a picture that you can edit directly.
+
+```mermaid
+flowchart LR
+    A[theme.xml] -->|Import| B[ESTh]
+    I[Theme images] -->|Import| B
+    B --> C[Move, resize, change properties]
+    C --> B
+    B -->|Export| D[New theme.xml]
+    D -->|You copy it to the theme folder| E[ES-DE]
 ```
-theme.xml  ⇄  backend (parser.py / serializer.py)  ⇄  modelo interno (JSON)  ⇄  frontend (canvas + inspector)
+
+ESTh does not run games, does not read your game collection, and does not
+write to your theme folder. The export is a file that your browser downloads.
+
+## Words that you must know
+
+| Word | Meaning |
+|---|---|
+| **Theme** | A folder of XML files, images and fonts that controls how ES-DE looks. |
+| **`theme.xml`** | The primary file of a theme. |
+| **View** | One screen of ES-DE. `system` is the screen where you select a console. `gamelist` is the screen where you select a game. |
+| **Element** | One item in a view, for example an image or a text. |
+| **Property** | One setting of an element, for example `pos` or `color`. |
+| **Asset** | An image file that the theme uses. |
+| **Variable** | A name that represents a value. The theme writes `${gameNameColor}` and ES-DE replaces it with the value. |
+| **Color scheme** | A set of variable values, for example "Dark" or "Light". |
+| **Canvas** | The area of ESTh that shows the view. |
+| **Inspector** | The panel on the right that shows the properties of the selected element. |
+
+## Install and start
+
+ESTh has two programs. The **backend** reads and writes the XML files. The
+**frontend** is the page that you see in the browser. The two programs must
+operate at the same time.
+
+### Before you start
+
+Install these programs:
+
+- Git
+- Python 3.10 or later
+- Node.js 22.22.2 or a later 22 version (npm comes with it)
+
+ESTh was last tested with Python 3.13 and Node.js 22.24.
+
+### Step 1: Get the files
+
+```bash
+git clone https://github.com/RtaSistemas/ESTh.git
+cd ESTh
 ```
 
-- **backend/** — Python + FastAPI. Fonte da verdade do schema
-  (`app/schema/es_de_elements.py`, baseado no `THEMES-DEV.md` do ES-DE e no
-  tema Iconic como referência). Contém parser (XML → modelo), serializer
-  (modelo → XML) e `geometry.py`, que aplica o mesmo princípio de precisão
-  geométrica usado no Box3D (conversão normalizado↔pixel ancorada em uma
-  resolução de referência, hoje Full HD / 16:9).
-- **frontend/** — React + Vite + TypeScript + `react-konva` para o canvas
-  interativo (seleção, drag). O Inspector de propriedades é **dirigido pelo
-  schema** vindo de `GET /schema` — não tem conhecimento hardcoded de
-  "carousel" ou "text", só sabe ler `PropertyDef` e escolher o input certo
-  pelo tipo. Isso é a "estrutura dinâmica" combinada: novos elementos ou
-  propriedades entram editando só o schema Python.
+### Step 2: Start the backend
 
-## Rodada 2 — renderização real + colorScheme
+In the first terminal, on Linux or macOS:
 
-- **Canvas renderiza conteúdo real**: `image` carrega o PNG/JPG de fato
-  (via `KonvaImage`); `text` desenha o texto real com fonte/alinhamento.
-  Falha ao resolver o asset (path não encontrado no mapa importado) cai de
-  volta pro placeholder colorido — nunca quebra o preview.
-- **`capabilities.xml`**: `POST /capabilities/parse` extrai as
-  `<colorScheme>` declaradas. O frontend popula um seletor no header.
-- **Variáveis por colorScheme**: `POST /variables/parse` lê um arquivo de
-  variáveis (padrão usado pelo Iconic: um arquivo por esquema) e devolve o
-  dict nome→valor. Propriedades `COLOR`/`PATH` cujo valor é uma referência
-  `${nomeDaVariavel}` são resolvidas **apenas para exibição** no canvas — o
-  modelo/XML mantém a referência intacta, preservando a autoria do tema.
-- **Importação de pasta de assets**: input com `webkitdirectory` monta um
-  mapa `path do XML → objectURL local`, usado para resolver `image.path`.
-- **Bug corrigido nesta rodada**: o canvas desenhava na ordem do array do
-  modelo, ignorando `zIndex` — elementos com zIndex maior podiam ficar
-  escondidos atrás de elementos com zIndex menor. Corrigido: os elementos
-  são ordenados por `zIndex` antes de desenhar.
-
-Validado com asset PNG sintético + `capabilities.xml`/variables de teste:
-imagem real substituiu o placeholder e a cor do texto mudou de cinza
-(variável não resolvida) para o valor real da colorScheme importada.
-
-## Rodada 3 — expansão de escopo (mais elementos, add/delete, undo/redo)
-
-- **7 novos elementos no schema**: `grid`, `textlist` (primários), `video`,
-  `badges`, `rating`, `datetime`, `gamelistinfo` (secundários) — total de
-  10 elementos suportados. Ver nota de precisão no topo de
-  `es_de_elements.py`: `carousel`/`image`/`text` foram cruzados contra o
-  THEMES-DEV.md; os 7 novos seguem o mesmo padrão estrutural mas são um
-  subconjunto de melhor esforço, vale revalidar antes de expandir mais.
-- **Adicionar/remover elemento pela UI**: antes só dava para editar o que
-  vinha de um `theme.xml` importado — agora dá para criar um tema do zero.
-  O tipo de elemento oferecido já é filtrado pela `view` atual e a regra de
-  "só um elemento primário por view" (schema `instancesPerView: single`) é
-  reforçada na UI.
-- **Undo/redo**: pilha de snapshots do modelo com ponteiro; qualquer
-  mudança efetiva (mover, editar propriedade, adicionar, remover, importar)
-  empilha um novo snapshot.
-- **Bug corrigido**: rótulo de identificação (`tipo:nome`) se misturava
-  visualmente com o conteúdo real desenhado por baixo. Agora tem uma barra
-  de fundo sólido semi-transparente.
-- **Bug corrigido**: botão "Remover selecionado" ficava habilitado mesmo
-  sem seleção válida depois de um undo (índice ficava "órfão" apontando
-  para fora do array). Corrigido: o estado do botão agora depende do
-  elemento resolvido, não do índice bruto.
-
-Validado de ponta a ponta via Chromium headless: schema com 10 elementos
-confirmado no `/schema`, adicionar elemento → aparece selecionado com
-valores default do schema → desfazer remove → refazer restaura.
-
-## Rodada 4 — reforma visual, preview estático, persistência, resize, testes
-
-- **Design system em CSS** (`frontend/src/styles.css`): toolbar/botões/
-  inputs consistentes no lugar de estilo inline ad-hoc, viewport com fundo
-  quadriculado, rótulos de elemento como tags flutuantes acima da caixa
-  (antes cobriam o conteúdo real desenhado por baixo).
-- **Esquema de cores por papel**: header/toolbar/sidebar do app usam papéis
-  ($surface/$primary/$primary-darken-2/$panel) com hex validados por
-  contraste contra cada fundo; a paleta categórica do canvas (itens de
-  carousel/grid, placeholders de elemento) foi reduzida a só os tons que
-  passam num piso de contraste de 3:1 contra `--bg-canvas`, sem cores
-  arbitrárias.
-- **Preview estático de `carousel`/`grid`/`textlist`**: em vez do
-  retângulo placeholder único, calcula e desenha itens de exemplo a
-  partir de `itemSize`/`itemScale`/`itemSpacing`/`rows`/`columns`/
-  `maxItemCount` — só posição/exibição, sem navegação ou item-ativo real.
-- **Persistência de projeto** (`frontend/src/persistence.ts`): modelo,
-  view, colorScheme selecionada e variáveis salvam no `localStorage`
-  (debounce de 400ms) e restauram ao recarregar a página. Botão "Novo
-  tema" descarta o projeto salvo (e os assets, ver abaixo).
-- **Resize por arraste**: 4 handles nos cantos do elemento selecionado,
-  com feedback visual ao vivo durante o arraste (`geometry.ts` ganhou
-  `boxToPosAndSize`, inverso de `resolveElementBox` quando pos e size
-  mudam juntos).
-- **Suíte de testes no backend** (`backend/tests/`, pytest): parser,
-  serializer (com round-trip completo), geometry, capabilities,
-  variables, schema e os endpoints da API — 35 testes.
-- **Multi-seleção**: shift-clique adiciona/remove elemento da seleção;
-  arrastar qualquer um dos selecionados move o grupo inteiro preservando
-  a posição relativa entre eles; botões de alinhar (esquerda/topo/centro
-  horizontal/centro vertical) na toolbar quando >= 2 selecionados;
-  remover selecionados apaga todos de uma vez. Handles de resize
-  operam sobre a caixa delimitadora de todos os selecionados — cada
-  elemento escala proporcionalmente à sua posição/tamanho relativos
-  dentro do grupo (1 elemento é só um grupo com fração 100%, sem caso
-  especial), tudo num único snapshot de undo.
-- **Preview estático dos elementos secundários restantes**: `video`
-  mostra o poster (`defaultImagePath`) se resolvido, com um ícone de
-  play decorativo por cima; `rating` desenha 5 estrelas reais (Konva
-  `Star`) tingidas por `color`, preenchidas até uma nota de exemplo;
-  `badges` distribui quadrados de exemplo conforme `direction`/
-  `itemsPerRow`/`itemMargin`; `datetime`/`gamelistinfo` mostram texto
-  real (cor/fonte/alinhamento) com um valor de exemplo fixo —
-  `datetime` não interpreta o `format` (estilo strftime) de verdade.
-- **Persistência de assets** (`frontend/src/assetStorage.ts`): os
-  arquivos importados via pasta agora são salvos num IndexedDB (por
-  path) e recarregados ao abrir a página — antes só o modelo persistia,
-  e imagens caíam pro placeholder após um reload mesmo com o `path`
-  intacto.
-- **Resize de grupo multi-selecionado**: os handles de canto agora
-  funcionam com qualquer número de elementos selecionados, escalando
-  cada um proporcionalmente à caixa delimitadora do grupo.
-- **11º elemento: `helpsystem`** — validado contra um clone real do tema
-  Iconic (CC0, github.com/Siddy212/iconic-es-de). Ao contrário de todo
-  outro elemento, não tem `size` nem `zIndex` no ES-DE real; tem
-  variantes "dimmed" de pos/origin. `sound` ficou de fora de propósito:
-  só existe sob `<view name="all">`, que o modelo interno não
-  representa, e não tem posição visual nenhuma (só `path`) — não se
-  encaixa no schema atual.
-- **Robustez do parser**: testar com o tema Iconic real expôs um
-  `ValueError` não tratado (viraria 500 na API) ao encontrar um valor
-  numérico com variável embutida no meio do token (ex.
-  `0.478${systemNamePos}`, um recurso de variável por dimensão de
-  fontSize que não implementamos). Agora vira `ThemeParseError` limpo
-  (422) — não passou a suportar a variável, só parou de quebrar sem
-  controle. O arquivo real completo do Iconic ainda não importa de
-  ponta a ponta por causa disso; um excerto real (helpsystem + images)
-  virou fixture de teste em `backend/tests/test_parser.py`.
-- **`<label>` vs `<displayName>` em capabilities.xml**: o capabilities.xml
-  real do Iconic (15 colorSchemes) usa `<label>`; nosso parser só lia
-  `<displayName>`, então todo colorScheme caía no fallback (nome cru em
-  vez do rótulo legível). Corrigido pra aceitar os dois (`label` primeiro).
-
-## Cobertura validada contra o tema Iconic (CC0, real)
-
-Baixei um clone do tema pra validar com dado de produção real, não só
-XML sintético. Resumo do que funciona e do que não, com o motivo:
-
-**Funciona:**
-- Parsear a view compartilhada `system,gamelist` de um arquivo de aspect
-  ratio direto (ex. `aspect-ratio-16-9-detailed.xml`): `helpsystem` +
-  `image`s no nível raiz do arquivo.
-- Resolver e renderizar assets reais do tema — PNG e **SVG** (nunca
-  testado antes, só PNG sintético) — via a pasta de assets importada,
-  com `path` literal apontando pro arquivo real.
-- `capabilities.xml` real (15 colorSchemes, `<label>`) — nomes e rótulos
-  corretos após a correção acima.
-
-**Não funciona, e por quê (não é bug pequeno, é escopo não implementado):**
-- **Nenhuma das 11 variantes de gamelist** (Textlist, Carousel, Grid:
-  Boxart, etc.) nem as 8 variações de aspect ratio como opções dentro do
-  app — cada aspect ratio é um arquivo `.xml` separado no tema real (sem
-  suporte a trocar em runtime), e as variantes de gamelist vivem dentro
-  de blocos `<variant>` que o parser não vê (só lê `<view>` filho direto
-  de `<theme>`, e a maioria dos elementos com posição+asset completos no
-  tema real está dentro de algum `<variant>`).
-- ~~`colors.xml` do Iconic não é compatível com `variables.py`~~ —
-  **corrigido na Rodada 5**: `variables.py` agora entende o formato real
-  (múltiplos `<colorScheme name="a,b,c">` com `<variables>` aninhado),
-  casando `scheme_name` contra a lista separada por vírgula.
-- **fontSize (`small`/`medium`/`large`/`x-large`)** como dimensão de
-  variável (`<fontSize name="small"><variables>...) não é lida — é o que
-  causa o achado de robustez acima.
-
-## Rodada 5 — teste de composição completa + defaults reais + variáveis
-
-Rodada disparada por um teste de composição completa: abrir o `theme.xml`
-real do Iconic (não um excerto) inteiro pela UI, com a pasta `_inc/images`
-real (86 arquivos) importada como assets, e ver honestamente o que
-renderiza — sem curar o resultado.
-
-**Resultado ANTES desta rodada:** falha de composição. O canvas virava
-essencialmente um retângulo uniforme (uma única cor de fallback em
-~1640/1600 pontos amostrados, 12 cores distintas no total) porque:
-1. 8 dos 9 elementos por view não tinham `pos`/`size` no XML, e o editor
-   não tinha default nenhum por tipo de elemento — todo mundo caía no
-   mesmo fallback `[0,0]`/`[0.2, 0.1]` hardcoded no Canvas, empilhados uns
-   sobre os outros, indistinguíveis.
-2. Praticamente todo `path`/`color` do tema real é uma variável
-   (`${spacerImage}`, `${backgroundArtPath}`...) e o editor não tinha
-   nenhuma variável carregada nesse fluxo de import, então tudo caía no
-   placeholder genérico mesmo com os assets reais disponíveis.
-3. `clock`/`systemstatus` (2 dos 9 elementos por view) nem existiam no
-   schema — descartados com aviso "elemento ainda não suportado".
-
-**Correções feitas, uma por uma:**
-- **Defaults reais por elemento**, conferidos um a um contra o
-  `THEMES.md` oficial (baixado direto do gitlab.com/es-de/emulationstation-de,
-  não por memória): `carousel`/`grid`/`textlist` cada um com seu
-  `pos`/`size`/`origin` documentado (não uma caixa genérica
-  compartilhada); `badges`/`rating` com `size` mas sem `pos`; `helpsystem`
-  corrigido (valores antigos eram estimados, não conferidos — inclusive
-  `instancesPerView` estava errado como `single`, a doc real diz
-  `unlimited`); `zIndex` de `rating`/`gamelistinfo` corrigido pra `45`
-  (estava `35`/`40`). Elementos sem NENHUM default real no ES-DE
-  (`image`, `video`, `text`, `datetime`, `gamelistinfo`) ficam
-  honestamente sem default nenhum — não é lacuna, é o que o ES-DE real
-  também exige (valor viria de um `<include>`/`<aspectRatio>`).
-- **`clock` e `systemstatus`** adicionados ao schema (elementos especiais,
-  sem `zIndex` próprio, sempre desenham por cima — iguais a `helpsystem`
-  nesse aspecto), com defaults reais da doc.
-- **Resolução de variáveis** ganhou dois caminhos que faltavam:
-  `<variables>` direto sob `<theme>` (variáveis globais do tema, ex:
-  `spacerImage`, fontes) agora é parseado e mesclado com as variáveis da
-  colorScheme selecionada; `variables.py` agora entende o formato real do
-  `colors.xml` do Iconic (múltiplos `<colorScheme name="a,b,c">` com
-  `<variables>` aninhado), não só "um arquivo por esquema"; e
-  `resolveVariable` no frontend agora resolve variável embutida no meio
-  de uma string maior (`./_inc/images/${bgGradient}`), não só a string
-  inteira.
-- **Honestidade visual**: elemento sem `pos` real nenhum (nem do XML, nem
-  de default do schema) não finge mais uma posição — fica escalonado por
-  índice com contorno tracejado sempre visível e rótulo com "· sem pos
-  real", pra nunca ser confundido com a posição real do tema.
-- **Parser mais resiliente**: uma propriedade com valor não interpretável
-  (ex.: `<height>${systemClockSize}</height>` do `clock` real — variável
-  embutida num FLOAT) derrubava a importação do **arquivo inteiro** com
-  422. Agora vira aviso por propriedade e o resto do arquivo continua
-  sendo parseado — achado testando com o `theme.xml` real completo, que
-  só é grande o bastante pra bater nesse caso.
-
-**Resultado DEPOIS, mesmo teste, mesmos arquivos reais:** 56 cores
-distintas amostradas (vs. 12 antes), zero erros 422, o `carousel` da
-`system` view renderiza na posição/tamanho real do ES-DE com os itens de
-preview dentro dela, e o `spacerImage` (`space.png`, um PNG branco 16x16
-real do tema) resolve e renderiza de verdade como asset — não é mais um
-placeholder. Ainda não é uma composição perfeita (a maioria dos elementos
-segue sem `<include>`/`<aspectRatio>`, então vários ficam na área
-escalonada "sem pos real"), mas deixou de ser uma falha de composição:
-dá pra distinguir e editar cada elemento, e o que tem posição real do
-ES-DE aparece na posição real.
-
-## Escopo atual (o que NÃO está incluído ainda)
-
-Deixado para expansão de escopo futura:
-- `<variant>`, `<aspectRatio>`, `<fontSize>`, `<language>`, `<transitions>`
-  — confirmado que o tema Iconic real usa os quatro primeiros
-  pesadamente (ver seção acima)
-- `<include>` (arquivos de tema divididos)
-- `sound` (só existe sob `<view name="all">`, fora do modelo atual)
-- Item ativo/navegação real em `carousel`/`grid`/`textlist` — a rodada 4
-  adicionou um preview estático dos itens (posição/exibição calculada a
-  partir do schema), mas não simula qual item está selecionado nem
-  transições.
-
-## Rodando localmente
-
-Backend:
 ```bash
 cd backend
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
-
-# testes (opcional)
-pip install -r requirements-dev.txt
-pytest -v
 ```
 
-Frontend:
+On Windows (PowerShell), replace the second and third commands with these:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+To make sure that the backend operates, open <http://localhost:8000/schema>.
+You must see JSON text.
+
+### Step 3: Start the frontend
+
+Keep the first terminal open. In a second terminal, from the `ESTh` folder:
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Abra o endereço que o Vite indicar (padrão `http://localhost:5173`). O
-editor carrega um modelo de exemplo (seed) mesmo sem importar um XML, para
-não abrir vazio.
+### Step 4: Open the editor
 
-## Validado neste scaffold
+Open <http://localhost:5173>. The editor shows a small example theme.
 
-- Suíte automatizada no backend (`pytest`, `backend/tests/`): round-trip
-  parser → serializer, geometry, capabilities, variables (incl. formato
-  multi-colorScheme real), schema (defaults reais conferidos contra o
-  THEMES.md) e os endpoints da API — 56 testes.
-- Suíte automatizada no frontend (`vitest`, `frontend/tests/`): geometry.ts
-  (mesmo invariante de round-trip do lado Python), persistence.ts,
-  assetStorage.ts (IndexedDB), resolveVariable (incl. variável embutida)
-  e o Inspector (React Testing Library, cobrindo a escolha de input por
-  `PropType` e o badge por `group`) — 35 testes.
-- `npx tsc -b` e `npx vite build` sem erros.
-- Fluxo end-to-end frontend↔backend com os dois processos no ar,
-  confirmado via Chromium headless (screenshots, seleção, edição de
-  propriedade, resize por arraste, reload com persistência).
+Use this address exactly. The backend accepts requests only from
+`http://localhost:5173`, and the frontend looks for the backend only at
+`http://localhost:8000`.
 
-Não testado ainda: nenhum teste cobre o fluxo real de import de um
-theme.xml de um tema publicado de verdade (só o exemplo do
-THEMES-DEV.md); Canvas.tsx (react-konva) não tem teste automatizado —
-precisaria mockar canvas em jsdom, deixado de fora por ora.
+To stop ESTh, push `Ctrl+C` in each terminal. The next time, do not install
+again. Activate the Python environment, then start `uvicorn` and `npm run dev`.
+
+## First theme in 10 minutes
+
+This procedure uses the example theme that ESTh shows at the first start. If
+you changed it, click **Novo tema** (New theme) first. This deletes the
+current work.
+
+The buttons of the editor are in Portuguese. This README gives the
+translation.
+
+**1. Prepare a small theme folder.** Put any PNG image in it, with the name
+`frame.png`:
+
+```text
+my-theme/
+├── capabilities.xml
+├── colors.xml
+└── core/
+    └── frame.png
+```
+
+Contents of `capabilities.xml`:
+
+```xml
+<themeCapabilities>
+  <colorScheme name="dark">
+    <label>Dark</label>
+  </colorScheme>
+</themeCapabilities>
+```
+
+Contents of `colors.xml`:
+
+```xml
+<theme>
+  <colorScheme name="dark">
+    <variables>
+      <gameNameColor>FFCC00FF</gameNameColor>
+    </variables>
+  </colorScheme>
+</theme>
+```
+
+**2. Load the image.** Click **Importar pasta de assets** (Import assets
+folder) and select the `my-theme` folder. Your image replaces the blue
+rectangle.
+
+**3. Load the color.** Click **Importar capabilities.xml** and select that
+file. A color scheme list and the **Importar variáveis** (Import variables)
+button come into view. Click the button and select `colors.xml`. The text
+"Super Mario World" changes from gray to yellow.
+
+**4. Move an element.** Click the text and drag it. The `pos` values in the
+Inspector change.
+
+**5. Resize an element.** Drag one of the four white squares at the corners.
+
+**6. Add an element.** Select `rating` in the list of types and click
+**+ Adicionar elemento** (Add element). In the Inspector, set `pos` to
+`0.6` and `0.6`. Set `size` to `0.2` and `0.06`. Five stars show.
+
+**7. Correct an error.** Click **↶ Desfazer** (Undo) or **↷ Refazer** (Redo).
+
+**8. Save the result.** Click **Exportar theme.xml** (Export). The browser
+downloads the file. It contains the new element:
+
+```xml
+<rating name="rating1">
+  <pos>0.60000 0.60000</pos>
+  <size>0.20000 0.06000</size>
+  <origin>0.00000 0.00000</origin>
+  <zIndex>45</zIndex>
+  <color>FFFFFFFF</color>
+</rating>
+```
+
+## The screen
+
+### Toolbar
+
+| Button | Function |
+|---|---|
+| `system` / `gamelist` list | Selects the view that you edit. |
+| **Desfazer** / **Refazer** | Undo / redo. |
+| **Novo tema** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
+| Type list and **+ Adicionar elemento** | Adds an element of the selected type to the view. |
+| **Remover selecionado** | Removes the selected elements. |
+| **Esq.** / **Topo** | Aligns the selected elements to the left edge / top edge. |
+| **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
+| **Importar theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
+| **Exportar theme.xml** | Downloads the theme file. |
+| **Importar capabilities.xml** | Loads the list of color schemes. |
+| **Importar variáveis** | Loads the variable values for the selected color scheme. |
+| **Importar pasta de assets** | Loads the images from a folder. |
+
+The align buttons operate when you select two or more elements.
+
+### Canvas
+
+- **Select one element:** click it.
+- **Select more elements:** hold `Shift` and click each element.
+- **Move:** drag an element. If you selected a group, all its elements move.
+- **Resize:** drag a corner. A group keeps its proportions between elements.
+
+Each element has a label with its type and name, for example `image:frame1`.
+
+An element with a **dashed line** and the text `sem pos real` ("no real
+position") has no position in the file that you imported. ESTh puts it near
+the top left corner so that you can select it. That is not its position in
+ES-DE. Drag the element to give it a position.
+
+### Inspector
+
+The Inspector shows all the properties of one selected element. A change has
+an immediate effect on the canvas when the preview supports that property.
+
+## How position and size operate
+
+ES-DE does not use pixels. It uses fractions of the screen, so that a theme
+can operate at different resolutions. `0` is the left or top edge. `1` is the
+right or bottom edge.
+
+| Property | Meaning |
+|---|---|
+| `pos` | The point on the screen where the element goes, as `X Y`. |
+| `size` | The width and height, as fractions of the screen. |
+| `origin` | The point of the element that goes on `pos`. `0 0` is its top left corner. `0.5 0.5` is its center. |
+| `zIndex` | The order of the layers. A higher number goes on top. |
+
+**Example.** An image has `pos` `0.5 0.5`, `size` `0.8 0.8` and `origin`
+`0.5 0.5`. ESTh calculates with a screen of 1920 × 1080 pixels:
+
+- Width: 0.8 × 1920 = 1536 pixels
+- Height: 0.8 × 1080 = 864 pixels
+- Left edge: 0.5 × 1920 − 0.5 × 1536 = 192 pixels
+- Top edge: 0.5 × 1080 − 0.5 × 864 = 108 pixels
+
+The center of the image is at the center of the screen. With `origin` `0 0`,
+the top left corner of the image would be there instead.
+
+The canvas always has the 16:9 shape.
+
+## Edit a theme that exists
+
+> **Caution:** Make a copy of the theme first. The export writes only the data
+> that ESTh supports. It does not write comments, `<include>`, `<variant>`,
+> sounds, or unknown elements and properties. ESTh does not show a message
+> about the data that it ignored. Do not replace the `theme.xml` of a complex
+> theme with an exported file. Copy the values that you need into the
+> original file.
+
+```mermaid
+flowchart TD
+    A[Copy the theme folder] --> B[Import theme.xml]
+    B --> C[Import the assets folder]
+    C --> D{Does the theme have<br/>color schemes?}
+    D -->|Yes| E[Import capabilities.xml,<br/>select a scheme,<br/>import the variables file]
+    D -->|No| F[Edit system and gamelist]
+    E --> F
+    F --> G[Export theme.xml]
+    G --> H[Compare it with the original file]
+    H --> I[Copy the new values into the original]
+    I --> J[Test in ES-DE]
+```
+
+For the assets, select the folder that contains `theme.xml`. ESTh removes the
+name of the selected folder and compares the remaining path with the theme:
+
+| You select | File on the disk | Path that the theme must use |
+|---|---|---|
+| `my-theme` | `my-theme/core/frame.png` | `./core/frame.png` |
+| `core` (incorrect) | `my-theme/core/frame.png` | `./frame.png` |
+
+The export also has these differences from the original file:
+
+- It writes default values that the original file did not contain.
+- It writes a shared view, such as `<view name="system,gamelist">`, as two
+  separate views.
+
+## Colors and variables
+
+A color is a hexadecimal number: `RRGGBB` or `RRGGBBAA`. The last two digits
+are the opacity. `FF` is fully visible and `00` is invisible.
+
+A theme can write a variable in place of a color or a path. ESTh finds the
+value in this sequence:
+
+```mermaid
+flowchart TD
+    A["Value: ${gameNameColor}"] --> B{Is it in the variables<br/>of the selected color scheme?}
+    B -->|Yes| C[Use that value]
+    B -->|No| D{Is it in the variables<br/>block of theme.xml?}
+    D -->|Yes| C
+    D -->|No| E[Show gray text<br/>or a colored rectangle]
+```
+
+ESTh uses the value only for the preview. The exported file keeps
+`${gameNameColor}`. If you select a color in the Inspector, that color
+replaces the variable.
+
+The variables file can have one of two formats:
+
+- One `<variables>` block directly below `<theme>`.
+- One or more `<colorScheme name="...">` blocks, each with its own
+  `<variables>` block. One block can have more than one name, for example
+  `name="dark,dark-blue"`.
+
+Import the variables again for each color scheme that you want to see.
+
+## Supported elements
+
+| Element | Views | Maximum per view | What the preview shows |
+|---|---|---|---|
+| `carousel` | both | 1 | Sample rectangles in a row or column |
+| `grid` | both | 1 | Sample rectangles in a grid |
+| `textlist` | both | 1 | Sample game names |
+| `image` | both | no limit | The real image, if you loaded it |
+| `text` | both | no limit | The real text in a standard font |
+| `video` | `gamelist` | no limit | The image in `defaultImagePath`, and a play symbol |
+| `badges` | `gamelist` | no limit | Sample squares |
+| `rating` | `gamelist` | no limit | Sample stars |
+| `datetime` | `gamelist` | no limit | A sample date |
+| `gamelistinfo` | `gamelist` | no limit | A sample counter |
+| `helpsystem` | both | no limit | A colored rectangle |
+| `clock` | both | no limit | A colored rectangle |
+| `systemstatus` | both | no limit | A colored rectangle |
+
+ESTh supports the properties for position and the most common properties for
+appearance. It does not support all the properties of ES-DE. For the full
+list, refer to the
+[ES-DE theme documentation](https://gitlab.com/es-de/emulationstation-de/-/blob/master/THEMES.md).
+
+## Where ESTh keeps your work
+
+ESTh saves the project automatically in your browser, on your computer. When
+you load the page again, the theme, the color schemes and the images return.
+The undo history does not return.
+
+The project is not in a file until you export it. If you clear the browser
+data, or use a different browser or computer, the project is not there.
+Export frequently.
+
+## Limits
+
+**Theme functions that ESTh does not read:**
+
+- `<include>`: a theme that is divided into more than one file. ESTh reads
+  only the file that you import.
+- `<variant>`, `<aspectRatio>`, `<fontSize>`, `<language>` and
+  `<transitions>`.
+- `<view name="all">` and the `sound` elements.
+- Variables in number properties, such as `<fontSize>${size}</fontSize>`.
+  ESTh ignores the value and uses the default, if there is one.
+- Variables that ES-DE calculates, such as `${system.theme}`.
+- More than one block for the same color scheme in one variables file. ESTh
+  reads only the first block that contains the name.
+
+**Differences between the preview and ES-DE:**
+
+- The preview does not use the theme fonts, `letterCase`, or the `tile`,
+  `color` and `imageCornerRadius` of images.
+- An image fills its box. If the proportions are different, the preview
+  stretches the image.
+- `horizontalWheel` and `verticalWheel` show as a straight line.
+- Lists do not move, and there are no animations.
+- `helpsystem`, `clock` and `systemstatus` always go on top in ES-DE. In the
+  preview, other elements can hide them.
+- An imported element without a `zIndex` goes to layer 0 in the preview.
+
+**Result with a real theme.** The
+[Iconic](https://github.com/Siddy212/iconic-es-de) theme divides its layout
+between `<include>` files. Its `theme.xml` opens without an error, and ESTh
+finds 11 elements in each view. But most of them have no position in that
+file, so the preview does not look like the theme in ES-DE. ESTh ignores
+other data from the file without a message. At this time, ESTh is useful for
+simple themes and for new layouts, not for the full edit of a theme like
+Iconic.
+
+## Problems and solutions
+
+| Problem | Cause | Solution |
+|---|---|---|
+| The page shows "Carregando schema do backend..." and does not continue. | The page cannot connect to the backend. | Start the backend on port 8000. Open the page at `http://localhost:5173`, not `127.0.0.1`. Then load the page again. |
+| `npm run dev` shows port 5174 or a different port. | A different program uses port 5173. | Stop that program and start the frontend again. The backend does not accept other ports. |
+| An image shows as a blue rectangle. | The path in the theme does not match a loaded file, or it contains a variable with no value. | Import the folder that contains `theme.xml`. Compare the `path` property with the file names. |
+| Text is gray. | The color is a variable with no value. | Import `capabilities.xml`, select a scheme, and import the variables file. |
+| A new `rating` element is not visible. | Its default width is 0. ES-DE calculates the width, but ESTh does not. | Set the X value of `size`, for example to `0.2`. |
+| "Falha ao importar o tema" ("The import failed"). | The file is not correct XML, or its first tag is not `<theme>`. | Read the message in the browser console (`F12`) and correct the file. |
+| "Só pode haver um elemento ..." ("There can be only one element ..."). | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
+
+## For developers
+
+### Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser: React + TypeScript"]
+        APP[App.tsx<br/>state, undo, import, export]
+        CAN[Canvas.tsx<br/>preview, drag, resize]
+        INS[Inspector.tsx<br/>properties]
+        STO[(localStorage<br/>IndexedDB)]
+        APP --> CAN
+        APP --> INS
+        APP <--> STO
+    end
+    subgraph Server["Backend: Python + FastAPI"]
+        API[main.py]
+        PAR[parser.py]
+        SER[serializer.py]
+        CFG[capabilities.py<br/>variables.py]
+        SCH[es_de_elements.py<br/>schema]
+        API --> PAR
+        API --> SER
+        API --> CFG
+        API --> SCH
+        PAR --> SCH
+        SER --> SCH
+    end
+    APP <-->|HTTP + JSON| API
+```
+
+The most important rule: **the schema is the only definition of the
+elements.** The file `backend/app/schema/es_de_elements.py` contains each
+element, its properties, types, limits and default values. The parser and the
+serializer read it directly. The Inspector gets it from `GET /schema` and
+selects an input field from the property type.
+
+The backend does not keep data. Each request is independent.
+
+### Internal model
+
+The parser changes `theme.xml` into this JSON. The frontend edits it, and the
+serializer changes it back into XML.
+
+```json
+{
+  "variables": { "spacerImage": "./images/space.png" },
+  "views": {
+    "system": [],
+    "gamelist": [
+      {
+        "type": "image",
+        "name": "frame1",
+        "properties": { "pos": [0.5, 0.5], "size": [0.8, 0.8], "zIndex": 10 }
+      }
+    ]
+  },
+  "warnings": []
+}
+```
+
+`warnings` contains one message for each item that the parser ignored. The
+page does not show these messages. To read them, call the API:
+
+```bash
+curl -F "file=@theme.xml" http://localhost:8000/theme/parse
+```
+
+### API
+
+| Request | Input | Output |
+|---|---|---|
+| `GET /schema` | none | The elements, properties and reference resolution |
+| `POST /theme/parse` | `theme.xml` in the form field `file` | The internal model |
+| `POST /theme/serialize` | The internal model as JSON | `theme.xml` |
+| `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
+| `POST /variables/parse?scheme_name=dark` | The variables file in the form field `file` | The variables of that scheme |
+
+A file that is not correct gives the status code 422 and a message. FastAPI
+also supplies interactive documentation at <http://localhost:8000/docs>.
+
+### Files
+
+```text
+backend/
+├── app/
+│   ├── main.py                    HTTP routes
+│   ├── parser.py                  theme.xml to internal model
+│   ├── serializer.py              internal model to theme.xml
+│   ├── capabilities.py            color scheme list
+│   ├── variables.py               variables of a color scheme
+│   ├── geometry.py                fractions to pixels, and back
+│   └── schema/es_de_elements.py   definition of the elements
+└── tests/
+frontend/
+├── src/
+│   ├── App.tsx                    state and toolbar
+│   ├── components/Canvas.tsx      preview and mouse operations
+│   ├── components/Inspector.tsx   property panel
+│   ├── schema/types.ts            types and variable replacement
+│   ├── geometry.ts                same calculations as geometry.py
+│   ├── persistence.ts             project in localStorage
+│   ├── assetStorage.ts            images in IndexedDB
+│   └── styles.css
+└── tests/
+```
+
+If you change `geometry.py`, make the same change in `geometry.ts`. If you
+change the format of `GET /schema`, change `types.ts` too.
+
+### Add an element or a property
+
+1. Find the element in the
+   [ES-DE documentation](https://gitlab.com/es-de/emulationstation-de/-/blob/master/THEMES.md).
+   Do not use values from memory.
+2. Add an `ElementDef` or a `PropertyDef` in `es_de_elements.py`. For a new
+   element, also add it to `ELEMENTS`.
+3. If ES-DE has no default value for a property, write `default=None`.
+4. Update `backend/tests/test_schema.py`, and the number of elements in
+   `test_main.py`.
+5. Start the backend again. The new item is in the editor.
+6. A new element shows as a rectangle. If you want a better preview, add it to
+   `ElementVisual` in `Canvas.tsx`.
+
+### Tests
+
+```bash
+# Backend, with the Python environment active
+cd backend
+pip install -r requirements-dev.txt
+pytest
+
+# Frontend
+cd frontend
+npm test
+npm run build
+```
+
+`npm run build` also examines the TypeScript types. The canvas has no
+automated test. After you change it, test it in a browser.
+
+`CLAUDE.md` contains the code rules and the commit message format, in
+Portuguese.
+
+## License
+
+This repository does not have a license file.

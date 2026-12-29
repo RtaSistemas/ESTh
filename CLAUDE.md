@@ -9,8 +9,9 @@ edita `pos`/`size`/`origin` e demais propriedades de elementos de tema
 (`carousel`, `image`, `text`, etc.) com import/export de `theme.xml`, sem
 depender do binário do ES-DE para o preview.
 
-Ver `README.md` para o histórico de rodadas e o escopo atual (o que ainda
-não está incluído).
+Ver `README.md` (em inglês simplificado, estilo ASD-STE100, para quem nunca
+viu o sistema) para uso, conceitos e limites. O histórico das rodadas de
+desenvolvimento está no `git log`.
 
 ## Comandos essenciais
 
@@ -41,8 +42,8 @@ Vitest + React Testing Library) cobre geometry.ts (mesmo invariante do
 lado Python), persistence.ts, assetStorage.ts (IndexedDB, via
 fake-indexeddb) e o Inspector (escolha de input por `PropType` — a regra
 central do componente). `tsc -b`/`vite build` e o fluxo end-to-end via
-Chromium headless seguem como validação adicional. Ver "Validado neste
-scaffold" no README para o que já foi coberto.
+Chromium headless seguem como validação adicional. O Canvas não tem teste
+automatizado.
 
 ## Arquitetura
 
@@ -129,7 +130,7 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Escopo atual", para a lista completa
+Ver README.md, seção "Limits", para a lista completa
 (`<variant>`, `<include>`, `sound`, item ativo/navegação real em
 carousel/grid/textlist). `sound` fica de fora de propósito — só existe
 sob `<view name="all">`, que o modelo interno não representa.
