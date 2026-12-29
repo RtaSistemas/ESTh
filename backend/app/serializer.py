@@ -50,6 +50,8 @@ def serialize_theme(model: dict) -> bytes:
                 prop_def = prop_defs_by_name.get(prop_name)
                 if prop_def is None:
                     continue  # não deveria acontecer se o modelo veio do parser/editor
+                if value is None:
+                    continue  # sem valor definido: "None" não é um valor válido no XML
                 prop_node = etree.SubElement(element_node, prop_name)
                 prop_node.text = _format_value(value, prop_def.type)
 

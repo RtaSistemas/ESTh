@@ -111,3 +111,16 @@ def test_serialize_omits_views_with_no_elements():
     xml_bytes = serialize_theme(model)
 
     assert b"<view" not in xml_bytes
+
+
+def test_serialize_skips_properties_without_a_value():
+    # A UI cria o elemento com null nas propriedades sem default no ES-DE.
+    model = {"views": {"gamelist": [
+        {"type": "image", "name": "image1",
+         "properties": {"pos": None, "size": None, "path": None, "zIndex": 30}}
+    ]}}
+
+    [element] = parse_theme_xml(serialize_theme(model))["views"]["gamelist"]
+
+    assert element["properties"]["zIndex"] == 30
+    assert not {"pos", "size", "path"} & element["properties"].keys()
