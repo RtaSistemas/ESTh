@@ -138,13 +138,19 @@ export class Editor {
     return this.expectPixel(x, y, [0, 0, 0, 0]);
   }
 
+  /** Espera o canvas: ele some enquanto o tema de uma pasta é montado. */
+  private async box() {
+    await expect(this.canvas).toBeVisible();
+    return (await this.canvas.boundingBox())!;
+  }
+
   async click(x: number, y: number, modifiers: "Shift"[] = []) {
-    const box = (await this.canvas.boundingBox())!;
+    const box = await this.box();
     await this.canvas.click({ position: { x: x * box.width, y: y * box.height }, modifiers });
   }
 
   async drag(from: [number, number], to: [number, number]) {
-    const box = (await this.canvas.boundingBox())!;
+    const box = await this.box();
     const point = ([x, y]: [number, number]) => [box.x + x * box.width, box.y + y * box.height] as const;
     await this.page.mouse.move(...point(from));
     await this.page.mouse.down();

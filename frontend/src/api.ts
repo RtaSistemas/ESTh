@@ -43,3 +43,7 @@ export function postJson(path: string, body: unknown): Promise<Response> {
 export function folderImageUrl(folder: string, path: string): string {
   return `${API_BASE}/folder/image?${new URLSearchParams({ folder, path })}`;
 }
+
+export function folderFontUrl(folder: string, path: string): string {
+  return `${API_BASE}/folder/font?${new URLSearchParams({ folder, path })}`;
+}

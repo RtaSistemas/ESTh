@@ -22,11 +22,21 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .capabilities import CapabilitiesParseError, parse_capabilities_xml
+from .capabilities import CapabilitiesParseError, parse_capabilities
+from .compose import ComposeError
 from .parser import ThemeParseError, parse_theme_xml
 from .schema.es_de_elements import ELEMENTS, REFERENCE_RESOLUTION
 from .serializer import ThemeSerializeError, serialize_theme
-from .theme_folder import FileChangedError, FolderError, find_image, list_folders, open_theme, save_theme
+from .theme_folder import (
+    FileChangedError,
+    FolderError,
+    find_font,
+    find_image,
+    list_folders,
+    open_theme,
+    preview_theme,
+    save_theme,
+)
 from .variables import VariablesParseError, parse_variables_xml
 
 DEV_SERVER = "http://localhost:5173"
@@ -111,10 +121,10 @@ def serialize(model: dict):
 
 
 @app.post("/capabilities/parse")
-async def parse_capabilities(file: UploadFile):
+async def read_capabilities(file: UploadFile):
     xml_bytes = await file.read()
     try:
-        return {"colorSchemes": parse_capabilities_xml(xml_bytes)}
+        return {"colorSchemes": parse_capabilities(xml_bytes)["colorSchemes"]}
     except CapabilitiesParseError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -131,6 +141,11 @@ async def parse_variables(file: UploadFile, scheme_name: str = ""):
 
 class OpenRequest(BaseModel):
     path: str
+
+
+class PreviewRequest(BaseModel):
+    model: dict
+    options: dict[str, str] = {}
 
 
 class SaveRequest(BaseModel):
@@ -155,6 +170,14 @@ def open_folder(request: OpenRequest):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.post("/folder/preview")
+def preview_folder(request: PreviewRequest):
+    try:
+        return preview_theme(request.model, request.options)
+    except (FolderError, ComposeError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/folder/save")
 def save_folder(request: SaveRequest):
     try:
@@ -168,11 +191,22 @@ def save_folder(request: SaveRequest):
 @app.get("/folder/image")
 def get_image(folder: str, path: str):
     try:
-        image = find_image(folder, path)
+        return _theme_file(find_image(folder, path))
     except FolderError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return FileResponse(image, headers={
-        "Cache-Control": "no-cache",            # a imagem pode mudar no disco
+
+
+@app.get("/folder/font")
+def get_font(folder: str, path: str):
+    try:
+        return _theme_file(find_font(folder, path))
+    except FolderError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _theme_file(file: Path) -> FileResponse:
+    return FileResponse(file, headers={
+        "Cache-Control": "no-cache",            # o arquivo pode mudar no disco
         "X-Content-Type-Options": "nosniff",
         # Um SVG de terceiros pode conter script; aberto direto, ele não roda.
         "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",

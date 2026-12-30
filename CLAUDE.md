@@ -69,13 +69,24 @@ backend/app/
 ├── values.py                    ler/conferir/escrever valores (faixa e enum do schema)
 ├── xml_input.py                 única entrada de XML (recusa DOCTYPE, codificação sem perda)
 ├── geometry.py                  conversão normalizado (0..1) <-> pixel
-├── capabilities.py              parse de capabilities.xml (colorSchemes)
+├── capabilities.py              parse de capabilities.xml (variantes, cores, fontes, proporções)
+├── compose.py                   tema completo, na ordem do ThemeData.cpp (só lê)
+├── systems.py                   sistemas do ES-DE (nome, nome completo, tema)
 ├── variables.py                 parse de arquivo de variáveis por colorScheme
 └── main.py                      rotas FastAPI (/schema, /theme/parse, /theme/serialize, ...)
 
 frontend/src/
 ├── schema/types.ts             tipos espelhando o schema do backend (sincronia manual)
-├── components/Canvas.tsx       canvas react-konva: seleção, drag, renderização real
+├── items.ts                     o que o canvas mostra e o que dá para editar (origem de cada valor)
+├── usePreview.ts                pede o tema completo ao backend a cada mudança
+├── render/elements.ts           desenho e tamanho de cada tipo, com as contas do C++ do ES-DE
+├── render/text.ts               linhas e posição do texto
+├── render/image.ts              tamanho, tile, cor e cantos de imagem
+├── render/color.ts              cores RRGGBBAA
+├── render/sample.ts             jogo de exemplo
+├── render/assets.ts             carrega imagens e fontes
+├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
+├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
 ├── components/FolderDialog.tsx  escolha da pasta do tema
 ├── components/WarningsPanel.tsx avisos da importação
@@ -101,6 +112,15 @@ frontend/src/
   Sempre nesta ordem: conferir se o disco mudou (409), copiar a versão atual
   para `.esth-backup/`, gravar ao lado e trocar com `os.replace`. Caminho vindo
   de fora passa por `_folder`/`_inside`.
+- **Regra de desenho ou de composição vem do C++ do ES-DE**, não de memória nem
+  do THEMES.md sozinho. Depois de mudar `render/` ou `compose.py`, desenhe um
+  tema real e olhe o resultado.
+- **No tema completo, uma edição só vale se a origem do valor é uma `<view>`
+  direta do theme.xml** (`editTarget`, em `items.ts`). As posições do modelo
+  valem para o preview de que vieram: se elementos entraram ou saíram, nada é
+  editável até o próximo.
+- **Elemento novo não grava valores padrão**: `properties` começa vazio, e o
+  desenho completa com o schema (`withDefaults`).
 - **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo
   de um tema na pasta de outro.
 - **O backend recusa pedido de outro site** (Origin e Host, em `main.py`).
@@ -154,8 +174,11 @@ frontend/src/
   e o Canvas desenha esses elementos com contorno tracejado + rótulo
   "sem pos real" (posição escalonada só pra dar algo editável, não a
   posição real do tema). Isso não é bug: é o próprio ES-DE que exige
-  valor explícito ali, tipicamente vindo de um `<include>`/`<aspectRatio>`
-  que este editor ainda não processa.
+  valor explícito ali. No tema completo, sem `pos` é 0 0, como no ES-DE.
+- **`badges` sem `slots` não mostra nada** no ES-DE (visto nas capturas do
+  Iconic).
+- **Em `textlist`, `lineSpacing` muda a distância entre linhas, mas não a altura
+  de cada texto**, que é sempre 1,5 × a fonte.
 - **CORS no backend** está liberado só para `http://localhost:5173`
   (`main.py`). O programa é só para uso local: ele lê e grava pastas do
   usuário, então nunca escutar em outro endereço além de 127.0.0.1.
@@ -167,11 +190,11 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Limits", para a lista completa
-(`<variant>`, `<include>`, `sound`, item ativo/navegação real em
-carousel/grid/textlist). `sound` fica de fora de propósito — só existe
-sob `<view name="all">`, que o modelo interno não representa. O export mantém
-tudo isso; só o preview não mostra.
+Ver README.md, seção "Limits", para a lista completa: editar valores de
+outros arquivos ou de variantes, `<language>`, `animation`, `gameselector` e
+`sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
+existe sob `<view name="all">`, que o modelo interno não representa. O export
+mantém tudo isso; só o preview não mostra.
 
 ## Commits (Conventional Commits)
 

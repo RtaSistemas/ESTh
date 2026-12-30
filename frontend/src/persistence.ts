@@ -9,6 +9,7 @@
 // no placeholder até reimportar a pasta — mesmo comportamento que já
 // existe hoje para um path não resolvido.
 
+import type { PreviewOptions } from "./items";
 import type { ColorSchemeInfo, ThemeModel, ViewName } from "./schema/types";
 
 const STORAGE_KEY = "esth:project:v1";
@@ -21,6 +22,9 @@ export interface PersistedProject {
   variablesByScheme: Record<string, Record<string, string>>;
   // pasta -> versão do theme.xml que o editor abriu ou gravou por último
   revisions?: Record<string, string>;
+  // Tema completo (com os includes) ou só o theme.xml.
+  fullTheme?: boolean;
+  options?: Partial<PreviewOptions>;
 }
 
 function isThemeModel(value: unknown): value is ThemeModel {

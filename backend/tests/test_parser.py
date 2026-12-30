@@ -86,7 +86,7 @@ def test_unsupported_property_generates_warning_and_is_skipped():
       <view name="gamelist">
         <image name="frame1">
           <pos>0 0</pos>
-          <flipHorizontal>true</flipHorizontal>
+          <scrollFadeIn>true</scrollFadeIn>
         </image>
       </view>
     </theme>
@@ -94,9 +94,9 @@ def test_unsupported_property_generates_warning_and_is_skipped():
     model = parse_theme_xml(xml)
 
     [element] = model["views"]["gamelist"]
-    assert "flipHorizontal" not in element["properties"]
+    assert "scrollFadeIn" not in element["properties"]
     assert "pos" in element["properties"]
-    assert any("flipHorizontal" in w for w in model["warnings"])
+    assert any("scrollFadeIn" in w for w in model["warnings"])
 
 
 def test_malformed_xml_raises():

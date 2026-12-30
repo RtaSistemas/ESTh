@@ -1,9 +1,8 @@
 """
-Parser de capabilities.xml (ES-DE).
+Parser de capabilities.xml (ES-DE): o que o usuário pode escolher no tema.
 
-Escopo desta rodada: apenas <colorScheme>. `<variant>`, `<fontSize>`,
-`<aspectRatio>`, `<language>`, `<transitions>` seguem fora do escopo,
-mesma decisão registrada para o item 1 do editor.
+`<language>`, `<transitions>` e os gatilhos de variante não mudam o que o
+preview mostra e ficam de fora.
 """
 
 from .xml_input import XmlInputError, parse_root
@@ -13,28 +12,38 @@ class CapabilitiesParseError(Exception):
     pass
 
 
-def parse_capabilities_xml(xml_bytes: bytes) -> list[dict]:
+def parse_capabilities(xml_bytes: bytes) -> dict:
     """
-    Retorna: [{"name": "dark", "displayName": "Dark"}, ...]
+    Retorna, na ordem do arquivo:
+
+    {
+      "variants":     [{"name": "textlist", "displayName": "Textlist"}, ...],
+      "colorSchemes": [{"name": "dark", "displayName": "Dark"}, ...],
+      "fontSizes":    ["medium", ...],
+      "aspectRatios": ["16:9", ...]
+    }
     """
     try:
         root = parse_root(xml_bytes)
     except XmlInputError as exc:
         raise CapabilitiesParseError(str(exc)) from exc
+    return {
+        "variants": _named(root, "variant"),
+        "colorSchemes": _named(root, "colorScheme"),
+        "fontSizes": _texts(root, "fontSize"),
+        "aspectRatios": _texts(root, "aspectRatio"),
+    }
 
-    schemes = []
-    for node in root.findall("colorScheme"):
+
+def _named(root, tag: str) -> list[dict]:
+    options = []
+    for node in root.findall(tag):
         name = node.get("name", "")
-        # ES-DE real (cruzado contra o tema Iconic) usa <label>, não
-        # <displayName> — aceitamos os dois, `label` primeiro por ser o
-        # que aparece em tema publicado de verdade, com `displayName`
-        # como alternativa e o `name` cru como último recurso.
-        display_name = name
-        for tag in ("label", "displayName"):
-            child = node.find(tag)
-            if child is not None and child.text and child.text.strip():
-                display_name = child.text.strip()
-                break
-        schemes.append({"name": name, "displayName": display_name})
+        # O ES-DE usa <label>; <displayName> é aceito como alternativa.
+        labels = (node.findtext(child, "").strip() for child in ("label", "displayName"))
+        options.append({"name": name, "displayName": next(filter(None, labels), name)})
+    return options
 
-    return schemes
+
+def _texts(root, tag: str) -> list[str]:
+    return [text for node in root.findall(tag) if (text := (node.text or "").strip())]

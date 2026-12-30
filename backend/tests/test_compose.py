@@ -1,0 +1,324 @@
+"""O tema montado: a mesma ordem e as mesmas regras do ThemeData.cpp do ES-DE."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.compose import compose, reference_size
+from app.main import app
+
+client = TestClient(app, base_url="http://localhost:8000")
+
+CAPABILITIES = """<themeCapabilities>
+  <variant name="list"><label>List</label></variant>
+  <variant name="grid"><label>Grid</label></variant>
+  <colorScheme name="light"/><colorScheme name="dark"/>
+  <fontSize>small</fontSize><fontSize>medium</fontSize>
+  <aspectRatio>4:3</aspectRatio><aspectRatio>16:9</aspectRatio>
+</themeCapabilities>"""
+
+
+@pytest.fixture
+def theme(tmp_path):
+    """Grava os arquivos de um tema e monta com as opções dadas."""
+    folder = (tmp_path / "theme").resolve()
+    folder.mkdir()
+    (folder / "capabilities.xml").write_text(CAPABILITIES)
+
+    def build(files: dict[str, str], **options):
+        for name, content in files.items():
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(f"<theme>{content}</theme>" if name.endswith(".xml") else content)
+        return compose(folder, (folder / "theme.xml").read_bytes(), options)
+
+    build.folder = folder
+    return build
+
+
+def find(result, name, view="gamelist"):
+    return next((element for element in result["views"][view] if element["name"] == name), None)
+
+
+def text(name, **properties):
+    body = "".join(f"<{key}>{value}</{key}>" for key, value in properties.items())
+    return f'<text name="{name}">{body}</text>'
+
+
+def gamelist(content):
+    return f'<view name="gamelist">{content}</view>'
+
+
+# ── Ordem ────────────────────────────────────────────────────────────────
+
+
+def test_same_type_and_name_is_one_element_and_the_last_value_wins(theme):
+    result = theme({"theme.xml": gamelist(text("a", pos="0 0", fontSize="0.1"))
+                    + gamelist(text("a", pos="0.5 0.5") + '<image name="a"><pos>1 1</pos></image>')})
+
+    elements = result["views"]["gamelist"]
+    assert [(e["type"], e["name"]) for e in elements] == [("image", "a"), ("text", "a")]
+    assert elements[1]["properties"] == {"pos": (0.5, 0.5), "fontSize": 0.1}
+
+
+def test_blocks_apply_in_the_order_of_es_de_not_of_the_file(theme):
+    """Proporção depois de variante, depois da view geral, depois do include."""
+    result = theme({
+        "theme.xml": '<aspectRatio name="16:9">' + gamelist(text("a", text="ratio")) + "</aspectRatio>"
+                     + '<variant name="list">' + gamelist(text("a", text="variant") + text("b", text="variant"))
+                     + "</variant>"
+                     + gamelist(text("a", text="view") + text("b", text="view") + text("c", text="view"))
+                     + "<include>./more.xml</include>",
+        "more.xml": gamelist("".join(text(name, text="include") for name in "abcd")),
+    })
+
+    assert {name: find(result, name)["properties"]["text"] for name in "abcd"} == {
+        "a": "ratio", "b": "variant", "c": "view", "d": "include"}
+
+
+def test_a_variable_has_the_value_of_the_moment_it_is_read(theme):
+    """Mudar a variável na variante não muda o que a parte geral já leu."""
+    variables = "<variables><size>{}</size></variables>"
+    result = theme({"theme.xml": variables.format("0.1") + gamelist(text("general", fontSize="${size}"))
+                    + '<variant name="list">' + variables.format("0.2")
+                    + gamelist(text("variant", fontSize="${size}")) + "</variant>"})
+
+    assert find(result, "general")["properties"]["fontSize"] == 0.1
+    assert find(result, "variant")["properties"]["fontSize"] == 0.2
+
+
+def test_only_the_chosen_blocks_apply(theme):
+    files = {"theme.xml": "".join(
+        f'<colorScheme name="{name}"><variables><ink>{color}</ink></variables></colorScheme>'
+        for name, color in (("light", "FFFFFF"), ("dark", "000000")))
+        + '<fontSize name="small"><variables><big>0.1</big></variables></fontSize>'
+        + '<fontSize name="medium"><variables><big>0.2</big></variables></fontSize>'
+        + gamelist(text("a", color="${ink}", fontSize="${big}"))
+        + '<variant name="grid, list">' + gamelist(text("both")) + "</variant>"
+        + '<variant name="all">' + gamelist(text("all")) + "</variant>"
+        + '<variant name="grid">' + gamelist(text("only-grid")) + "</variant>"}
+
+    default = theme(files)
+    assert default["selected"] == {"variant": "list", "colorScheme": "light", "fontSize": "medium",
+                                   "aspectRatio": "16:9", "system": "snes"}
+    assert find(default, "a")["properties"] == {"color": "FFFFFF", "fontSize": 0.2}
+    assert find(default, "both") and find(default, "all") and not find(default, "only-grid")
+
+    other = theme(files, variant="grid", colorScheme="dark", fontSize="small", aspectRatio="4:3")
+    assert find(other, "a")["properties"] == {"color": "000000", "fontSize": 0.1}
+    assert find(other, "only-grid")
+    assert other["reference"] == (1440, 1080)
+
+
+def test_an_option_the_theme_does_not_offer_becomes_the_first(theme):
+    assert theme({"theme.xml": ""}, variant="gone", system="gone")["selected"]["variant"] == "list"
+
+
+@pytest.mark.parametrize("ratio, size", [
+    ("16:9", (1920, 1080)), ("4:3", (1440, 1080)), ("21:9", (2560, 1080)),
+    ("16:9_vertical", (1080, 1920)), ("1:1", (1080, 1080)), ("", (1920, 1080)),
+])
+def test_reference_size(ratio, size):
+    assert reference_size(ratio) == size
+
+
+# ── Includes ─────────────────────────────────────────────────────────────
+
+
+def test_paths_start_at_the_file_that_contains_them(theme):
+    result = theme({
+        "theme.xml": "<include>./parts/first.xml</include>",
+        "parts/first.xml": "<include>./second.xml</include>"
+                           + gamelist('<image name="i"><path>./art.png</path></image>'
+                                      '<image name="up"><path>../top.png</path></image>'),
+        "parts/second.xml": gamelist(text("deep")),
+        "parts/art.png": "x", "top.png": "x",
+    })
+
+    assert find(result, "deep")
+    assert find(result, "i")["properties"]["path"] == "parts/art.png"
+    assert find(result, "up")["properties"]["path"] == "top.png"
+
+
+def test_each_system_has_its_own_include_and_a_missing_one_is_normal(theme):
+    files = {"theme.xml": "<include>./${system.theme}.xml</include>" + gamelist(text("a", text="${title}")),
+             "megadrive.xml": "<variables><title>Mega</title></variables>"}
+
+    assert find(theme(files, system="megadrive"), "a")["properties"]["text"] == "Mega"
+    snes = theme(files, system="snes")
+    assert "text" not in find(snes, "a")["properties"]
+    assert not any("include" in warning for warning in snes["warnings"])
+
+
+def test_a_missing_literal_include_is_reported(theme):
+    assert any("./gone.xml" in warning for warning in theme({"theme.xml": "<include>./gone.xml</include>"})["warnings"])
+
+
+def test_an_include_that_loops_ends(theme):
+    result = theme({"theme.xml": "<include>./a.xml</include>", "a.xml": "<include>./b.xml</include>",
+                    "b.xml": "<include>./a.xml</include>" + gamelist(text("end"))})
+
+    assert find(result, "end")
+    assert any("volta a um arquivo" in warning for warning in result["warnings"])
+
+
+@pytest.mark.parametrize("path", ["../secret.xml", "~/secret.xml", "{absolute}", "./link.xml"])
+def test_nothing_outside_the_theme_is_read(theme, path):
+    secret = theme.folder.parent / "secret.xml"
+    secret.write_text("<theme>" + gamelist(text("secret")) + "</theme>")
+    if path == "./link.xml":
+        try:
+            (theme.folder / "link.xml").symlink_to(secret)
+        except OSError:
+            pytest.skip("sem permissão para criar links")
+
+    result = theme({"theme.xml": f"<include>{path.format(absolute=secret)}</include>"
+                    + gamelist(f'<image name="i"><path>{path.format(absolute=secret)}</path></image>')})
+
+    assert not find(result, "secret")
+    assert find(result, "i")["properties"]["path"] == ""
+
+
+def test_a_broken_include_does_not_stop_the_preview(theme):
+    result = theme({"theme.xml": "<include>./bad.xml</include>" + gamelist(text("a")), "bad.xml": "<oops>"})
+
+    assert find(result, "a")
+    assert any("bad.xml não foi lido" in warning for warning in result["warnings"])
+
+
+def test_a_changed_include_is_read_again(theme):
+    files = {"theme.xml": "<include>./a.xml</include>", "a.xml": gamelist(text("old"))}
+    assert find(theme(files), "old")
+    assert find(theme(files | {"a.xml": gamelist(text("brand-new"))}), "brand-new")
+
+
+# ── Valores ──────────────────────────────────────────────────────────────
+
+
+def test_one_element_can_have_several_names_and_views(theme):
+    result = theme({"theme.xml": '<view name="system, gamelist">' + text("a, b", fontSize="0.1") + "</view>"})
+
+    for view in ("system", "gamelist"):
+        assert [e["name"] for e in result["views"][view]] == ["a", "b"]
+
+
+def test_numbers_are_read_like_es_de_reads_them(theme):
+    """Números com texto depois (o Iconic tem um) e fora da faixa."""
+    result = theme({"theme.xml": gamelist(text("a", pos="0.25 0.478${gone}", origin="5 -1", fontSize="0.1px"))})
+
+    assert find(result, "a")["properties"] == {"pos": (0.25, 0.478), "origin": (1.0, 0.0), "fontSize": 0.1}
+
+
+def test_a_property_for_collections_does_not_apply_to_a_system(theme):
+    result = theme({"theme.xml": gamelist(text("a", text="${system.name}")
+                                          + text("a", text="${system.name.autoCollections}"))})
+
+    assert find(result, "a")["properties"]["text"] == "snes"
+    assert result["warnings"] == []
+
+
+def test_icons_changed_one_by_one(theme):
+    result = theme({"theme.xml": gamelist(
+        '<badges name="b"><customBadgeIcon badge="favorite">./star.svg</customBadgeIcon>'
+        '<customBadgeIcon badge="broken">./gone.svg</customBadgeIcon></badges>'), "star.svg": "x"})
+
+    assert find(result, "b")["icons"] == {"favorite": "star.svg"}
+
+
+def test_what_makes_es_de_refuse_the_theme_is_reported(theme):
+    warnings = theme({"theme.xml": '<variant name="gone"/>' + gamelist(text("a", text=""))})["warnings"]
+
+    assert any('<variant> "gone"' in warning for warning in warnings)
+    assert any("<text>" in warning and "sem valor" in warning for warning in warnings)
+
+
+def test_the_system_carousel_shows_each_neighbor_with_its_own_theme(theme):
+    files = {"theme.xml": '<view name="system"><carousel name="c"><staticImage>./${system.theme}.svg'
+                          "</staticImage></carousel></view>", "snes.svg": "x"}
+    entries = theme(files)["systemEntries"]
+
+    assert len(entries) == 11
+    assert entries[5] == {"name": "Nintendo SNES (Super Nintendo)", "image": "snes.svg",
+                          "text": "Nintendo SNES (Super Nintendo)"}
+    assert all(entry["image"] is None for entry in entries if entry is not entries[5])
+
+
+def test_neighbors_with_an_image_in_the_theme_come_first(theme):
+    entries = theme({"theme.xml": '<view name="system"><grid name="g"><staticImage>./${system.theme}.svg'
+                                  "</staticImage></grid></view>", "scummvm.svg": "x"}, system="pico8")["systemEntries"]
+
+    assert entries[6]["image"] == "scummvm.svg"
+    # Antes do escolhido, em ordem alfabética até ele.
+    names = [entry["name"].lower() for entry in entries[:6]]
+    assert names == sorted(names)
+
+
+# ── API: o que ainda não foi salvo, e de onde veio cada valor ────────────
+
+
+@pytest.fixture
+def opened(theme):
+    theme({
+        "theme.xml": gamelist(text("mine", pos="0.1 0.1", fontSize="0.1") + text("a, b", pos="0 0"))
+                     + "<include>./more.xml</include>"
+                     + '<variant name="list">' + gamelist(text("mine", fontSize="0.2")) + "</variant>",
+        "more.xml": gamelist(text("theirs", pos="0.3 0.3")),
+        "font.ttf": "font", "notes.txt": "x",
+    })
+    return client.post("/folder/open", json={"path": str(theme.folder)}).json()["model"]
+
+
+def preview(model, **options):
+    return client.post("/folder/preview", json={"model": model, "options": options})
+
+
+def test_each_property_says_where_it_came_from(opened):
+    result = preview(opened).json()
+
+    mine = find(result, "mine")
+    assert mine["indices"] == [0]
+    assert mine["shared"] is True                       # a variante também o define
+    assert mine["sources"] == {"pos": {"file": "theme.xml", "index": 0},
+                               "fontSize": {"file": "theme.xml", "index": None}}
+    assert find(result, "b")["indices"] == [1]
+    assert find(result, "theirs")["indices"] == []
+    assert find(result, "theirs")["sources"]["pos"] == {"file": "more.xml", "index": None}
+
+
+def test_a_name_that_is_repeated_points_to_the_place_of_each_value(theme):
+    theme({"theme.xml": gamelist(text("a", pos="0 0", fontSize="0.1") + text("a", pos="1 1"))})
+    model = client.post("/folder/open", json={"path": str(theme.folder)}).json()["model"]
+
+    [element] = preview(model).json()["views"]["gamelist"]
+
+    assert element["indices"] == [0, 1]
+    assert (element["sources"]["fontSize"]["index"], element["sources"]["pos"]["index"]) == (0, 1)
+
+
+def test_the_preview_shows_what_was_not_saved_and_writes_nothing(theme, opened):
+    before = {file: file.read_bytes() for file in theme.folder.rglob("*") if file.is_file()}
+    opened["views"]["gamelist"][0]["properties"]["pos"] = [0.7, 0.7]
+    opened["views"]["gamelist"].insert(0, {"type": "text", "name": "new", "properties": {"pos": [0, 1]}})
+
+    result = preview(opened).json()
+
+    assert find(result, "mine")["properties"]["pos"] == [0.7, 0.7]
+    assert find(result, "mine")["indices"] == [1]
+    assert find(result, "new")["indices"] == [0]
+    assert {file: file.read_bytes() for file in theme.folder.rglob("*") if file.is_file()} == before
+
+
+def test_an_invalid_value_is_explained(opened):
+    opened["views"]["gamelist"][0]["properties"]["fontSize"] = 9
+
+    response = preview(opened)
+
+    assert response.status_code == 422
+    assert "fontSize" in response.json()["detail"]
+
+
+def test_only_fonts_of_the_theme_are_served(theme, opened):
+    def get(path):
+        return client.get("/folder/font", params={"folder": str(theme.folder), "path": path})
+
+    assert get("font.ttf").content == b"font"
+    assert [get(path).status_code for path in ("notes.txt", "gone.ttf", "../font.ttf")] == [404] * 3

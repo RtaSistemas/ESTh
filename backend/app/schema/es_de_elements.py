@@ -24,8 +24,7 @@ conferidos um a um contra a documentação oficial. Achados relevantes:
   elementos); `badges`/`rating` têm default de `size` mas não de `pos`.
   Nesses casos o `default` fica `None` de propósito — não é uma lacuna,
   é o próprio ES-DE que exige valor explícito no tema (normalmente vindo
-  de um arquivo de `<include>`/`<aspectRatio>` que este editor ainda não
-  processa).
+  de um arquivo de `<include>`/`<aspectRatio>`; ver compose.py).
 - `carousel`/`grid`/`textlist` (primários) têm `pos`+`size`+`origin`
   default reais e distintos entre si — não é uma caixa genérica.
 - `helpsystem` é `instances_per_view="multiple"` (o THEMES.md diz
@@ -39,8 +38,11 @@ conferidos um a um contra a documentação oficial. Achados relevantes:
 "system"/"gamelist") — antes de dar suporte, precisaria expandir o
 modelo pra ter uma terceira chave de view, e `sound` não tem posição
 visual nenhuma (só `path`), então nem se encaixa no "escopo" acima desta
-docstring. `<variant>`, `<include>`, `<aspectRatio>` continuam fora do
-escopo (confirmado que o tema Iconic real usa os três pesadamente).
+docstring.
+
+As propriedades de aparência (cores, fontes, recorte, opacidade...) estão
+aqui quando o preview as usa. As que só valem com o ES-DE em movimento
+(rolagem, transições, vídeo) ficam de fora.
 """
 
 from dataclasses import dataclass, replace
@@ -76,6 +78,9 @@ class ElementDef:
     instances_per_view: str     # "single" (primário) ou "multiple" (secundário)
     default_z_index: int
     properties: tuple[PropertyDef, ...]
+    # Propriedade repetida que muda um ícone por vez, e o atributo que diz qual:
+    # <customBadgeIcon badge="favorite">. O modelo não a representa; o preview, sim.
+    icon_property: tuple[str, str] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -105,6 +110,62 @@ def _transform_props(size_min: float, size_max: float) -> tuple[PropertyDef, ...
     )
 
 
+def _choice(name: str, default: str | None, *values: str) -> PropertyDef:
+    return PropertyDef(name, PropType.STRING, default=default, valid_values=values)
+
+
+def _fraction(name: str, default: float | None, low: float = 0.0, high: float = 1.0) -> PropertyDef:
+    return PropertyDef(name, PropType.FLOAT, default=default, min_value=low, max_value=high)
+
+
+# Grupos que se repetem com os mesmos nomes, faixas e defaults no THEMES.md.
+OPACITY = _fraction("opacity", 1.0)
+VISIBLE = PropertyDef("visible", PropType.BOOLEAN, default=True)
+FONT_PATH = PropertyDef("fontPath", PropType.PATH, default=None)
+LETTER_CASE = _choice("letterCase", "none", "none", "uppercase", "lowercase", "capitalize")
+LINE_SPACING = _fraction("lineSpacing", 1.5, 0.5, 3.0)
+SATURATION = _fraction("saturation", 1.0)
+ROTATION_PROPS = (
+    PropertyDef("rotation", PropType.FLOAT, default=0.0),
+    PropertyDef("rotationOrigin", PropType.NORMALIZED_PAIR, default=(0.5, 0.5),
+                min_value=0.0, max_value=1.0),
+)
+GRADIENT_PROPS = (
+    PropertyDef("colorEnd", PropType.COLOR, default=None),      # sem ela, igual a `color`
+    _choice("gradientType", "horizontal", "horizontal", "vertical"),
+)
+BACKGROUND_PROPS = (
+    PropertyDef("backgroundColor", PropType.COLOR, default="00000000"),
+    PropertyDef("backgroundMargins", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
+                min_value=0.0, max_value=0.5),
+    _fraction("backgroundCornerRadius", 0.0, 0.0, 0.5),
+)
+UNFOCUSED_PROPS = (
+    _fraction("unfocusedItemSaturation", 1.0),
+    _fraction("unfocusedItemDimming", 1.0),
+)
+# Item sem imagem (carousel e grid): o ES-DE escreve o nome no lugar.
+ITEM_TEXT_PROPS = (
+    PropertyDef("text", PropType.STRING, default=None),         # sem ela, o nome do sistema
+    _fraction("textRelativeScale", 1.0, 0.2, 1.0),
+    PropertyDef("textColor", PropType.COLOR, default="000000FF"),
+    PropertyDef("textBackgroundColor", PropType.COLOR, default="FFFFFF00"),
+    FONT_PATH,
+    LETTER_CASE,
+    LINE_SPACING,
+)
+
+
+def _image_box_props(low: float, high: float) -> tuple[PropertyDef, ...]:
+    """As outras formas de dar o tamanho de uma imagem."""
+    return (
+        PropertyDef("maxSize", PropType.NORMALIZED_PAIR, default=None, min_value=low, max_value=high),
+        PropertyDef("cropSize", PropType.NORMALIZED_PAIR, default=None, min_value=low, max_value=high),
+        PropertyDef("cropPos", PropType.NORMALIZED_PAIR, default=(0.5, 0.5), min_value=0.0, max_value=1.0),
+    )
+
+
+
 # ---------------------------------------------------------------------------
 # carousel (primário) — subset das propriedades mais usadas para posicionamento
 # (o schema completo do THEMES-DEV.md tem ~40 propriedades; aqui priorizamos
@@ -132,6 +193,36 @@ CAROUSEL = ElementDef(
                     only_when="type in (horizontal, vertical)"),
         PropertyDef("horizontalOffset", PropType.FLOAT, default=0.0, min_value=-1.0, max_value=1.0),
         PropertyDef("verticalOffset", PropType.FLOAT, default=0.0, min_value=-1.0, max_value=1.0),
+        PropertyDef("staticImage", PropType.PATH, default=None),
+        PropertyDef("imageType", PropType.STRING, default="marquee"),
+        PropertyDef("defaultImage", PropType.PATH, default=None),
+        PropertyDef("itemsBeforeCenter", PropType.UNSIGNED_INTEGER, default=8, min_value=0, max_value=20,
+                    only_when="type in (horizontalWheel, verticalWheel)"),
+        PropertyDef("itemsAfterCenter", PropType.UNSIGNED_INTEGER, default=8, min_value=0, max_value=20,
+                    only_when="type in (horizontalWheel, verticalWheel)"),
+        PropertyDef("itemRotation", PropType.FLOAT, default=7.5,
+                    only_when="type in (horizontalWheel, verticalWheel)"),
+        PropertyDef("itemRotationOrigin", PropType.NORMALIZED_PAIR, default=(-3.0, 0.5),
+                    only_when="type in (horizontalWheel, verticalWheel)"),
+        _choice("itemHorizontalAlignment", "center", "left", "center", "right"),
+        _choice("itemVerticalAlignment", "center", "top", "center", "bottom"),
+        _choice("wheelHorizontalAlignment", "center", "left", "center", "right"),
+        _choice("wheelVerticalAlignment", "center", "top", "center", "bottom"),
+        PropertyDef("selectedItemMargins", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
+                    min_value=-1.0, max_value=1.0),
+        PropertyDef("selectedItemOffset", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
+                    min_value=-1.0, max_value=1.0),
+        _choice("imageFit", "contain", "contain", "fill", "cover"),
+        _fraction("imageCornerRadius", 0.0, 0.0, 0.5),
+        PropertyDef("imageColor", PropType.COLOR, default="FFFFFFFF"),
+        PropertyDef("imageSelectedColor", PropType.COLOR, default=None),
+        _fraction("unfocusedItemOpacity", 0.5, 0.1, 1.0),
+        *UNFOCUSED_PROPS,
+        PropertyDef("color", PropType.COLOR, default="FFFFFFD8"),
+        *GRADIENT_PROPS,
+        PropertyDef("textSelectedColor", PropType.COLOR, default=None),
+        PropertyDef("fontSize", PropType.FLOAT, default=0.085, min_value=0.001, max_value=1.5),
+        *ITEM_TEXT_PROPS,
     ),
 )
 
@@ -149,6 +240,20 @@ IMAGE = ElementDef(
         PropertyDef("tile", PropType.BOOLEAN, default=False),
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
         PropertyDef("cornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
+        *_image_box_props(0.0, 3.0),
+        PropertyDef("default", PropType.PATH, default=None),
+        PropertyDef("imageType", PropType.STRING, default=None),
+        PropertyDef("tileSize", PropType.NORMALIZED_PAIR, default=None, min_value=0.0, max_value=1.0),
+        _choice("tileHorizontalAlignment", "left", "left", "right"),
+        _choice("tileVerticalAlignment", "bottom", "top", "bottom"),
+        *GRADIENT_PROPS,
+        _fraction("brightness", 0.0, -2.0, 2.0),
+        SATURATION,
+        PropertyDef("flipHorizontal", PropType.BOOLEAN, default=False),
+        PropertyDef("flipVertical", PropType.BOOLEAN, default=False),
+        *ROTATION_PROPS,
+        OPACITY,
+        VISIBLE,
     ),
 )
 
@@ -163,15 +268,25 @@ TEXT = ElementDef(
     default_z_index=40,
     properties=COMMON_TRANSFORM_PROPS + (
         PropertyDef("text", PropType.STRING, default=""),
-        PropertyDef("fontPath", PropType.PATH, default=None),
+        PropertyDef("systemdata", PropType.STRING, default=None),
+        PropertyDef("metadata", PropType.STRING, default=None),
+        PropertyDef("defaultValue", PropType.STRING, default=None),
+        FONT_PATH,
         PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
+        LINE_SPACING,
         PropertyDef("color", PropType.COLOR, default="000000FF"),
         PropertyDef("horizontalAlignment", PropType.STRING, default="left",
                     valid_values=("left", "center", "right")),
         PropertyDef("verticalAlignment", PropType.STRING, default="center",
                     valid_values=("top", "center", "bottom")),
-        PropertyDef("letterCase", PropType.STRING, default="none",
-                    valid_values=("none", "uppercase", "lowercase", "capitalize")),
+        LETTER_CASE,
+        *BACKGROUND_PROPS,
+        # O default é true quando `metadata` é "description".
+        PropertyDef("container", PropType.BOOLEAN, default=None),
+        _choice("containerType", "vertical", "vertical", "horizontal"),
+        *ROTATION_PROPS,
+        OPACITY,
+        VISIBLE,
     ),
 )
 
@@ -199,6 +314,27 @@ GRID = ElementDef(
         # -1 em um eixo repete o espaço do outro.
         PropertyDef("itemSpacing", PropType.NORMALIZED_PAIR, default=None,
                     min_value=-1.0, max_value=0.1),
+        PropertyDef("staticImage", PropType.PATH, default=None),
+        PropertyDef("imageType", PropType.STRING, default="marquee"),
+        PropertyDef("defaultImage", PropType.PATH, default=None),
+        PropertyDef("fractionalRows", PropType.BOOLEAN, default=False),
+        PropertyDef("scaleInwards", PropType.BOOLEAN, default=False),
+        _choice("imageFit", "contain", "contain", "fill", "cover"),
+        _fraction("imageRelativeScale", 1.0, 0.2, 1.0),
+        _fraction("imageCornerRadius", 0.0, 0.0, 0.5),
+        PropertyDef("backgroundImage", PropType.PATH, default=None),
+        PropertyDef("backgroundColor", PropType.COLOR, default=None),
+        _fraction("backgroundRelativeScale", 1.0, 0.2, 1.0),
+        _fraction("backgroundCornerRadius", 0.0, 0.0, 0.5),
+        PropertyDef("selectorImage", PropType.PATH, default=None),
+        PropertyDef("selectorColor", PropType.COLOR, default=None),
+        _fraction("selectorRelativeScale", 1.0, 0.2, 1.0),
+        _fraction("selectorCornerRadius", 0.0, 0.0, 0.5),
+        _choice("selectorLayer", "top", "bottom", "middle", "top"),
+        _fraction("unfocusedItemOpacity", 1.0, 0.1, 1.0),
+        *UNFOCUSED_PROPS,
+        PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
+        *ITEM_TEXT_PROPS,
     ),
 )
 
@@ -224,6 +360,21 @@ TEXTLIST = ElementDef(
                     valid_values=("left", "center", "right")),
         PropertyDef("primaryColor", PropType.COLOR, default="0000FFFF"),
         PropertyDef("selectorColor", PropType.COLOR, default="333333FF"),
+        _fraction("selectorWidth", None),                       # sem ela, a largura do elemento
+        _fraction("selectorHorizontalOffset", 0.0, -1.0, 1.0),
+        _fraction("selectorVerticalOffset", 0.0, -1.0, 1.0),
+        PropertyDef("selectorImagePath", PropType.PATH, default=None),
+        PropertyDef("selectorImageTile", PropType.BOOLEAN, default=False),
+        PropertyDef("secondaryColor", PropType.COLOR, default="00FF00FF"),
+        PropertyDef("selectedColor", PropType.COLOR, default=None),
+        PropertyDef("selectedBackgroundColor", PropType.COLOR, default="00000000"),
+        PropertyDef("selectedBackgroundMargins", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
+                    min_value=0.0, max_value=0.5),
+        _fraction("selectedBackgroundCornerRadius", 0.0, 0.0, 0.5),
+        FONT_PATH,
+        PropertyDef("horizontalMargin", PropType.FLOAT, default=0.0),
+        LETTER_CASE,
+        LINE_SPACING,
     ),
 )
 
@@ -241,6 +392,13 @@ VIDEO = ElementDef(
         PropertyDef("defaultImage", PropType.PATH, default=None),
         PropertyDef("audio", PropType.BOOLEAN, default=True),
         PropertyDef("imageCornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
+        *_image_box_props(0.0, 2.0),
+        PropertyDef("default", PropType.PATH, default=None),
+        PropertyDef("imageType", PropType.STRING, default=None),
+        SATURATION,
+        *ROTATION_PROPS,
+        OPACITY,
+        VISIBLE,
     ),
 )
 
@@ -253,6 +411,7 @@ BADGES = ElementDef(
     views=("gamelist",),
     instances_per_view="multiple",
     default_z_index=35,
+    icon_property=("customBadgeIcon", "badge"),
     properties=(
         PropertyDef("pos", PropType.NORMALIZED_PAIR, default=None),
         PropertyDef("size", PropType.NORMALIZED_PAIR, default=(0.15, 0.20),
@@ -265,6 +424,12 @@ BADGES = ElementDef(
         # -1 em um eixo repete a margem do outro
         PropertyDef("itemMargin", PropType.NORMALIZED_PAIR, default=(0.01, 0.01),
                     min_value=-1.0, max_value=0.2),
+        _choice("horizontalAlignment", "left", "left", "center", "right"),
+        PropertyDef("lines", PropType.UNSIGNED_INTEGER, default=3),
+        PropertyDef("slots", PropType.STRING, default=None),
+        PropertyDef("badgeIconColor", PropType.COLOR, default="FFFFFFFF"),
+        OPACITY,
+        VISIBLE,
     ),
 )
 
@@ -286,6 +451,9 @@ RATING = ElementDef(
         PropertyDef("filledPath", PropType.PATH, default=None),
         PropertyDef("unfilledPath", PropType.PATH, default=None),
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
+        *ROTATION_PROPS,
+        OPACITY,
+        VISIBLE,
     ),
 )
 
@@ -301,10 +469,21 @@ DATETIME = ElementDef(
     properties=COMMON_TRANSFORM_PROPS + (
         PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
         PropertyDef("color", PropType.COLOR, default="000000FF"),
+        PropertyDef("metadata", PropType.STRING, default=None),
+        PropertyDef("defaultValue", PropType.STRING, default=None),
         PropertyDef("format", PropType.STRING, default="%Y-%m-%d"),
-        PropertyDef("displayRelative", PropType.BOOLEAN, default=False),
+        # O default é true quando `metadata` é "lastplayed".
+        PropertyDef("displayRelative", PropType.BOOLEAN, default=None),
         PropertyDef("horizontalAlignment", PropType.STRING, default="left",
                     valid_values=("left", "center", "right")),
+        _choice("verticalAlignment", "center", "top", "center", "bottom"),
+        FONT_PATH,
+        LETTER_CASE,
+        LINE_SPACING,
+        *BACKGROUND_PROPS,
+        *ROTATION_PROPS,
+        OPACITY,
+        VISIBLE,
     ),
 )
 
@@ -320,8 +499,13 @@ GAMELISTINFO = ElementDef(
     properties=COMMON_TRANSFORM_PROPS + (
         PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
         PropertyDef("color", PropType.COLOR, default="000000FF"),
-        PropertyDef("horizontalAlignment", PropType.STRING, default="right",
+        PropertyDef("horizontalAlignment", PropType.STRING, default="left",
                     valid_values=("left", "center", "right")),
+        _choice("verticalAlignment", "center", "top", "center", "bottom"),
+        FONT_PATH,
+        PropertyDef("backgroundColor", PropType.COLOR, default="00000000"),
+        OPACITY,
+        VISIBLE,
     ),
 )
 
@@ -350,21 +534,28 @@ HELPSYSTEM = ElementDef(
     views=("system", "gamelist"),
     instances_per_view="multiple",
     default_z_index=900,  # sem prop zIndex própria; alto só de referência (desenha por cima)
+    icon_property=("customButtonIcon", "button"),
     properties=(
         PropertyDef("pos", PropType.NORMALIZED_PAIR, default=(0.012, 0.9515)),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        PropertyDef("posDimmed", PropType.NORMALIZED_PAIR, default=(0.012, 0.9515)),
-        PropertyDef("originDimmed", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
+        # As `*Dimmed` valem com um menu aberto; sem elas, o ES-DE usa a normal.
+        PropertyDef("posDimmed", PropType.NORMALIZED_PAIR, default=None),
+        PropertyDef("originDimmed", PropType.NORMALIZED_PAIR, default=None,
                     min_value=0.0, max_value=1.0),
         PropertyDef("fontPath", PropType.PATH, default=None),
         PropertyDef("fontSize", PropType.FLOAT, default=0.035, min_value=0.001, max_value=1.5),
         PropertyDef("entrySpacing", PropType.FLOAT, default=0.00833, min_value=0.0, max_value=0.04),
         PropertyDef("iconTextSpacing", PropType.FLOAT, default=0.00416, min_value=0.0, max_value=0.04),
         PropertyDef("textColor", PropType.COLOR, default="777777FF"),
-        PropertyDef("textColorDimmed", PropType.COLOR, default="777777FF"),
+        PropertyDef("textColorDimmed", PropType.COLOR, default=None),
         PropertyDef("iconColor", PropType.COLOR, default="777777FF"),
-        PropertyDef("iconColorDimmed", PropType.COLOR, default="777777FF"),
+        PropertyDef("iconColorDimmed", PropType.COLOR, default=None),
+        PropertyDef("entries", PropType.STRING, default="all"),
+        _choice("entryLayout", "iconFirst", "iconFirst", "textFirst"),
+        _choice("letterCase", "uppercase", "uppercase", "lowercase", "capitalize"),
+        PropertyDef("backgroundColor", PropType.COLOR, default="00000000"),
+        _fraction("opacity", 1.0, 0.2, 1.0),
     ),
 )
 
@@ -394,6 +585,8 @@ CLOCK = ElementDef(
                     valid_values=("top", "center", "bottom")),
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
         PropertyDef("format", PropType.STRING, default="%H:%M"),
+        PropertyDef("backgroundColor", PropType.COLOR, default="00000000"),
+        OPACITY,
     ),
 )
 
@@ -409,11 +602,18 @@ SYSTEMSTATUS = ElementDef(
     views=("system", "gamelist"),
     instances_per_view="multiple",
     default_z_index=900,
+    icon_property=("customIcon", "icon"),
     properties=(
         PropertyDef("pos", PropType.NORMALIZED_PAIR, default=(0.982, 0.016)),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(1.0, 0.0),
                     min_value=0.0, max_value=1.0),
         PropertyDef("height", PropType.FLOAT, default=0.035, min_value=0.01, max_value=0.5),
+        FONT_PATH,
+        PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
+        PropertyDef("entries", PropType.STRING, default="all"),
+        _fraction("entrySpacing", 0.005, 0.0, 0.04),
+        _fraction("textRelativeScale", 0.9, 0.5, 1.0),
+        OPACITY,
     ),
 )
 

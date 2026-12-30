@@ -1,0 +1,361 @@
+"""
+Monta o tema como o ES-DE o monta: `<include>`, `<variant>`, `<colorScheme>`,
+`<fontSize>`, `<aspectRatio>` e variáveis, para as opções escolhidas.
+
+Só lê. A ordem e as regras são as de ThemeData.cpp do ES-DE (loadFile,
+parseIncludes, parseVariants, parseElement):
+
+- em cada arquivo: variáveis, esquemas de cor, tamanhos de fonte, includes,
+  views, variantes, proporções. Um include passa por tudo antes de continuar;
+- uma variável é trocada pelo valor que tem no momento em que a propriedade é
+  lida; mudar a variável depois não muda o que já foi lido;
+- elementos de mesmo tipo e nome na mesma view são um só; vale o último valor.
+
+Cada propriedade leva a origem (`sources`), para o editor saber se pode
+alterá-la: só o theme.xml é gravado.
+"""
+
+import math
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from .capabilities import CapabilitiesParseError, parse_capabilities
+from .schema.es_de_elements import ELEMENTS, PropType
+from .systems import SYSTEMS
+from .values import InvalidValueError, limit_to_range, parse_value
+from .xml_input import XmlInputError, child_elements, parse_root, split_names
+
+VIEWS = ("system", "gamelist")
+_PRIMARIES = {name for name, definition in ELEMENTS.items() if definition.group == "primary"}
+DEFAULT_SYSTEM = "snes"
+_CAROUSEL_REACH = 5             # sistemas para cada lado do escolhido
+_CAROUSEL_SEARCH = 12           # até onde procurar um sistema que o tema desenha
+_MAX_DEPTH = 30
+_NUMBER = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)")
+
+# A ordem em que o ES-DE oferece os tamanhos; o primeiro é o usado sem escolha.
+FONT_SIZES = ("medium", "large", "small", "x-large", "x-small")
+
+# Largura dividida pela altura (sAspectRatioMap do ES-DE).
+ASPECT_RATIOS = {
+    name: (width / height) for name, width, height in (
+        ("16:9", 16, 9), ("16:10", 16, 10), ("3:2", 3, 2), ("4:3", 4, 3), ("5:3", 5, 3), ("5:4", 5, 4),
+        ("8:7", 8, 7), ("19.5:9", 19.5, 9), ("20:9", 20, 9), ("21:9", 64, 27), ("32:9", 32, 9), ("1:1", 1, 1),
+    )
+}
+ASPECT_RATIOS |= {f"{name}_vertical": 1 / ratio for name, ratio in ASPECT_RATIOS.items() if ratio != 1}
+
+
+class ComposeError(Exception):
+    pass
+
+
+def reference_size(aspect_ratio: str) -> tuple[int, int]:
+    """Tela do preview: 1080 pixels no lado menor."""
+    ratio = ASPECT_RATIOS.get(aspect_ratio, 16 / 9)
+    return (round(1080 * ratio), 1080) if ratio >= 1 else (1080, round(1080 / ratio))
+
+
+def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str]) -> dict:
+    """
+    *theme_xml* é o conteúdo a usar no lugar do theme.xml do disco, para o
+    preview mostrar também o que ainda não foi salvo.
+    """
+    notes: list[str] = []
+    options = _options(folder, notes)
+    selected = _select(options, chosen)
+    names = [name for name, _, _ in SYSTEMS]
+    position = names.index(selected["system"])
+
+    current = _Composer(folder, theme_xml, options, selected, SYSTEMS[position]).run()
+    entries = []
+    if any(element["type"] in _PRIMARIES for element in current.elements("system")):
+        def entry(offset: int) -> dict:
+            system = SYSTEMS[(position + offset) % len(SYSTEMS)]
+            return _entry(system, _Composer(folder, theme_xml, options, selected, system).run())
+
+        def side(step: int) -> list[dict]:
+            """Os vizinhos com imagem no tema; se faltarem, os primeiros sem imagem."""
+            with_image, without = [], []
+            for distance in range(1, _CAROUSEL_SEARCH + 1):
+                neighbor = entry(step * distance)
+                (with_image if neighbor["image"] else without).append(neighbor)
+                if len(with_image) == _CAROUSEL_REACH:
+                    break
+            return (with_image + without)[:_CAROUSEL_REACH]
+
+        entries = [*reversed(side(-1)), _entry(SYSTEMS[position], current), *side(1)]
+
+    return {
+        "options": {
+            **options,
+            "systems": [{"name": name, "displayName": full_name} for name, full_name, _ in SYSTEMS],
+        },
+        "selected": selected,
+        "reference": reference_size(selected["aspectRatio"]),
+        "views": {view: current.elements(view) for view in VIEWS},
+        "systemEntries": entries,
+        "warnings": notes + list(current.warnings),
+    }
+
+
+def _entry(system: tuple[str, str, str], composer: "_Composer") -> dict:
+    """O item de um sistema na lista da view `system`: cada um vem do tema dele."""
+    primary = next((element for element in composer.elements("system")
+                    if element["type"] in _PRIMARIES), None)
+    properties = primary["properties"] if primary else {}
+    return {
+        "name": system[1],
+        "image": properties.get("staticImage") or properties.get("defaultImage"),
+        "text": properties.get("text") or system[1],
+    }
+
+
+def _options(folder: Path, notes: list[str]) -> dict:
+    file = folder / "capabilities.xml"
+    empty = {"variants": [], "colorSchemes": [], "fontSizes": [], "aspectRatios": []}
+    if not file.is_file():
+        return empty
+    try:
+        options = parse_capabilities(file.read_bytes())
+    except (CapabilitiesParseError, OSError) as exc:
+        notes.append(f"capabilities.xml não foi lido: {exc}")
+        return empty
+    return options | {
+        "fontSizes": [size for size in FONT_SIZES if size in options["fontSizes"]],
+        "aspectRatios": [ratio for ratio in ASPECT_RATIOS if ratio in options["aspectRatios"]],
+    }
+
+
+def _select(options: dict, chosen: dict[str, str]) -> dict[str, str]:
+    """O que foi pedido, se o tema oferece; senão o primeiro, como o ES-DE."""
+    def pick(kind: str, available: list[str]) -> str:
+        wanted = chosen.get(kind, "")
+        return wanted if wanted in available else (available[0] if available else "")
+
+    # "automatic" no ES-DE: a proporção mais próxima da tela, que aqui é 16:9.
+    ratios = sorted(options["aspectRatios"], key=lambda name: abs(ASPECT_RATIOS[name] - 16 / 9))
+    return {
+        "variant": pick("variant", [option["name"] for option in options["variants"]]),
+        "colorScheme": pick("colorScheme", [option["name"] for option in options["colorSchemes"]]),
+        "fontSize": pick("fontSize", options["fontSizes"]),
+        "aspectRatio": pick("aspectRatio", ratios),
+        "system": pick("system", [DEFAULT_SYSTEM, *(name for name, _, _ in SYSTEMS)]),
+    }
+
+
+@lru_cache(maxsize=512)
+def _read_xml(path: str, modified: int, size: int):
+    """A árvore de um arquivo; *modified* e *size* renovam o cache quando ele muda."""
+    root = parse_root(Path(path).read_bytes())
+    if root.tag != "theme":
+        raise XmlInputError(f"a raiz é <{root.tag}>, e não <theme>")
+    return root
+
+
+class _Composer:
+    def __init__(self, folder: Path, theme_xml: bytes, options: dict, selected: dict[str, str],
+                 system: tuple[str, str, str]):
+        self.folder = folder
+        self.selected = selected
+        self.known = {
+            "variant": {option["name"] for option in options["variants"]} | {"all"},
+            "colorScheme": {option["name"] for option in options["colorSchemes"]},
+            "fontSize": set(options["fontSizes"]),
+            "aspectRatio": set(options["aspectRatios"]),
+        }
+        name, full_name, theme = system
+        self.variables = {
+            "system.name": name, "system.name.noCollections": name,
+            "system.fullName": full_name, "system.fullName.noCollections": full_name,
+            "system.theme": theme, "system.theme.noCollections": theme,
+        }
+        # Não valem para um sistema comum: a propriedade que as usa é ignorada.
+        self.absent = {f"system.{field}.{kind}" for field in ("name", "fullName", "theme")
+                       for kind in ("autoCollections", "customCollections")}
+        self.warnings: dict[str, None] = {}     # sem repetição, em ordem
+        self.found: dict[str, dict[tuple[str, str], dict]] = {view: {} for view in VIEWS}
+        self.files: list[Path] = [folder / "theme.xml"]
+        try:
+            self.root = parse_root(theme_xml)
+        except XmlInputError as exc:
+            raise ComposeError(str(exc)) from exc
+        # A posição no arquivo é o `ref` que o parser dá a cada elemento.
+        self.refs = {node: ref for ref, node in enumerate(self.root.iter("*"))}
+
+    def run(self) -> "_Composer":
+        self._file(self.root)
+        return self
+
+    def elements(self, view: str) -> list[dict]:
+        """Na ordem do ES-DE: por tipo e nome. O zIndex desempata depois."""
+        return [self.found[view][key] for key in sorted(self.found[view], key=lambda key: "_".join(key))]
+
+    def _warn(self, text: str) -> None:
+        file = self.files[-1]
+        self.warnings[f"{file.relative_to(self.folder).as_posix()}: {text}"] = None
+
+    # ── Blocos ──────────────────────────────────────────────────────────
+
+    def _file(self, root) -> None:
+        self._variables(root)
+        self._choice(root, "colorScheme", self._variables, self._includes)
+        self._choice(root, "fontSize", self._variables, self._includes)
+        self._includes(root)
+        self._views(root)
+        self._choice(root, "variant", *self._variant_steps())
+        self._choice(root, "aspectRatio", *self._aspect_ratio_steps())
+
+    def _variant_steps(self):
+        return (*self._common_steps(), self._includes, self._views,
+                lambda node: self._choice(node, "aspectRatio", *self._aspect_ratio_steps()))
+
+    def _aspect_ratio_steps(self):
+        return (*self._common_steps(), self._includes, self._views)
+
+    def _common_steps(self):
+        return (
+            self._variables,
+            lambda node: self._choice(node, "colorScheme", self._variables, self._includes),
+            lambda node: self._choice(node, "fontSize", self._variables, self._includes),
+        )
+
+    def _choice(self, parent, tag: str, *steps) -> None:
+        """Um bloco que só vale quando o nome dele é o escolhido."""
+        if not self.selected[tag]:
+            return
+        for node in parent.findall(tag):
+            for name in split_names(node.get("name", "")):
+                if name not in self.known[tag]:
+                    self._warn(f'<{tag}> "{name}" não está no capabilities.xml; o ES-DE recusa o tema')
+                elif name == self.selected[tag] or (tag == "variant" and name == "all"):
+                    for step in steps:
+                        step(node)
+
+    def _variables(self, parent) -> None:
+        for node in parent.findall("variables"):
+            for child in child_elements(node):
+                if value := self._resolve(_text(child)):
+                    self.variables[child.tag] = value
+
+    def _includes(self, parent) -> None:
+        for node in parent.findall("include"):
+            raw = _text(node)
+            relative = self._resolve(raw)
+            path = self._locate(relative)
+            if path is None or not path.is_file():
+                if raw == relative:     # com variável, é normal faltar
+                    self._warn(f"o include {raw} não existe; o ES-DE recusa o tema")
+                continue
+            if path in self.files or len(self.files) > _MAX_DEPTH:
+                self._warn(f"o include {raw} volta a um arquivo que já está aberto")
+                continue
+            try:
+                info = path.stat()
+                root = _read_xml(str(path), info.st_mtime_ns, info.st_size)
+            except (XmlInputError, OSError) as exc:
+                self._warn(f"o include {raw} não foi lido: {exc}")
+                continue
+            self.files.append(path)
+            self._file(root)
+            self.files.pop()
+
+    def _views(self, parent) -> None:
+        for node in parent.findall("view"):
+            for view in split_names(node.get("name", "")):
+                if view in self.found:          # "all" só tem sons
+                    for element in child_elements(node):
+                        self._element(view, element)
+
+    # ── Elementos ───────────────────────────────────────────────────────
+
+    def _element(self, view: str, node) -> None:
+        element_def = ELEMENTS.get(node.tag)
+        if element_def is None or view not in element_def.views:
+            return
+        # Só dá para gravar o que está em uma <view> direto no theme.xml.
+        in_theme = node in self.refs and node.getparent().getparent() is self.root
+        ref = self.refs[node] if in_theme else None
+        for name in split_names(node.get("name", "")):
+            element = self.found[view].setdefault((node.tag, name), {
+                "type": node.tag, "name": name, "properties": {}, "sources": {}, "refs": [], "shared": False,
+            })
+            if ref is None:
+                element["shared"] = True
+            elif ref not in element["refs"]:
+                element["refs"].append(ref)
+            self._properties(element, element_def, node, ref)
+
+    def _properties(self, element: dict, element_def, node, ref: int | None) -> None:
+        definitions = {definition.name: definition for definition in element_def.properties}
+        for child in child_elements(node):
+            raw = _text(child)
+            if any(f"${{{name}}}" in raw for name in self.absent):
+                continue
+            text = self._resolve(raw)
+            where = f'<{child.tag}> de <{element["type"]} name="{element["name"]}">'
+            if not text:
+                self._warn(f"{where} está sem valor; o ES-DE recusa o tema")
+                continue
+            if element_def.icon_property and child.tag == element_def.icon_property[0]:
+                if (path := self._asset(text)) is not None:
+                    element.setdefault("icons", {})[child.get(element_def.icon_property[1], "")] = path
+                continue
+            if (definition := definitions.get(child.tag)) is None:
+                continue
+            try:
+                value = self._value(text, definition)
+            except InvalidValueError as exc:
+                self._warn(f"{where}: {exc}")
+                continue
+            element["properties"][child.tag] = value
+            element["sources"][child.tag] = {
+                "file": self.files[-1].relative_to(self.folder).as_posix(), "ref": ref,
+            }
+
+    def _value(self, text: str, definition):
+        if definition.type == PropType.PATH:
+            return self._asset(text) or ""      # o arquivo não existe: o ES-DE não desenha
+        if definition.type == PropType.NORMALIZED_PAIR:
+            first, _, second = text.strip().partition(" ")
+            if not second.strip():
+                raise InvalidValueError(f"'{text}' não é um par de números")
+            value = (_leading_number(first), _leading_number(second))
+        elif definition.type == PropType.FLOAT:
+            value = _leading_number(text)
+        elif definition.type == PropType.UNSIGNED_INTEGER:
+            value = max(0, int(_leading_number(text)))
+        else:
+            value = parse_value(text, definition)
+        return limit_to_range(value, definition)
+
+    # ── Texto e caminhos ────────────────────────────────────────────────
+
+    def _resolve(self, text: str) -> str:
+        return re.sub(r"\$\{([^}]*)\}", lambda match: self.variables.get(match[1], ""), text)
+
+    def _locate(self, relative: str) -> Path | None:
+        """`./` vale a partir do arquivo que está sendo lido; nada fora do tema é lido."""
+        if not relative or relative[0] in "~:":
+            return None
+        try:
+            path = (self.files[-1].parent / relative).resolve()
+        except (OSError, RuntimeError, ValueError):
+            return None
+        return path if path.is_relative_to(self.folder) else None
+
+    def _asset(self, text: str) -> str | None:
+        path = self._locate(text)
+        return path.relative_to(self.folder).as_posix() if path and path.is_file() else None
+
+
+def _text(node) -> str:
+    return (node.text or "").strip()
+
+
+def _leading_number(text: str) -> float:
+    """Como atof(): lê o número do começo e ignora o resto; sem número, é zero."""
+    match = _NUMBER.match(text)
+    value = float(match[1]) if match else 0.0
+    return value if math.isfinite(value) else 0.0

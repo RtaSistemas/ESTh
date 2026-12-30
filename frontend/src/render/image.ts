@@ -1,0 +1,189 @@
+// Imagens como o ES-DE as desenha (ImageComponent.cpp).
+
+import { css, parseColor } from "./color";
+
+export type Pair = [number, number];
+
+export interface ImageStyle {
+  color?: unknown;
+  colorEnd?: unknown;
+  gradientType?: unknown;
+  brightness?: number;
+  saturation?: number;
+  dimming?: number;
+  cornerRadius?: number; // pixels
+  flipHorizontal?: boolean;
+  flipVertical?: boolean;
+  crop?: Pair; // cropPos; presente = recortar para preencher
+  tile?: { size: Pair; right: boolean; bottom: boolean };
+}
+
+/** Tamanho original. Um SVG sem medidas tem naturalWidth 0 em alguns navegadores. */
+export function sourceSize(image: HTMLImageElement): Pair {
+  return [image.naturalWidth || 1, image.naturalHeight || 1];
+}
+
+/** `size` com um eixo em zero: o outro sai da proporção da imagem. */
+export function fitAxis([width, height]: Pair, [w, h]: Pair): Pair {
+  if (!width && !height) return [w, h];
+  if (!width) return [(height / h) * w, height];
+  if (!height) return [width, (width / w) * h];
+  return [width, height];
+}
+
+/** `maxSize`: o maior tamanho que cabe, na proporção da imagem. */
+export function fitInside([maxWidth, maxHeight]: Pair, [w, h]: Pair): Pair {
+  const scale = Math.min(maxWidth / w, maxHeight / h);
+  return [w * scale, h * scale];
+}
+
+const MAX_CACHE = 200;
+const cache = new Map<string, HTMLCanvasElement>();
+const ids = new WeakMap<HTMLImageElement, number>();
+let nextId = 1;
+
+function idOf(image: HTMLImageElement): number {
+  let id = ids.get(image);
+  if (!id) ids.set(image, (id = nextId++));
+  return id;
+}
+
+function isPlain(style: ImageStyle): boolean {
+  const color = parseColor(style.color ?? "FFFFFFFF");
+  return (
+    color.rgb === "#ffffff" && color.alpha === 1 && !style.colorEnd &&
+    !style.brightness && (style.saturation ?? 1) === 1 && (style.dimming ?? 1) === 1 &&
+    !style.cornerRadius && !style.flipHorizontal && !style.flipVertical && !style.crop && !style.tile
+  );
+}
+
+export function drawImage(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  style: ImageStyle = {}
+) {
+  if (width <= 0 || height <= 0) return;
+  if (isPlain(style)) {
+    ctx.drawImage(image, x, y, width, height);
+    return;
+  }
+  // O resultado é feito à parte, já na escala da tela, e guardado: arrastar um
+  // elemento redesenha todos os outros.
+  const { a, b } = ctx.getTransform();
+  const scale = Math.min(4, Math.hypot(a, b) || 1);
+  const key = JSON.stringify([idOf(image), width, height, scale, style]);
+  let result = cache.get(key);
+  if (!result) {
+    result = render(image, width, height, scale, style);
+    cache.set(key, result);
+    if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value!);
+  }
+  ctx.drawImage(result, x, y, width, height);
+}
+
+function render(
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  scale: number,
+  style: ImageStyle
+): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(canvas.width / width, canvas.height / height);
+
+  const filters = [
+    (style.saturation ?? 1) !== 1 && `saturate(${style.saturation})`,
+    (style.dimming ?? 1) !== 1 && `brightness(${style.dimming})`,
+    style.brightness && `brightness(${Math.max(0, 1 + style.brightness)})`,
+  ].filter(Boolean);
+  if (filters.length) ctx.filter = filters.join(" ");
+
+  ctx.save();
+  if (style.cornerRadius) {
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width, height, Math.min(style.cornerRadius, width / 2, height / 2));
+    ctx.clip();
+  }
+  if (style.flipHorizontal || style.flipVertical) {
+    ctx.translate(style.flipHorizontal ? width : 0, style.flipVertical ? height : 0);
+    ctx.scale(style.flipHorizontal ? -1 : 1, style.flipVertical ? -1 : 1);
+  }
+  const [w, h] = sourceSize(image);
+  if (style.tile) {
+    drawTiles(ctx, image, width, height, style.tile);
+  } else if (style.crop) {
+    const fill = Math.max(width / w, height / h);
+    ctx.drawImage(image, (width - w * fill) * style.crop[0], (height - h * fill) * style.crop[1], w * fill, h * fill);
+  } else {
+    ctx.drawImage(image, 0, 0, width, height);
+  }
+  ctx.restore();
+  ctx.filter = "none";
+
+  tint(ctx, width, height, style);
+  return canvas;
+}
+
+/** Multiplica cada ponto pela cor, sem pintar o que é transparente. */
+function tint(ctx: CanvasRenderingContext2D, width: number, height: number, style: ImageStyle) {
+  const start = parseColor(style.color ?? "FFFFFFFF");
+  const end = style.colorEnd ? parseColor(style.colorEnd) : start;
+  const fill = (from: string, to: string) => {
+    if (from === to) return from;
+    const vertical = style.gradientType === "vertical";
+    const gradient = ctx.createLinearGradient(0, 0, vertical ? 0 : width, vertical ? height : 0);
+    gradient.addColorStop(0, from);
+    gradient.addColorStop(1, to);
+    return gradient;
+  };
+  if (start.rgb !== "#ffffff" || end.rgb !== "#ffffff") {
+    const shape = document.createElement("canvas");
+    shape.width = ctx.canvas.width;
+    shape.height = ctx.canvas.height;
+    shape.getContext("2d")!.drawImage(ctx.canvas, 0, 0);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = fill(start.rgb, end.rgb);
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(shape, 0, 0, width, height);
+  }
+  if (start.alpha < 1 || end.alpha < 1) {
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = fill(css({ rgb: "#000000", alpha: start.alpha }), css({ rgb: "#000000", alpha: end.alpha }));
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function drawTiles(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  { size: [w, h], right, bottom }: NonNullable<ImageStyle["tile"]>
+) {
+  // Imagens de 1 ponto cobririam a tela com milhões de cópias: estica-se uma
+  // só, que dá o mesmo desenho.
+  if (sourceSize(image)[0] === 1 && sourceSize(image)[1] === 1) {
+    ctx.drawImage(image, 0, 0, width, height);
+    return;
+  }
+  const tile = document.createElement("canvas");
+  const { a } = ctx.getTransform();
+  tile.width = Math.max(1, Math.round(w * a));
+  tile.height = Math.max(1, Math.round(h * a));
+  tile.getContext("2d")!.drawImage(image, 0, 0, tile.width, tile.height);
+  const pattern = ctx.createPattern(tile, "repeat")!;
+  pattern.setTransform(
+    new DOMMatrix([w / tile.width, 0, 0, h / tile.height, right ? width % w : 0, bottom ? height % h : 0])
+  );
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, width, height);
+}

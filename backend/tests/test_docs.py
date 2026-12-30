@@ -116,6 +116,12 @@ def test_the_buttons_have_the_names_of_the_readme(button):
     assert button in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("name", ["Mostrar", "Tema completo", "Só o theme.xml", "Variante", "Cores", "Fonte", "Tela", "Sistema"])
+def test_the_preview_options_have_the_names_of_the_readme(name):
+    assert f"**{name}**" in _section("Preview options")
+    assert name in (ROOT / "frontend/src/components/PreviewOptionsBar.tsx").read_text(encoding="utf-8")
+
+
 def test_the_versions_in_the_readme_are_the_versions_of_the_ci():
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     python = re.search(r"Python (\d+\.\d+) or later", README)[1]

@@ -1,13 +1,17 @@
-import { useEffect, useState, type ChangeEvent } from "react";
-import { Canvas } from "./components/Canvas";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { Canvas, type Placement } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
 import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
-import { ApiError, folderImageUrl, postJson, request, upload } from "./api";
+import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { boxTopLeftToPos, resolveElementBox } from "./geometry";
+import { composedItems, editTarget, fileItems, lockReason, type Item, type PreviewOptions } from "./items";
 import { cloneModel, unusedName } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
+import { useAssets } from "./render/assets";
+import { elementSize, type Scene } from "./render/elements";
+import { usePreview } from "./usePreview";
+import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
 import type { ColorSchemeInfo, Schema, ThemeModel, ViewName } from "./schema/types";
 
 // Modelo de partida: um elemento de cada tipo suportado, com valores
@@ -105,9 +109,10 @@ export default function App() {
   }
 
   const [view, setView] = useState<ViewName>(persisted?.view ?? "gamelist");
-  // Múltiplos índices selecionados (shift-clique adiciona/remove). Clique
-  // sem shift substitui a seleção inteira por um único elemento.
-  const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
+  // Elementos selecionados (shift-clique adiciona/remove), pelo `id` do item.
+  const [selected, setSelected] = useState<string[]>([]);
+  const [fullTheme, setFullTheme] = useState(persisted?.fullTheme ?? true);
+  const [options, setOptions] = useState<Partial<PreviewOptions>>(persisted?.options ?? {});
   const [newElementType, setNewElementType] = useState<string>("");
 
   const [colorSchemes, setColorSchemes] = useState<ColorSchemeInfo[]>(persisted?.colorSchemes ?? []);
@@ -133,6 +138,14 @@ export default function App() {
     return path && !path.includes("${") ? folderImageUrl(model.folder, path) : undefined;
   }
 
+  function resolveFont(path: string): string | undefined {
+    return model.folder && path && !path.includes("${") ? folderFontUrl(model.folder, path) : undefined;
+  }
+
+  const assets = useAssets(model.folder ?? "", resolveAsset, resolveFont);
+  const isFull = fullTheme && !!model.folder;
+  const { current: composed, error: previewError } = usePreview(model, options, isFull);
+
   // Restaura assets salvos de uma sessão anterior — só uma vez, ao montar.
   useEffect(() => {
     loadAllAssetFiles().then((files) => {
@@ -150,7 +163,7 @@ export default function App() {
   // curto pra não escrever a cada tecla ao digitar um número no Inspector).
   useEffect(() => {
     const save = () =>
-      savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions });
+      savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options });
     const timeout = setTimeout(save, 400);
     // Recarregar ou fechar a página antes da pausa não perde a última edição.
     window.addEventListener("pagehide", save);
@@ -158,7 +171,7 @@ export default function App() {
       clearTimeout(timeout);
       window.removeEventListener("pagehide", save);
     };
-  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions]);
+  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options]);
 
   function handleNewTheme() {
     const ok = window.confirm(
@@ -169,7 +182,7 @@ export default function App() {
     clearAssetFiles();
     setHistory([SEED_MODEL]);
     setHistoryIndex(0);
-    setSelectedIndices([]);
+    setSelected([]);
     setView("gamelist");
     setColorSchemes([]);
     setSelectedScheme("");
@@ -196,8 +209,34 @@ export default function App() {
   }, []);
 
   const elements = model.views[view];
-  const selectedElement = selectedIndices.length === 1 ? elements[selectedIndices[0]] : null;
-  const selectedElementDef = selectedElement && schema ? schema.elements[selectedElement.type] : null;
+  // Variáveis globais do tema mescladas com as do esquema de cor escolhido,
+  // que têm precedência. Só para o modo do arquivo: com o tema completo, o
+  // backend já resolveu tudo.
+  const variables = { ...model.variables, ...variablesByScheme[selectedScheme] };
+  const items = useMemo<Item[]>(() => {
+    if (!schema) return [];
+    if (!isFull) return fileItems(model, view, schema, variables);
+    return composed ? composedItems(composed.preview, composed.base, model, view, schema) : [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schema, isFull, composed, model, view, variablesByScheme, selectedScheme]);
+
+  const system = composed?.preview.options.systems.find(({ name }) => name === composed.preview.selected.system);
+  const scene: Scene = {
+    view,
+    reference: (isFull && composed?.preview.reference) || schema?.referenceResolution || [1920, 1080],
+    system: {
+      name: (isFull && system?.name) || "snes",
+      fullName: (isFull && system?.displayName) || "Nintendo SNES (Super Nintendo)",
+    },
+    systemEntries: (isFull && composed?.preview.systemEntries) || [],
+    placeholders: !isFull,
+    ...assets,
+  };
+
+  // Um elemento pode ter saído do tema desde que foi selecionado.
+  const selectedItems = items.filter(({ id }) => selected.includes(id));
+  const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null;
+  const selectedElementDef = selectedItem && schema ? schema.elements[selectedItem.element.type] : null;
 
   const elementTypesForView = schema
     ? Object.entries(schema.elements)
@@ -205,99 +244,62 @@ export default function App() {
         .map(([tag]) => tag)
     : [];
 
-  function handleSelect(index: number, additive: boolean) {
-    setSelectedIndices((prev) => {
-      if (!additive) return [index];
-      return prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index];
+  function handleSelect(id: string, additive: boolean) {
+    setSelected((prev) => {
+      if (!additive) return [id];
+      return prev.includes(id) ? prev.filter((other) => other !== id) : [...prev, id];
     });
   }
 
-  function updateProperty(propName: string, value: unknown) {
-    if (selectedIndices.length !== 1) return;
-    const index = selectedIndices[0];
+  /** Um passo do Desfazer com todas as mudanças que caem no theme.xml. */
+  function edit(changes: Array<{ id: string; property: string; value: unknown }>) {
+    const found = changes.flatMap(({ id, property, value }) => {
+      const item = items.find((candidate) => candidate.id === id);
+      const index = item ? editTarget(item, property) : null;
+      return index === null ? [] : [{ index, property, value }];
+    });
+    if (!found.length) return;
     applyModelChange((prev) => {
       const next = cloneModel(prev);
-      next.views[view][index].properties[propName] = value;
+      for (const { index, property, value } of found) next.views[view][index].properties[property] = value;
       return next;
     });
   }
 
-  function moveElement(index: number, newPos: [number, number]) {
-    applyModelChange((prev) => {
-      const next = cloneModel(prev);
-      next.views[view][index].properties.pos = newPos;
-      return next;
-    });
+  function updateProperty(property: string, value: unknown) {
+    if (selectedItem) edit([{ id: selectedItem.id, property, value }]);
   }
 
-  // Arrastar qualquer elemento de um grupo multi-selecionado move o grupo
-  // inteiro junto, preservando a posição relativa entre eles.
-  function moveManyElements(indices: number[], delta: [number, number]) {
-    applyModelChange((prev) => {
-      const next = cloneModel(prev);
-      for (const index of indices) {
-        const pos = (next.views[view][index].properties.pos as [number, number]) ?? [0, 0];
-        next.views[view][index].properties.pos = [pos[0] + delta[0], pos[1] + delta[1]];
-      }
-      return next;
-    });
+  function placeElements(placements: Placement[]) {
+    edit(
+      placements.flatMap(({ id, pos, size }) => [
+        ...(size ? [{ id, property: size.property, value: size.value }] : []),
+        { id, property: "pos", value: pos },
+      ])
+    );
   }
 
-  // Um resize por handle pode afetar 1 elemento (seleção única) ou vários
-  // de uma vez (grupo multi-selecionado) — sempre um snapshot só de undo,
-  // nunca um por elemento.
-  function resizeManyElements(updates: Array<{ index: number; size: [number, number]; pos: [number, number] }>) {
-    applyModelChange((prev) => {
-      const next = cloneModel(prev);
-      for (const { index, size, pos } of updates) {
-        next.views[view][index].properties.size = size;
-        next.views[view][index].properties.pos = pos;
-      }
-      return next;
-    });
-  }
-
-  // Alinha as bordas/centros de todos os elementos selecionados (>= 2) a
-  // um valor de referência comum, calculado em pixels via geometry.ts —
-  // nunca mistura aritmética normalizada com pixel fora dali.
+  // Alinha as bordas ou os centros dos elementos selecionados (2 ou mais).
   function alignSelected(mode: "left" | "top" | "centerH" | "centerV") {
-    if (!schema || selectedIndices.length < 2) return;
-    const reference = schema.referenceResolution;
-
-    const items = selectedIndices.map((index) => {
-      const el = elements[index];
-      const pos = (el.properties.pos as [number, number]) ?? [0, 0];
-      const size = (el.properties.size as [number, number]) ?? [0.2, 0.1];
-      const origin = (el.properties.origin as [number, number]) ?? [0, 0];
-      return { index, size, origin, box: resolveElementBox(pos, size, origin, reference) };
+    const axis = mode === "left" || mode === "centerH" ? 0 : 1;
+    const isCenter = mode === "centerH" || mode === "centerV";
+    const boxes = selectedItems.map(({ id, element }) => {
+      const pos = (element.properties.pos as [number, number]) ?? [0, 0];
+      const origin = (element.properties.origin as [number, number]) ?? [0, 0];
+      const size = elementSize(element, scene)[axis] / scene.reference[axis];
+      return { id, pos, size, start: pos[axis] - origin[axis] * size };
     });
-
-    let target: number;
-    if (mode === "left") target = Math.min(...items.map((i) => i.box.x));
-    else if (mode === "top") target = Math.min(...items.map((i) => i.box.y));
-    else if (mode === "centerH") {
-      const centers = items.map((i) => i.box.x + i.box.width / 2);
-      target = centers.reduce((a, b) => a + b, 0) / centers.length;
-    } else {
-      const centers = items.map((i) => i.box.y + i.box.height / 2);
-      target = centers.reduce((a, b) => a + b, 0) / centers.length;
-    }
-
-    applyModelChange((prev) => {
-      const next = cloneModel(prev);
-      for (const { index, size, origin, box } of items) {
-        const topLeft =
-          mode === "left"
-            ? { x: target, y: box.y }
-            : mode === "top"
-              ? { x: box.x, y: target }
-              : mode === "centerH"
-                ? { x: target - box.width / 2, y: box.y }
-                : { x: box.x, y: target - box.height / 2 };
-        next.views[view][index].properties.pos = boxTopLeftToPos(topLeft, size, origin, reference);
-      }
-      return next;
-    });
+    const centers = boxes.map(({ start, size }) => start + size / 2);
+    const target = isCenter
+      ? centers.reduce((a, b) => a + b, 0) / centers.length
+      : Math.min(...boxes.map(({ start }) => start));
+    edit(
+      boxes.map(({ id, pos, size, start }) => {
+        const moved: [number, number] = [...pos];
+        moved[axis] += target - start - (isCenter ? size / 2 : 0);
+        return { id, property: "pos", value: moved };
+      })
+    );
   }
 
   function addElement() {
@@ -308,40 +310,35 @@ export default function App() {
     // Elementos "single" (primários, ex. carousel/grid/textlist) só podem
     // existir uma vez por view — reforça a regra do schema na UI.
     if (elementDef.instancesPerView === "single") {
-      const alreadyExists = elements.some((el) => el.type === newElementType);
+      const alreadyExists = items.some(({ element }) => element.type === newElementType);
       if (alreadyExists) {
         alert(`Só pode haver um elemento "${newElementType}" por view.`);
         return;
       }
     }
 
-    const name = unusedName(newElementType, elements);
-
-    const properties: Record<string, unknown> = {};
-    for (const propDef of elementDef.properties) {
-      properties[propDef.name] =
-        propDef.default ?? (propDef.name === "zIndex" ? elementDef.defaultZIndex : null);
-    }
-
+    // Também não repete um nome que está em outro arquivo do tema.
+    const name = unusedName(newElementType, [...elements, ...items.map(({ element }) => element)]);
     applyModelChange((prev) => {
       const next = cloneModel(prev);
-      next.views[view].push({ type: newElementType, name, properties });
+      // Sem propriedades: o que não está no arquivo tem o valor padrão do ES-DE.
+      next.views[view].push({ type: newElementType, name, properties: {} });
       return next;
     });
-    setSelectedIndices([elements.length]); // seleciona o recém-criado
+    setSelected([isFull ? `${newElementType} ${name}` : String(elements.length)]);
   }
 
+  const removable = selectedItems.filter((item) => item.removable);
+
   function deleteSelectedElements() {
-    if (selectedIndices.length === 0) return;
+    if (!removable.length) return;
+    const gone = new Set(removable.flatMap(({ indices }) => indices));
     applyModelChange((prev) => {
       const next = cloneModel(prev);
-      // Descendente pra splice não invalidar os próximos índices da lista.
-      for (const index of [...selectedIndices].sort((a, b) => b - a)) {
-        next.views[view].splice(index, 1);
-      }
+      next.views[view] = next.views[view].filter((_, index) => !gone.has(index));
       return next;
     });
-    setSelectedIndices([]);
+    setSelected([]);
   }
 
   // Mostra a causa ao usuário; nada muda no projeto quando algo falha.
@@ -375,7 +372,7 @@ export default function App() {
       applyModelChange(() => opened.model);
       setSavedModel(opened.model);
       setRevisions((prev) => ({ ...prev, [opened.model.folder!]: opened.revision }));
-      setSelectedIndices([]);
+      setSelected([]);
       setColorSchemes(opened.colorSchemes);
       setSelectedScheme(opened.colorSchemes[0]?.name ?? "");
       setVariablesByScheme({});
@@ -443,7 +440,7 @@ export default function App() {
     return attempt("O tema não foi importado.", async () => {
       const parsed: ThemeModel = await (await upload("/theme/parse", file)).json();
       applyModelChange(() => parsed);
-      setSelectedIndices([]);
+      setSelected([]);
     });
   }
 
@@ -479,7 +476,7 @@ export default function App() {
               onChange={(e) => {
                 const nextView = e.target.value as ViewName;
                 setView(nextView);
-                setSelectedIndices([]);
+                setSelected([]);
                 const firstValid = schema
                   ? Object.entries(schema.elements).find(([, def]) => def.views.includes(nextView))?.[0]
                   : undefined;
@@ -517,9 +514,14 @@ export default function App() {
             <button
               className="btn btn-danger"
               onClick={deleteSelectedElements}
-              disabled={selectedIndices.length === 0}
+              disabled={removable.length === 0}
+              title={
+                selectedItems.length > removable.length
+                  ? "Só dá para remover o que está apenas no theme.xml"
+                  : undefined
+              }
             >
-              🗑 Remover selecionado{selectedIndices.length > 1 ? "s" : ""}
+              🗑 Remover selecionado{selected.length > 1 ? "s" : ""}
             </button>
           </div>
 
@@ -529,7 +531,7 @@ export default function App() {
             <button
               className="btn"
               onClick={() => alignSelected("left")}
-              disabled={selectedIndices.length < 2}
+              disabled={selectedItems.length < 2}
               title="Alinha a borda esquerda de todos pela mais à esquerda"
             >
               ⇤ Esq.
@@ -537,7 +539,7 @@ export default function App() {
             <button
               className="btn"
               onClick={() => alignSelected("top")}
-              disabled={selectedIndices.length < 2}
+              disabled={selectedItems.length < 2}
               title="Alinha a borda superior de todos pela mais acima"
             >
               ⤒ Topo
@@ -545,7 +547,7 @@ export default function App() {
             <button
               className="btn"
               onClick={() => alignSelected("centerH")}
-              disabled={selectedIndices.length < 2}
+              disabled={selectedItems.length < 2}
               title="Centraliza todos no mesmo eixo horizontal"
             >
               ↔ Centro H
@@ -553,7 +555,7 @@ export default function App() {
             <button
               className="btn"
               onClick={() => alignSelected("centerV")}
-              disabled={selectedIndices.length < 2}
+              disabled={selectedItems.length < 2}
               title="Centraliza todos no mesmo eixo vertical"
             >
               ↕ Centro V
@@ -643,29 +645,42 @@ export default function App() {
           </label>
         </header>
 
+        {model.folder && (
+          <PreviewOptionsBar
+            full={fullTheme}
+            onFullChange={(full) => {
+              setFullTheme(full);
+              setSelected([]);
+            }}
+            preview={composed?.preview}
+            onChange={(name, value) => setOptions((prev) => ({ ...prev, [name]: value }))}
+          />
+        )}
+
+        {isFull && previewError && (
+          <p className="preview-error" role="alert">
+            O preview não foi atualizado: {previewError}
+          </p>
+        )}
+
         <div className="viewport">
-          {schema ? (
-            <Canvas
-              elements={elements}
-              view={view}
-              reference={schema.referenceResolution}
-              selectedIndices={selectedIndices}
-              onSelect={handleSelect}
-              onMove={moveElement}
-              onMoveMany={moveManyElements}
-              onResizeMany={resizeManyElements}
-              resolveAsset={resolveAsset}
-              // Variáveis globais do tema (theme.xml, ex: fontes/spacerImage)
-              // mescladas com as da colorScheme selecionada — estas últimas
-              // têm precedência em caso de mesmo nome (mais específicas).
-              variables={{ ...model.variables, ...variablesByScheme[selectedScheme] }}
-            />
-          ) : (
+          {!schema ? (
             <p className="viewport-loading">Carregando schema do backend...</p>
+          ) : isFull && !composed ? (
+            <p className="viewport-loading">{previewError ? "" : "Montando o tema..."}</p>
+          ) : (
+            <Canvas
+              items={items}
+              schema={schema}
+              scene={scene}
+              selected={selected}
+              onSelect={handleSelect}
+              onPlace={placeElements}
+            />
           )}
         </div>
 
-        <WarningsPanel warnings={model.warnings ?? []} />
+        <WarningsPanel warnings={isFull ? composed?.preview.warnings ?? [] : model.warnings ?? []} />
         {choosingFolder && (
           <FolderDialog
             start={model.folder}
@@ -676,9 +691,10 @@ export default function App() {
       </div>
 
       <Inspector
-        element={selectedElement}
+        element={selectedItem?.edited ?? null}
         elementDef={selectedElementDef}
-        multiSelectedCount={selectedIndices.length}
+        multiSelectedCount={selectedItems.length}
+        lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
         onChange={updateProperty}
       />
     </div>

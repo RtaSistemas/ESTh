@@ -1,4 +1,4 @@
-import type { ElementDef, ThemeElement } from "../schema/types";
+import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
 
 interface InspectorProps {
   element: ThemeElement | null;
@@ -7,13 +7,15 @@ interface InspectorProps {
   // vez de propriedades (editar várias de tipos possivelmente diferentes
   // ao mesmo tempo não é o escopo — use os botões de alinhar na toolbar).
   multiSelectedCount?: number;
+  // Por que uma propriedade não pode ser editada; undefined quando pode.
+  lockReason?: (propName: string) => string | undefined;
   onChange: (propName: string, value: unknown) => void;
 }
 
 // Painel dinâmico: não conhece "carousel" ou "text" — só sabe ler
 // PropertyDef do schema e escolher o input certo pelo `type`. Adicionar um
 // elemento novo ao schema Python não exige tocar neste arquivo.
-export function Inspector({ element, elementDef, multiSelectedCount, onChange }: InspectorProps) {
+export function Inspector({ element, elementDef, multiSelectedCount, lockReason, onChange }: InspectorProps) {
   if (multiSelectedCount && multiSelectedCount > 1) {
     return (
       <div className="inspector">
@@ -29,6 +31,128 @@ export function Inspector({ element, elementDef, multiSelectedCount, onChange }:
     return (
       <div className="inspector">
         <div className="inspector-empty">Selecione um elemento no canvas.</div>
+      </div>
+    );
+  }
+
+  const { properties } = element;
+
+  function renderProperty(propDef: PropertyDef) {
+    const value = properties[propDef.name] ?? propDef.default;
+
+    if (propDef.type === "NORMALIZED_PAIR") {
+      const [x, y] = (value as [number, number]) ?? [0, 0];
+      return (
+        <div className="prop-row">
+          <label className="prop-label">{propDef.name}</label>
+          <div className="prop-pair">
+            <div className="axis-field">
+              <span className="axis-tag">X</span>
+              <input
+                type="number"
+                step={0.001}
+                min={propDef.minValue ?? undefined}
+                max={propDef.maxValue ?? undefined}
+                value={x}
+                onChange={(e) => onChange(propDef.name, [Number(e.target.value), y])}
+              />
+            </div>
+            <div className="axis-field">
+              <span className="axis-tag">Y</span>
+              <input
+                type="number"
+                step={0.001}
+                min={propDef.minValue ?? undefined}
+                max={propDef.maxValue ?? undefined}
+                value={y}
+                onChange={(e) => onChange(propDef.name, [x, Number(e.target.value)])}
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (propDef.type === "FLOAT" || propDef.type === "UNSIGNED_INTEGER") {
+      return (
+        <div className="prop-row">
+          <label className="prop-label">{propDef.name}</label>
+          <input
+            className="number-input"
+            type="number"
+            step={propDef.type === "FLOAT" ? 0.01 : 1}
+            min={propDef.minValue ?? undefined}
+            max={propDef.maxValue ?? undefined}
+            value={(value as number) ?? ""}
+            onChange={(e) => onChange(propDef.name, Number(e.target.value))}
+          />
+        </div>
+      );
+    }
+
+    if (propDef.type === "BOOLEAN") {
+      return (
+        <div className="prop-row">
+          <label className="prop-label">{propDef.name}</label>
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={Boolean(value)}
+              onChange={(e) => onChange(propDef.name, e.target.checked)}
+            />
+            <span className="switch-track" />
+            <span className="switch-thumb" />
+          </label>
+        </div>
+      );
+    }
+
+    if (propDef.type === "STRING" && propDef.validValues) {
+      return (
+        <div className="prop-row">
+          <label className="prop-label">{propDef.name}</label>
+          <select
+            className="select-input"
+            value={value as string}
+            onChange={(e) => onChange(propDef.name, e.target.value)}
+          >
+            {propDef.validValues.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
+    if (propDef.type === "COLOR") {
+      const hex = typeof value === "string" ? value.slice(0, 6) : "FFFFFF";
+      return (
+        <div className="prop-row">
+          <label className="prop-label">{propDef.name}</label>
+          <div className="color-field">
+            <input
+              type="color"
+              value={`#${hex}`}
+              onChange={(e) => onChange(propDef.name, e.target.value.slice(1).toUpperCase() + "FF")}
+            />
+            <span className="color-field-hex">#{(value as string) ?? hex}</span>
+          </div>
+        </div>
+      );
+    }
+
+    // PATH, STRING livre e demais tipos: input de texto simples
+    return (
+      <div className="prop-row">
+        <label className="prop-label">{propDef.name}</label>
+        <input
+          className="text-input"
+          type="text"
+          value={(value as string) ?? ""}
+          onChange={(e) => onChange(propDef.name, e.target.value)}
+        />
       </div>
     );
   }
@@ -59,122 +183,12 @@ export function Inspector({ element, elementDef, multiSelectedCount, onChange }:
 
       <div className="inspector-body">
         {elementDef.properties.map((propDef) => {
-          const value = element.properties[propDef.name] ?? propDef.default;
-
-          if (propDef.type === "NORMALIZED_PAIR") {
-            const [x, y] = (value as [number, number]) ?? [0, 0];
-            return (
-              <div key={propDef.name} className="prop-row">
-                <label className="prop-label">{propDef.name}</label>
-                <div className="prop-pair">
-                  <div className="axis-field">
-                    <span className="axis-tag">X</span>
-                    <input
-                      type="number"
-                      step={0.001}
-                      min={propDef.minValue ?? undefined}
-                      max={propDef.maxValue ?? undefined}
-                      value={x}
-                      onChange={(e) => onChange(propDef.name, [Number(e.target.value), y])}
-                    />
-                  </div>
-                  <div className="axis-field">
-                    <span className="axis-tag">Y</span>
-                    <input
-                      type="number"
-                      step={0.001}
-                      min={propDef.minValue ?? undefined}
-                      max={propDef.maxValue ?? undefined}
-                      value={y}
-                      onChange={(e) => onChange(propDef.name, [x, Number(e.target.value)])}
-                    />
-                  </div>
-                </div>
-              </div>
-            );
-          }
-
-          if (propDef.type === "FLOAT" || propDef.type === "UNSIGNED_INTEGER") {
-            return (
-              <div key={propDef.name} className="prop-row">
-                <label className="prop-label">{propDef.name}</label>
-                <input
-                  className="number-input"
-                  type="number"
-                  step={propDef.type === "FLOAT" ? 0.01 : 1}
-                  min={propDef.minValue ?? undefined}
-                  max={propDef.maxValue ?? undefined}
-                  value={(value as number) ?? ""}
-                  onChange={(e) => onChange(propDef.name, Number(e.target.value))}
-                />
-              </div>
-            );
-          }
-
-          if (propDef.type === "BOOLEAN") {
-            return (
-              <div key={propDef.name} className="prop-row">
-                <label className="prop-label">{propDef.name}</label>
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(value)}
-                    onChange={(e) => onChange(propDef.name, e.target.checked)}
-                  />
-                  <span className="switch-track" />
-                  <span className="switch-thumb" />
-                </label>
-              </div>
-            );
-          }
-
-          if (propDef.type === "STRING" && propDef.validValues) {
-            return (
-              <div key={propDef.name} className="prop-row">
-                <label className="prop-label">{propDef.name}</label>
-                <select
-                  className="select-input"
-                  value={value as string}
-                  onChange={(e) => onChange(propDef.name, e.target.value)}
-                >
-                  {propDef.validValues.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            );
-          }
-
-          if (propDef.type === "COLOR") {
-            const hex = typeof value === "string" ? value.slice(0, 6) : "FFFFFF";
-            return (
-              <div key={propDef.name} className="prop-row">
-                <label className="prop-label">{propDef.name}</label>
-                <div className="color-field">
-                  <input
-                    type="color"
-                    value={`#${hex}`}
-                    onChange={(e) => onChange(propDef.name, e.target.value.slice(1).toUpperCase() + "FF")}
-                  />
-                  <span className="color-field-hex">#{(value as string) ?? hex}</span>
-                </div>
-              </div>
-            );
-          }
-
-          // PATH, STRING livre e demais tipos: input de texto simples
+          const reason = lockReason?.(propDef.name);
           return (
-            <div key={propDef.name} className="prop-row">
-              <label className="prop-label">{propDef.name}</label>
-              <input
-                className="text-input"
-                type="text"
-                value={(value as string) ?? ""}
-                onChange={(e) => onChange(propDef.name, e.target.value)}
-              />
-            </div>
+            <fieldset key={propDef.name} className="prop-field" disabled={!!reason} title={reason}>
+              {reason && <span className="prop-lock" aria-label={reason}>🔒</span>}
+              {renderProperty(propDef)}
+            </fieldset>
           );
         })}
       </div>

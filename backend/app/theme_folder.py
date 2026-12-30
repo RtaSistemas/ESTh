@@ -14,13 +14,15 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from .capabilities import CapabilitiesParseError, parse_capabilities_xml
+from .capabilities import CapabilitiesParseError, parse_capabilities
+from .compose import compose
 from .parser import parse_theme_xml
 from .serializer import serialize_theme
 
 THEME_FILE = "theme.xml"
 BACKUP_FOLDER = ".esth-backup"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+FONT_SUFFIXES = {".ttf", ".otf", ".ttc"}
 
 
 class FolderError(Exception):
@@ -110,10 +112,47 @@ def open_theme(path: str) -> dict:
 
 
 def find_image(path: str, relative: str) -> Path:
-    image = _inside(_folder(path), relative)
-    if image.suffix.lower() not in IMAGE_SUFFIXES or not image.is_file():
-        raise FolderError(f"a imagem não existe: {relative}")
-    return image
+    return _asset(path, relative, IMAGE_SUFFIXES, "a imagem")
+
+
+def find_font(path: str, relative: str) -> Path:
+    return _asset(path, relative, FONT_SUFFIXES, "a fonte")
+
+
+def _asset(path: str, relative: str, suffixes: set[str], what: str) -> Path:
+    file = _inside(_folder(path), relative)
+    if file.suffix.lower() not in suffixes or not file.is_file():
+        raise FolderError(f"{what} não existe: {relative}")
+    return file
+
+
+def preview_theme(model: dict, chosen: dict[str, str]) -> dict:
+    """
+    O tema montado como no ES-DE, com as alterações que ainda não foram salvas.
+
+    Cada elemento diz em que posições de `model["views"]` ele está
+    (`indices`), e cada propriedade, de que arquivo veio e, se for editável,
+    de que posição (`index`).
+    """
+    folder = _folder(model.get("folder") or "")
+    theme_xml = serialize_theme(model)
+    result = compose(folder, theme_xml, chosen)
+    written = parse_theme_xml(theme_xml)
+    for view, elements in result["views"].items():
+        index_of = _match(written["views"][view], model["views"].get(view, []))
+        for element in elements:
+            element["indices"] = [index_of[ref] for ref in element.pop("refs")]
+            for source in element["sources"].values():
+                source["index"] = index_of.get(source.pop("ref"))
+    return result
+
+
+def _match(written: list[dict], elements: list[dict]) -> dict[int, int]:
+    """`ref` no arquivo gravado -> posição no modelo, pelo tipo e nome, em ordem."""
+    positions: dict[tuple[str, str], list[int]] = {}
+    for index, element in enumerate(elements):
+        positions.setdefault((element["type"], element["name"]), []).append(index)
+    return {element["ref"]: positions[element["type"], element["name"]].pop(0) for element in written}
 
 
 def _theme_file(folder: Path) -> Path:
@@ -128,7 +167,7 @@ def _color_schemes(folder: Path, model: dict) -> list[dict]:
     if not file.is_file():
         return []
     try:
-        return parse_capabilities_xml(_read(file))
+        return parse_capabilities(_read(file))["colorSchemes"]
     except (CapabilitiesParseError, FolderError) as exc:
         model["warnings"].append(f"capabilities.xml não foi lido: {exc}")
         return []

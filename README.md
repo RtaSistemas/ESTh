@@ -6,9 +6,10 @@ You do not need ES-DE on your computer to use ESTh.
 
 ![The ESTh window: toolbar at the top, canvas in the center, Inspector on the right](docs/images/editor.png)
 
-> **Status:** ESTh is under development. The preview is approximate, and it
-> does not show some theme functions. An export keeps them as they were. Read
-> [Limits](#limits) before you edit a complex theme.
+> **Status:** ESTh is under development. If you open the folder of a theme, the
+> preview shows the full theme: includes, variants, color schemes and fonts.
+> ESTh changes only `theme.xml`. Read [Limits](#limits) before you edit a
+> complex theme.
 
 ## Contents
 
@@ -19,6 +20,7 @@ You do not need ES-DE on your computer to use ESTh.
 - [The screen](#the-screen)
 - [How position and size operate](#how-position-and-size-operate)
 - [Edit a theme that exists](#edit-a-theme-that-exists)
+- [Preview options](#preview-options)
 - [Colors and variables](#colors-and-variables)
 - [Supported elements](#supported-elements)
 - [Where ESTh keeps your work](#where-esth-keeps-your-work)
@@ -59,6 +61,8 @@ folder, it changes only `theme.xml`, and only when you click **Salvar** (Save).
 | **Property** | One setting of an element, for example `pos` or `color`. |
 | **Asset** | An image file that the theme uses. |
 | **Variable** | A name that represents a value. The theme writes `${gameNameColor}` and ES-DE replaces it with the value. |
+| **Include** | A tag in a theme file that reads one more file. Most large themes use it. |
+| **Variant** | A different layout of the same theme, for example "list" or "grid". |
 | **Color scheme** | A set of variable values, for example "Dark" or "Light". |
 | **Canvas** | The area of ESTh that shows the view. |
 | **Inspector** | The panel on the right that shows the properties of the selected element. |
@@ -213,11 +217,11 @@ downloads the file. It contains the new element:
 <rating name="rating1">
   <pos>0.60000 0.60000</pos>
   <size>0.20000 0.06000</size>
-  <origin>0.00000 0.00000</origin>
-  <zIndex>45</zIndex>
-  <color>FFFFFFFF</color>
 </rating>
 ```
+
+The file contains only the properties that you set. ES-DE uses its default
+values for the others.
 
 ## The screen
 
@@ -249,7 +253,11 @@ The align buttons operate when you select two or more elements.
 - **Move:** drag an element. If you selected a group, all its elements move.
 - **Resize:** drag a corner. A group keeps its proportions between elements.
 
-Each element has a label with its type and name, for example `image:frame1`.
+With the full theme, only a selected element has a label. In the other mode,
+each element has a label with its type and name, for example `image:frame1`.
+
+You cannot move an element if its position comes from a different file. Read
+[Preview options](#preview-options).
 
 An element with a **dashed line** and the text `sem pos real` ("no real
 position") has no position in the file that you imported. ESTh puts it near
@@ -260,6 +268,10 @@ ES-DE. Drag the element to give it a position.
 
 The Inspector shows all the properties of one selected element. A change has
 an immediate effect on the canvas when the preview supports that property.
+
+The symbol 🔒 shows a property that you cannot change, because its value does
+not come from the primary part of `theme.xml`. Put the pointer on the property
+to see the name of the file.
 
 ## How position and size operate
 
@@ -285,7 +297,8 @@ right or bottom edge.
 The center of the image is at the center of the screen. With `origin` `0 0`,
 the top left corner of the image would be there instead.
 
-The canvas always has the 16:9 shape.
+The canvas has the 16:9 shape. If a theme supplies other shapes, you can select
+one in the **Tela** (Screen) list. The shorter side has always 1080 pixels.
 
 ## Edit a theme that exists
 
@@ -326,10 +339,8 @@ images yourself, and copy the new file into the theme folder.
 ```mermaid
 flowchart TD
     A[Copy the theme folder] --> B[Open the copy in ESTh]
-    B --> D{Does the theme have<br/>color schemes?}
-    D -->|Yes| E[Select a scheme and<br/>import its variables file]
-    D -->|No| F[Edit system and gamelist]
-    E --> F
+    B --> E[Select the variant, colors<br/>and system to see]
+    E --> F[Edit system and gamelist]
     F --> G[Save]
     G --> I[Test in ES-DE]
     I --> F
@@ -344,8 +355,9 @@ name of the selected folder and compares the remaining path with the theme:
 | `my-theme` | `my-theme/core/frame.png` | `./core/frame.png` |
 | `core` (incorrect) | `my-theme/core/frame.png` | `./frame.png` |
 
-**Import messages.** After the import, a panel below the canvas shows what the
-preview cannot show. For example, "bloco <include> ainda não suportado" means
+**Messages.** A panel below the canvas shows messages. With the full theme, they
+tell you about errors in the files of the theme. For one file, they tell you
+what the preview cannot show. For example, "bloco <include> ainda não suportado" means
 "block <include> is not supported yet". The export keeps these items.
 
 **Elements in two views.** A theme can use one block for two views, such as
@@ -357,7 +369,45 @@ for each view, immediately after the block.
 number to the permitted range, and it uses the default for other values. The
 file keeps the initial value until you edit that property.
 
+## Preview options
+
+When you open a theme from its folder, a second bar shows these lists. They
+change only the preview. They do not change the theme.
+
+| List | Function |
+|---|---|
+| **Mostrar** (Show) | **Tema completo** (Full theme) reads all the files of the theme, in the same sequence as ES-DE. **Só o theme.xml** (Only `theme.xml`) shows only the elements of that file. |
+| **Variante** | The variant of the theme. |
+| **Cores** | The color scheme. |
+| **Fonte** | The font size. |
+| **Tela** | The shape of the screen. |
+| **Sistema** | The game system, for example Super Nintendo. Many themes have different images and text for each system. |
+
+A list does not show if the theme does not supply that option. ESTh gets the
+options from `capabilities.xml`.
+
+**What you can edit.** A theme can set one property in more than one file, and
+the last value is the one that ES-DE uses. ESTh finds the file of each value:
+
+```mermaid
+flowchart TD
+    A[Property of an element] --> B{Does a file<br/>of the theme set it?}
+    B -->|"theme.xml, in a view"| C[You can edit it]
+    B -->|"theme.xml, in a variant<br/>or an aspect ratio"| D[Locked]
+    B -->|A different file| D
+    B -->|No file| E{Is the element<br/>in theme.xml?}
+    E -->|Yes| C
+    E -->|No| D
+```
+
+To change a locked value, edit that file in a text editor. When you go back to
+ESTh, the preview reads the files again.
+
 ## Colors and variables
+
+With the full theme, ESTh finds the values of the variables, and you can ignore
+this section. It is for a theme that you opened as one file, and for the
+**Só o theme.xml** mode.
 
 A color is a hexadecimal number: `RRGGBB` or `RRGGBBAA`. The last two digits
 are the opacity. `FF` is fully visible and `00` is invisible.
@@ -391,19 +441,19 @@ Import the variables again for each color scheme that you want to see.
 
 | Element | Views | Maximum per view | What the preview shows |
 |---|---|---|---|
-| `carousel` | both | 1 | Sample rectangles in a row or column |
-| `grid` | both | 1 | Sample rectangles in a grid |
-| `textlist` | both | 1 | Sample game names |
-| `image` | both | no limit | The real image, if you loaded it |
-| `text` | both | no limit | The real text in a standard font |
-| `video` | `gamelist` | no limit | The image in `defaultImage`, and a play symbol |
-| `badges` | `gamelist` | no limit | Sample squares |
-| `rating` | `gamelist` | no limit | Sample stars |
-| `datetime` | `gamelist` | no limit | A sample date |
+| `carousel` | both | 1 | The systems of the theme, or sample games |
+| `grid` | both | 1 | The systems of the theme, or sample games |
+| `textlist` | both | 1 | The systems, or sample game names |
+| `image` | both | no limit | The real image. For the image of a game, a gray box with the type of the image |
+| `text` | both | no limit | The real text, or data of a sample game |
+| `video` | `gamelist` | no limit | A gray box, or the image in `defaultImage` |
+| `badges` | `gamelist` | no limit | Four sample badges, with the icons of the theme |
+| `rating` | `gamelist` | no limit | A sample rating of 4.5 stars |
+| `datetime` | `gamelist` | no limit | A sample date, in the format of the theme |
 | `gamelistinfo` | `gamelist` | no limit | A sample counter |
-| `helpsystem` | both | no limit | A colored rectangle |
-| `clock` | both | no limit | A colored rectangle |
-| `systemstatus` | both | no limit | A colored rectangle |
+| `helpsystem` | both | no limit | The usual buttons, with the icons of the theme |
+| `clock` | both | no limit | The time 14:32, in the format of the theme |
+| `systemstatus` | both | no limit | Wi-Fi and battery |
 
 ESTh supports the properties for position and the most common properties for
 appearance. It does not support all the properties of ES-DE. For the full
@@ -422,39 +472,47 @@ there. Save frequently.
 
 ## Limits
 
-**Theme functions that the preview does not show.** The export keeps them:
+**The preview does not read your games.** It shows sample games, dates and
+counters. A gray box shows where the image or the video of a game goes. The
+real image can have a different shape.
 
-- `<include>`: a theme that is divided into more than one file. ESTh reads
-  only the file that you import.
-- `<variant>`, `<aspectRatio>`, `<fontSize>`, `<language>` and
-  `<transitions>`.
-- `<view name="all">` and the `sound` elements.
-- Variables in number properties, such as `<fontSize>${size}</fontSize>`.
-  The preview uses the default, if there is one. The file keeps the variable.
-- Variables that ES-DE calculates, such as `${system.theme}`.
-- More than one block for the same color scheme in one variables file. ESTh
-  reads only the first block that contains the name.
+**ESTh writes only `theme.xml`.** You can see the values from other files, but
+you cannot change them. This is also true for the values in the `<variant>` and
+`<aspectRatio>` blocks of `theme.xml`.
 
-**Differences between the preview and ES-DE:**
+**The preview does not show:**
 
-- The preview does not use the theme fonts, `letterCase`, or the `tile`,
-  `color` and `cornerRadius` of images.
-- An image fills its box. If the proportions are different, the preview
-  stretches the image.
-- `horizontalWheel` and `verticalWheel` show as a straight line.
-- Lists do not move, and there are no animations.
-- `helpsystem`, `clock` and `systemstatus` always go on top in ES-DE. In the
-  preview, other elements can hide them.
-- An imported element without a `zIndex` goes to layer 0 in the preview.
+- `<view name="all">`, and the `sound`, `animation` and `gameselector` elements.
+- Animations, transitions, moving text and the movement of the lists. The first
+  game is always the selected game.
+- The languages of a theme. The preview does not apply `<language>` blocks.
+- Properties that ESTh does not support, for example the reflections of a
+  `carousel`.
 
-**Result with a real theme.** The
-[Iconic](https://github.com/Siddy212/iconic-es-de) theme divides its layout
-between `<include>` files. Its `theme.xml` opens without an error, and ESTh
-finds 11 elements in each view. But most of them have no position in that
-file, so the preview does not look like the theme in ES-DE. An export does not
-damage the theme, but the preview is not sufficient for a full edit of a theme
-like Iconic. At this time, ESTh is useful for simple themes and for new
-layouts.
+**The preview shows with a difference:**
+
+- **Text without a font of the theme.** ES-DE has its own font. ESTh uses a
+  standard font of your computer.
+- **Icons without an image of the theme.** ES-DE has its own images for the
+  buttons, badges and system status. ESTh draws simple symbols.
+  The `controller` badge shows without the picture of the controller, which
+  ES-DE puts on top.
+- **Text width.** The browser and ES-DE draw text in different ways. The width
+  can be different by one or two percent, so a long line can break at a
+  different word.
+- **Systems in the list.** ESTh shows the systems nearest to the selected one
+  that have an image in the theme. ES-DE shows the systems that you have.
+
+**When you import only one file,** the preview cannot read the other files,
+images or fonts of the theme. Open the folder if it is possible.
+
+**Comparison with ES-DE.** We compared the preview with three screenshots of
+the [Iconic](https://github.com/Siddy212/iconic-es-de) theme that its page in
+the ES-DE theme list shows. We used the version of the theme from April 2024.
+The panels, images, text, lists and grid are in the same positions. The colors
+agree. The differences are those in the list above. This was one theme, and we
+examined it by eye. We did not compare the preview with ES-DE on a computer, so
+test your theme in ES-DE.
 
 ## Problems and solutions
 
@@ -462,9 +520,10 @@ layouts.
 |---|---|---|
 | The page shows "Carregando schema do backend..." and does not continue. | The page cannot connect to the backend. | Start the backend on port 8000. Open the page at `http://localhost:5173`, not `127.0.0.1`. Then load the page again. |
 | `npm run dev` shows port 5174 or a different port. | A different program uses port 5173. | Stop that program and start the frontend again. The backend does not accept other ports. |
-| An image shows as a blue rectangle. | The path in the theme does not match a loaded file, or it contains a variable with no value. | Import the folder that contains `theme.xml`. Compare the `path` property with the file names. |
+| An image shows as a blue rectangle. | The path in the theme does not match a loaded file, or it contains a variable with no value. | Open the theme from its folder. If you import one file, import also the folder that contains `theme.xml`. Compare the `path` property with the file names. |
 | Text is gray. | The color is a variable with no value. | Import `capabilities.xml`, select a scheme, and import the variables file. |
-| A new `rating` element is not visible. | Its default width is 0. ES-DE calculates the width, but ESTh does not. | Set the X value of `size`, for example to `0.2`. |
+| A property has the symbol 🔒 and you cannot change it. | The value comes from a different file, or from a variant. | Put the pointer on the property to see the file. Edit that file in a text editor. |
+| "O preview não foi atualizado" ("The preview was not updated"). | A value is not correct, or ESTh cannot read the theme folder. | Read the cause in the message. The canvas shows the last correct preview. |
 | "O tema não foi importado." ("The theme was not imported.") | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
 | "Erro interno do backend." ("Internal error of the backend.") | A defect in ESTh. | Look at the terminal of the backend. The last lines give the cause. |
 | "O tema não foi salvo." ("The theme was not saved.") | A value is not correct, the disk is full, or you do not have permission to write. | Read the cause in the message. If the theme is in a system folder, copy it to your themes folder first. |
@@ -480,10 +539,12 @@ layouts.
 flowchart LR
     subgraph Browser["Browser: React + TypeScript"]
         APP[App.tsx<br/>state, undo, import, export]
-        CAN[Canvas.tsx<br/>preview, drag, resize]
+        CAN[Canvas.tsx<br/>drag, resize]
+        REN[render/<br/>drawing of the elements]
         INS[Inspector.tsx<br/>properties]
         STO[(localStorage<br/>IndexedDB)]
         APP --> CAN
+        CAN --> REN
         APP --> INS
         APP <--> STO
     end
@@ -493,6 +554,7 @@ flowchart LR
         SER[serializer.py]
         PAT[source_patch.py]
         FOL[theme_folder.py]
+        COM[compose.py<br/>full theme]
         CFG[capabilities.py<br/>variables.py]
         SCH[es_de_elements.py<br/>schema]
         API --> PAR
@@ -501,6 +563,8 @@ flowchart LR
         FOL --> PAR
         FOL --> SER
         FOL --> CFG
+        FOL --> COM
+        COM --> SCH
         API --> CFG
         API --> SCH
         PAR --> SCH
@@ -533,6 +597,18 @@ flowchart TD
     H -->|Yes| I[Return the result]
     H -->|No| J[Error 422, no file]
 ```
+
+### How the preview makes the full theme
+
+`compose.py` obeys the rules of `ThemeData.cpp` in ES-DE. In each file, the
+sequence is: variables, color schemes, font sizes, includes, views, variants
+and aspect ratios. An include does all these steps before the next step of the
+file that contains it. A variable has the value of the moment when ES-DE reads
+the property.
+
+The page sends the model, also with the changes that you did not save. Thus the
+preview does not need a file on the disk for each change. `compose.py` does not
+read a file that is not in the theme folder.
 
 ### Internal model
 
@@ -579,7 +655,9 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `GET /folders?path=` | A folder, or nothing for the home folder | Its subfolders |
 | `POST /folder/open` | JSON with `path` | The model, the `revision` of the file and the color schemes |
 | `POST /folder/save` | JSON with `model`, `revision` and `force` | The new `revision` and the path of the backup |
+| `POST /folder/preview` | JSON with `model` and `options` | The full theme: the elements, the file of each property, and the available options |
 | `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
+| `GET /folder/font?folder=&path=` | The theme folder and the path in the theme | The font |
 | `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
 | `POST /variables/parse?scheme_name=dark` | The variables file in the form field `file` | The variables of that scheme |
 
@@ -600,7 +678,9 @@ backend/
 │   ├── theme_folder.py            opens and saves the theme folder
 │   ├── values.py                  reads, examines and writes values
 │   ├── xml_input.py               opens XML files safely
-│   ├── capabilities.py            color scheme list
+│   ├── capabilities.py            options that the theme supplies
+│   ├── compose.py                 full theme, with includes and variants
+│   ├── systems.py                 names of the game systems of ES-DE
 │   ├── variables.py               variables of a color scheme
 │   ├── geometry.py                fractions to pixels, and back
 │   └── schema/es_de_elements.py   definition of the elements
@@ -609,10 +689,19 @@ backend/
 frontend/
 ├── src/
 │   ├── App.tsx                    state and toolbar
-│   ├── components/Canvas.tsx      preview and mouse operations
+│   ├── items.ts                   elements to show, and what you can edit
+│   ├── usePreview.ts              requests the full theme after each change
+│   ├── components/Canvas.tsx      canvas and mouse operations
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/FolderDialog.tsx    selection of the theme folder
+│   ├── components/PreviewOptionsBar.tsx   variant, colors, system
 │   ├── components/WarningsPanel.tsx   messages of the import
+│   ├── render/elements.ts         drawing of each type of element
+│   ├── render/image.ts            size, tile, color and corners of images
+│   ├── render/text.ts             lines and position of text
+│   ├── render/color.ts            colors of ES-DE
+│   ├── render/sample.ts           sample game and dates
+│   ├── render/assets.ts           loads images and fonts
 │   ├── api.ts                     requests to the backend, and errors
 │   ├── model.ts                   copies of the model, element names
 │   ├── schema/types.ts            types and variable replacement
