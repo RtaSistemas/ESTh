@@ -30,13 +30,14 @@ export function PreviewOptionsBar({
   preview,
   onChange,
 }: PreviewOptionsBarProps) {
+  // With only one choice there is nothing to choose: the list comes back with the second one.
   const select = (
     label: string,
     value: string,
     choices: Array<{ name: string; displayName: string }>,
     choose: (value: string) => void
   ) =>
-    choices.length > 0 && (
+    choices.length > 1 && (
       <label className="preview-option">
         <span>{label}</span>
         <select aria-label={label} value={value} onChange={(e) => choose(e.target.value)}>

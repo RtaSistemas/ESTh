@@ -1155,6 +1155,22 @@ input[type="color"]::-webkit-color-swatch {
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
+.type-tile[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.new-theme-dialog {
+  margin-top: 5vh;
+}
+.new-theme-dialog h2 {
+  margin-bottom: 14px;
+}
+.new-theme-dialog .type-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.new-theme-dialog .folder-list {
+  height: 150px;
+}
 .type-tile {
   display: flex;
   flex-direction: column;

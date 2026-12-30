@@ -2,8 +2,8 @@
 The theme folder on the disk: choose, open, read images and write.
 
 This is the only module that writes to the user's files, and it writes only the
-theme XML files that were edited or created in the editor. The previous version
-goes to `.esth-backup/` first, and the replacement is atomic: if something fails
+theme XML files that were edited or created in the editor, and a new theme in a
+folder that did not exist. The previous version goes to `.esth-backup/` first, and the replacement is atomic: if something fails
 halfway, the files that were there stay complete.
 """
 
@@ -18,6 +18,7 @@ from pathlib import Path
 
 from .capabilities import CapabilitiesParseError, parse_capabilities
 from .compose import CAPABILITIES_FILE, THEME_FILE, compose
+from .new_theme import theme_files
 from .parser import parse_theme_xml
 from .serializer import ThemeSerializeError, place_ids, serialize_file, serialize_theme
 from .xml_input import XmlInputError, decode_source, encode_source, parse_root
@@ -26,6 +27,9 @@ BACKUP_FOLDER = ".esth-backup"
 NEW_FILE = ""       # `revision` of a file that is not on the disk yet
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc"}
+# A name that is a folder in Linux, macOS and Windows.
+_FOLDER_NAME = re.compile(r"""(?!\.|(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$))[^<>:"/\\|?*\x00-\x1f]{0,99}[^<>:"/\\|?*\x00-\x1f. ]""",
+                          re.IGNORECASE)
 
 
 class FolderError(Exception):
@@ -40,8 +44,8 @@ class FileChangedError(FolderError):
 
 
 def list_folders(path: str | None) -> dict:
-    """Subfolders of *path* (or of the home folder), for the folder chooser."""
-    folder = _folder(path) if path else Path.home()
+    """Subfolders of *path* (or of the themes of ES-DE, or of the home folder), for the folder chooser."""
+    folder = _folder(path) if path else _start()
     try:
         names = sorted((entry.name for entry in os.scandir(folder)
                         if not entry.name.startswith(".") and _is_dir(entry)), key=str.casefold)
@@ -55,6 +59,11 @@ def list_folders(path: str | None) -> dict:
                     for name in names],
         "places": [str(place) for place in _places() if place.is_dir()],
     }
+
+
+def _start() -> Path:
+    home, *themes = _places()[:3]
+    return next((place for place in themes if place.is_dir()), home)
 
 
 def _places() -> list[Path]:
@@ -340,6 +349,30 @@ def save_theme(model: dict, revisions: dict[str, str], force: bool = False) -> d
             ) from exc
         raise FolderError(f"{cause}. The theme did not change") from exc
     return {"revisions": {name: revision_of(result) for name, result in results.items()}, "backups": backups}
+
+
+def create_theme(parent: str, name: str, layout: str) -> dict:
+    """Makes the folder of a new theme in *parent*, and opens it. Never writes in a folder that exists."""
+    place, name = _folder(parent), name.strip()
+    if not _FOLDER_NAME.fullmatch(name):
+        raise FolderError("write a name that can be the name of a folder, without / \\ : * ? \" < > |")
+    if _has_theme(place):
+        raise FolderError(f"{place} is a theme. Select the folder that contains the themes")
+    folder = place / name
+    try:
+        folder.mkdir()
+    except FileExistsError as exc:
+        raise FolderError(f"{folder} already exists") from exc
+    except OSError as exc:
+        raise FolderError(f"cannot write to {place}: {exc.strerror or exc}") from exc
+    try:
+        for path, content in theme_files(name, layout).items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            _replace(folder / path, content)
+    except OSError as exc:
+        shutil.rmtree(folder, ignore_errors=True)       # all that is in it was written here
+        raise FolderError(f"cannot write to {folder}: {exc.strerror or exc}") from exc
+    return open_theme(str(folder))
 
 
 def _restore(target: Path, content: bytes | None) -> bool:

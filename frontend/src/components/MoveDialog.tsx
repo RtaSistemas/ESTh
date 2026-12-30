@@ -22,7 +22,7 @@ interface MoveDialogProps {
 export function MoveDialog({ name, destinations, others, onPrepare, onClose }: MoveDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
-  const [chosen, setChosen] = useState<Destination | null>(null);
+  const [chosen, setChosen] = useState<Destination | null>(destinations.length + others.length === 1 ? destinations[0] : null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<(MoveResult & { copy: boolean }) | null>(null);
   const [busy, setBusy] = useState(false);

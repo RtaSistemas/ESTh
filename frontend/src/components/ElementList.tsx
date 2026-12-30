@@ -12,10 +12,12 @@ interface ElementListProps {
   onAdd: () => void;
   onRemove: () => void;
   canRemove: boolean;
+  /** The theme has only one place for elements: its name on each line would tell nothing. */
+  isOnePlace: boolean;
 }
 
 /** All that the screen has, from front to back. */
-export function ElementList({ items, schema, selected, onSelect, onAdd, onRemove, canRemove }: ElementListProps) {
+export function ElementList({ items, schema, selected, onSelect, onAdd, onRemove, canRemove, isOnePlace }: ElementListProps) {
   const [filter, setFilter] = useState("");
   const list = useRef<HTMLUListElement>(null);
 
@@ -85,8 +87,8 @@ export function ElementList({ items, schema, selected, onSelect, onAdd, onRemove
                 <span className="element-text">
                   <span className="element-name">{element.name}</span>
                   <span className="element-location">
-                    <span>{locations[0] ?? element.type}</span>
-                    {locations.length > 1 && ` and ${locations.length - 1} more`}
+                    <span>{isOnePlace ? element.type : locations[0] ?? element.type}</span>
+                    {!isOnePlace && locations.length > 1 && ` and ${locations.length - 1} more`}
                   </span>
                 </span>
                 {hidden && (

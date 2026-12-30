@@ -64,10 +64,9 @@ test("a reload of the page keeps the theme and the images", async ({ editor }) =
   expect(await editor.exportTheme()).toBe(THEME);
 });
 
-test("the tutorial of the README operates as it is written", async ({ editor }) => {
-  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  const tutorial = readme.split("## First theme in 10 minutes")[1].split("\n## ")[0];
-  const [capabilities, colors, rating] = [...tutorial.matchAll(/```xml\n([\s\S]*?)```/g)].map((m) => m[1]);
+test("a theme without a folder gets its images, colors and variables one by one", async ({ editor }) => {
+  const capabilities = '<themeCapabilities><colorScheme name="dark"><label>Dark</label></colorScheme></themeCapabilities>';
+  const colors = `<theme><colorScheme name="dark"><variables><gameNameColor>FFCC00FF</gameNameColor></variables></colorScheme></theme>`;
 
   // The text of the sample theme is the only yellow thing on the screen.
   const yellow = () =>
@@ -81,19 +80,18 @@ test("the tutorial of the README operates as it is written", async ({ editor }) 
       return count;
     });
 
-  await editor.importAssets({ "core/frame.png": png(RED) }); // step 2
+  await editor.importAssets({ "core/frame.png": png(RED) });
   await editor.expectPixel(0.8, 0.8, RED);
   expect(await yellow()).toBe(0);
-  await editor.importCapabilities(capabilities); // step 3
+  await editor.importCapabilities(capabilities);
   await editor.importVariables(colors);
   await expect.poll(yellow).toBeGreaterThan(50);
 
-  await editor.addElement("rating"); // step 6
+  await editor.addElement("rating");
   for (const [name, values] of [["pos", ["0.6", "0.6"]], ["size", ["0.2", "0.06"]]] as const) {
     await editor.property(name).nth(0).fill(values[0]);
     await editor.property(name).nth(1).fill(values[1]);
   }
 
-  const lines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
-  expect(lines(await editor.exportTheme())).toContain(lines(rating)); // step 8
+  expect(await editor.exportTheme()).toMatch(/<rating name="rating1">\s*<pos>0.60000 0.60000<\/pos>\s*<size>0.20000 0.06000<\/size>/);
 });

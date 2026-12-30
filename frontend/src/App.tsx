@@ -15,6 +15,7 @@ import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
 import { CreateDialog, type Creation } from "./components/CreateDialog";
 import { AddDialog } from "./components/AddDialog";
 import { Icon } from "./components/Icon";
+import { NewThemeDialog, type NewTheme } from "./components/NewThemeDialog";
 import { MoveDialog } from "./components/MoveDialog";
 import { RenameDialog } from "./components/RenameDialog";
 import { RemoveDialog } from "./components/RemoveDialog";
@@ -176,6 +177,7 @@ export default function App() {
   const [linking, setLinking] = useState<string | null>(null);
   const [lastDestination, setLastDestination] = useState<Destination | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
+  const [namingTheme, setNamingTheme] = useState(false);
   const [saving, setSaving] = useState(false);
   // The model that is the same as the disk: any edit creates another object.
   const [savedModel, setSavedModel] = useState<ThemeModel | null>(persisted?.saved ? persisted.model : null);
@@ -228,7 +230,7 @@ export default function App() {
     };
   }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, isSaved]);
 
-  function handleNewTheme() {
+  function startAgain() {
     const ok = window.confirm(
       "This discards the current theme (and the undo history) and starts again. Continue?"
     );
@@ -658,23 +660,35 @@ export default function App() {
   function handleOpenFolder(path: string) {
     setChoosingFolder(false);
     return attempt("The theme was not opened.", async () => {
-      const res = await postJson("/folder/open", { path });
-      const opened: { model: ThemeModel; revision: string; colorSchemes: ColorSchemeInfo[] } =
-        await res.json();
-      replaceModel(opened.model);
-      setAnswers({});
-      setSavedModel(opened.model);
-      const folder = opened.model.folder!;
-      setRevisions((prev) => ({
-        // The includes are read again too.
-        ...Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(`${folder}/`))),
-        [folder]: opened.revision,
-      }));
-      setSelected([]);
-      setColorSchemes(opened.colorSchemes);
-      setSelectedScheme(opened.colorSchemes[0]?.name ?? "");
-      setVariablesByScheme({});
+      showOpened(await (await postJson("/folder/open", { path })).json());
     });
+  }
+
+  async function createTheme(theme: NewTheme): Promise<string | null> {
+    try {
+      showOpened(await (await postJson("/folder/new", theme)).json());
+      setFullTheme(true);
+      setNamingTheme(false);
+      return null;
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
+  function showOpened(opened: { model: ThemeModel; revision: string; colorSchemes: ColorSchemeInfo[] }) {
+    replaceModel(opened.model);
+    setAnswers({});
+    setSavedModel(opened.model);
+    const folder = opened.model.folder!;
+    setRevisions((prev) => ({
+      // The includes are read again too.
+      ...Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(`${folder}/`))),
+      [folder]: opened.revision,
+    }));
+    setSelected([]);
+    setColorSchemes(opened.colorSchemes);
+    setSelectedScheme(opened.colorSchemes[0]?.name ?? "");
+    setVariablesByScheme({});
   }
 
   async function handleSave() {
@@ -841,8 +855,11 @@ export default function App() {
 
         <div className="toolbar-group">
           <Menu label="File">
-            <button className="btn" onClick={handleNewTheme} title="Discard the current theme and start again">
+            <button className="btn" onClick={() => setNamingTheme(true)} title="Make the folder of a new theme">
               New theme
+            </button>
+            <button className="btn" onClick={startAgain} title="Discard the current work and show the example">
+              Start again
             </button>
             <label className="file-btn">
               Import theme.xml
@@ -885,6 +902,12 @@ export default function App() {
               </label>
             )}
           </Menu>
+          {!model.folder && (
+            <button className="btn" onClick={() => setNamingTheme(true)}>
+              <Icon name="plus" />
+              New theme
+            </button>
+          )}
           <button className="btn" onClick={() => setChoosingFolder(true)}>
             <Icon name="folder" />
             Open theme folder
@@ -913,6 +936,7 @@ export default function App() {
           onAdd={() => setDialog("add")}
           onRemove={askToRemove}
           canRemove={removable.length > 0}
+          isOnePlace={destinations.length <= 1 && !composed?.preview.otherDestinations?.length}
         />
         <div className="app-main">
           <PreviewOptionsBar
@@ -1039,6 +1063,7 @@ export default function App() {
               onClose={() => setDialog(null)}
             />
           )}
+          {namingTheme && <NewThemeDialog onCreate={createTheme} onClose={() => setNamingTheme(false)} />}
           {choosingFolder && (
             <FolderDialog
               start={model.folder}

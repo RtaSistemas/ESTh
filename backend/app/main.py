@@ -33,6 +33,7 @@ from .serializer import ThemeSerializeError, serialize_theme
 from .theme_folder import (
     FileChangedError,
     FolderError,
+    create_theme,
     find_font,
     find_image,
     list_folders,
@@ -145,6 +146,12 @@ async def parse_variables(file: UploadFile, scheme_name: str = ""):
 
 class OpenRequest(BaseModel):
     path: str
+
+
+class NewThemeRequest(BaseModel):
+    parent: str
+    name: str
+    layout: Literal["list", "carousel", "grid"]
 
 
 class PreviewRequest(BaseModel):
@@ -268,6 +275,14 @@ def open_folder(request: OpenRequest):
     try:
         return open_theme(request.path)
     except (FolderError, ThemeParseError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/folder/new")
+def new_theme(request: NewThemeRequest):
+    try:
+        return create_theme(request.parent, request.name, request.layout)
+    except FolderError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

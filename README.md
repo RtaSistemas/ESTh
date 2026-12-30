@@ -151,76 +151,56 @@ this program uses the same Python environment.
 
 ## First theme in 10 minutes
 
-This procedure uses the example theme that ESTh shows at the first start. If
-you changed it, click **File** and **New theme** first. This deletes the
-current work.
+This procedure makes a theme from the start. You do not need images or fonts.
 
-**1. Prepare a small theme folder.** Put any PNG image in it, with the name
-`frame.png`:
+**1. Make the theme.** At the top, click **New theme**. Write the name
+`my-theme` and select **List**. The window shows the themes folder of ES-DE, if ESTh finds
+it. If not, go to the folder that you want. Click **Create theme**. ESTh makes this folder:
 
 ```text
 my-theme/
-├── capabilities.xml
-├── colors.xml
-└── core/
-    └── frame.png
+├── capabilities.xml      name and options of the theme
+├── colors.xml            the colors, in one place
+├── theme.xml             the elements of the two screens
+└── images/
+    ├── logos/            put the logos of the systems here
+    └── white.png         one white point, for the color areas
 ```
 
-Contents of `capabilities.xml`:
+**2. Change a color.** On the right, click **Variables**. Change `accentColor` to
+`FF8800`. The selected game and the stars become orange.
+
+**3. Move an element.** Click the gray box of the game image and drag it. The
+**Element** tab shows its properties. The `pos` values change.
+
+**4. Change the size of an element.** Drag one of the four white squares at the corners.
+
+**5. Add an element.** At the top of the list of elements, click the **+** button
+(**Add element**). A window shows the types. Click `text`. In the
+Inspector, set `pos` to `0.5` and `0.9`. Write `Hello` in the property `text`.
+
+**6. Correct an error.** At the top, click the left arrow (**Undo**) or
+the right arrow (**Redo**).
+
+**7. Add a logo.** Put a PNG image with the name `snes.png` in the folder
+`images/logos`. In ESTh, click **system** above the canvas. The image replaces the
+name of the system. The systems without an image continue to show their names.
+
+**8. Save.** Click **Save**. The file `theme.xml` contains the new element:
 
 ```xml
-<themeCapabilities>
-  <colorScheme name="dark">
-    <label>Dark</label>
-  </colorScheme>
-</themeCapabilities>
-```
-
-Contents of `colors.xml`:
-
-```xml
-<theme>
-  <colorScheme name="dark">
-    <variables>
-      <gameNameColor>FFCC00FF</gameNameColor>
-    </variables>
-  </colorScheme>
-</theme>
-```
-
-**2. Load the image.** Click **File**, then **Import assets
-folder**, and select the `my-theme` folder. Your image replaces the blue
-rectangle.
-
-**3. Load the color.** In the **File** menu, click **Import
-capabilities.xml** and select that file. The **Colors** list comes into
-view. In the same menu, click **Import variables of dark** and select `colors.xml`. The text
-"Super Mario World" changes from gray to yellow.
-
-**4. Move an element.** Click the text and drag it. The `pos` values in the
-Inspector change.
-
-**5. Resize an element.** Drag one of the four white squares at the corners.
-
-**6. Add an element.** At the top of the list of elements, click the **+** button
-(**Add element**). A window shows the types. Click `rating`.
-In the Inspector, set `pos` to `0.6` and `0.6`. Set `size` to `0.2` and `0.06`. Five stars show.
-
-**7. Correct an error.** At the top, click the left arrow (**Undo**) or
-the right arrow (**Redo**, Redo).
-
-**8. Save the result.** In the **File** menu, click **Export theme.xml**. The browser
-downloads the file. It contains the new element:
-
-```xml
-<rating name="rating1">
-  <pos>0.60000 0.60000</pos>
-  <size>0.20000 0.06000</size>
-</rating>
+<text name="text1">
+  <pos>0.50000 0.90000</pos>
+  <size>0.30000 0.20000</size>
+  <text>Hello</text>
+</text>
 ```
 
 The file contains only the properties that are necessary and the ones that you
 set. ES-DE uses its default values for the others.
+
+**9. See it in ES-DE.** If the theme is not in the themes folder of ES-DE, copy it there. Start ES-DE
+again. In its main menu, open **UI settings** and select the theme.
 
 ## The screen
 
@@ -236,17 +216,19 @@ A button that shows only a symbol has a name. Put the pointer on it to read it.
 | Button | Function |
 |---|---|
 | **Open theme folder** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
+| **New theme** | Makes the folder of a new theme and opens it. The button shows when no theme folder is open. It is also in the **File** menu. |
 | **Save** | Writes the files that you edited in that folder. ESTh keeps the previous versions. |
 | **File** | Opens the menu below. |
 | **Undo** / **Redo** | Undo / redo. If you type a number, or push an arrow key many times without a pause, that is one step. |
 
-In the **File** menu, **Create variant or file** makes a [new part of the theme](#make-a-variant-or-a-file). It is there
+In the **File** menu, **New theme** makes a [new theme](#make-a-new-theme), and
+**Create variant or file** makes a [new part of the theme](#make-a-variant-or-a-file). The second one is there
 only when the canvas shows the full theme. The other items are for work without
 the folder of the theme:
 
 | Item | Function |
 |---|---|
-| **New theme** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
+| **Start again** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
 | **Import theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
 | **Export theme.xml** | Downloads the theme file. |
 | **Import capabilities.xml** | Loads the list of color schemes. |
@@ -265,7 +247,8 @@ Click an element to select it. Use the list for an element that is behind a
 different one, because a click on the canvas selects the one in front.
 
 - Below the name is the file or the block that contains the element. "and 2 more" means
-  that two other places define it too. Put the pointer on the line to read all of them.
+  that two other places define it too. If the theme has only one place for
+  elements, the line shows the type. Put the pointer on the line to read all of them.
 - "menu only" and "hidden" identify an element
   that ES-DE does not show on this screen. If you select it, the canvas shows
   its outline.
@@ -305,8 +288,7 @@ With the full theme, only a selected element has a label. In the other mode,
 each element has a label with its type and name, for example `image:frame1`.
 
 
-An element with a **dashed line** and the text `sem pos real` ("no real
-position") has no position in the file that you imported. ESTh puts it near
+An element with a **dashed line** and the text `no real pos` has no position in the file that you imported. ESTh puts it near
 the top left corner so that you can select it. That is not its position in
 ES-DE. Drag the element to give it a position.
 
@@ -382,6 +364,26 @@ the top left corner of the image would be there instead.
 
 The canvas has the 16:9 shape. If a theme supplies other shapes, you can select
 one in the **Screen** list. The shorter side has always 1080 pixels.
+
+## Make a new theme
+
+Click **New theme**, write a name, and select how the theme shows the games:
+
+| Layout | Screen of the games |
+|---|---|
+| **List** | The names on the left. The image and the description on the right. |
+| **Carousel** | A row of covers. The description below. |
+| **Grid** | Many covers on the left. The description on the right. |
+
+ESTh makes a folder with that name in the folder that the window shows. If a folder with that name
+exists, ESTh does not change it. The theme contains no images or fonts of
+other persons, and you can publish it.
+
+The new theme is small on purpose. It has one screen shape, one set of colors and no
+variants. Each element is in one place in `theme.xml`, and each color is in
+`colors.xml`. ES-DE adapts it to the shape of the screen. Add
+[variants, colors or screen shapes](#make-a-variant-or-a-file) only when you need
+them.
 
 ## Edit a theme that exists
 
@@ -472,7 +474,8 @@ lists. They change only the preview. They do not change the theme.
 | **Screen** | The shape of the screen. |
 | **System** | The game system, for example Super Nintendo. Many themes have different images and text for each system. |
 
-A list does not show if the theme does not supply that option. ESTh gets the
+A list does not show if the theme has fewer than two choices for it: there is nothing
+to select. It comes into view when you [make the second one](#make-a-variant-or-a-file). ESTh gets the
 options from `capabilities.xml`.
 
 ### Where a change goes
@@ -693,8 +696,7 @@ counters. A gray box shows where the image or the video of a game goes. The
 real image can have a different shape.
 
 **Variants and files.** You can make a variant, a color scheme, a screen shape,
-a font size and a file. You cannot remove or rename them after you save, and you
-cannot make the folder of a new theme. A new label has no translations. You also
+a font size and a file. You cannot remove or rename them after you save. A new label has no translations. You also
 cannot change the custom icons of a theme.
 
 **Variables.** You can make a variable, use it and change its value. You cannot
@@ -895,8 +897,9 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `GET /schema` | none | The elements, properties and reference resolution |
 | `POST /theme/parse` | `theme.xml` in the form field `file` | The internal model |
 | `POST /theme/serialize` | The internal model as JSON | `theme.xml` |
-| `GET /folders?path=` | A folder, or nothing for the home folder | Its subfolders |
+| `GET /folders?path=` | A folder, or nothing for the themes folder of ES-DE or the home folder | Its subfolders |
 | `POST /folder/open` | JSON with `path` | The model, the `revision` of the file and the color schemes |
+| `POST /folder/new` | JSON with `parent`, `name` and `layout` (`list`, `carousel` or `grid`) | The same as `POST /folder/open` |
 | `POST /folder/save` | JSON with `model`, `revisions` (one for each file) and `force` | The new `revisions` and the paths of the backups |
 | `POST /folder/preview` | JSON with `model` and `options` | The full theme: the elements, the file of each property, and the available options |
 | `POST /element/rename` | JSON with `model`, `type`, `name` and `newName` | The changed model, and the number of changes in each file |
@@ -928,6 +931,7 @@ backend/
 │   ├── theme_structure.py         makes variants, color schemes, screen shapes, font sizes and files
 │   ├── new_variable.py            makes a variable, and connects a property to it
 │   ├── theme_folder.py            opens and saves the files of the theme
+│   ├── new_theme.py               files of a new theme
 │   ├── values.py                  reads, examines and writes values
 │   ├── xml_input.py               opens XML files safely
 │   ├── capabilities.py            options that the theme supplies
@@ -961,6 +965,8 @@ frontend/
 │   ├── components/RemoveDialog.tsx    places to remove an element from
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/FolderDialog.tsx    selection of the theme folder
+│   ├── components/FolderPicker.tsx    list of folders
+│   ├── components/NewThemeDialog.tsx  name, layout and place of a new theme
 │   ├── components/PreviewOptionsBar.tsx   variant, colors, system
 │   ├── components/VariablesPanel.tsx  list of the variables
 │   ├── components/VariableDialog.tsx  question before a variable changes

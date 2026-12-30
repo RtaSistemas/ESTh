@@ -66,6 +66,7 @@ backend/app/
 ├── serializer.py               modelo interno -> theme.xml (confere antes de devolver)
 ├── source_patch.py              altera só o que foi editado no texto original
 ├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
+├── new_theme.py                 arquivos de um tema novo (só o texto; quem grava é theme_folder.py)
 ├── change_element.py            nome de um elemento (tema inteiro) e lugar dele (mover, copiar)
 ├── theme_structure.py           opção nova (variante, cores, tela, fonte) e arquivo novo
 ├── new_variable.py              variável nova, e ligar uma propriedade a ela
@@ -106,7 +107,9 @@ frontend/src/
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
-├── components/FolderDialog.tsx  escolha da pasta do tema
+├── components/FolderDialog.tsx  abrir a pasta de um tema
+├── components/FolderPicker.tsx  navegação por pastas (abrir e criar)
+├── components/NewThemeDialog.tsx  nome, formato e lugar de um tema novo
 ├── components/VariablesPanel.tsx  aba com as variáveis das opções escolhidas
 ├── components/VariableDialog.tsx  pergunta: mudar a variável ou só o valor
 ├── components/WarningsPanel.tsx avisos da importação
@@ -133,6 +136,11 @@ frontend/src/
   (409), copiar as versões atuais para `.esth-backup/`, gravar ao lado e trocar
   com `os.replace`; se um falhar, os anteriores voltam. Caminho vindo de fora
   passa por `_folder`/`_inside`.
+- **Tema novo é simples de propósito**: um lugar para cada elemento e cada cor, sem
+  arte de terceiros, em pasta que não existia (`create_theme`). Não acrescente
+  variantes nem repetições a ele (`tests/test_new_theme.py`).
+- **Tela simples não tira função**: seletor com uma só escolha some, e volta com a
+  segunda. O comando que cria a segunda fica sempre à vista no menu File.
 - **O editor é para qualquer tema.** Nada no código pode depender do nome de um
   arquivo, variante ou elemento de um tema. Confira mudanças em mais de um tema.
 - **Regra de desenho ou de composição vem do C++ do ES-DE**, não de memória nem
@@ -253,8 +261,7 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Limits", para a lista completa: criar a pasta de um tema
-novo, remover ou renomear variantes, outras opções, arquivos e variáveis, `<language>`, `animation`, `gameselector` e
+Ver README.md, seção "Limits", para a lista completa: remover ou renomear variantes, outras opções, arquivos e variáveis, `<language>`, `animation`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.
