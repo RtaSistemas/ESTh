@@ -152,6 +152,18 @@ def test_a_new_element_in_a_small_theme(source):
     assert NEW["name"] in [e["name"] for e in parse_theme_xml(result)["views"]["system"]]
 
 
+@pytest.mark.parametrize("source", [
+    b"<theme/>", b"<theme></theme>", b"<theme>\n</theme>", b"<theme><include>./a.xml</include></theme>",
+])
+def test_new_elements_in_the_two_views_of_a_theme_without_views(source):
+    def change(model):
+        for elements in model["views"].values():
+            elements.append(copy.deepcopy(NEW))
+
+    views = parse_theme_xml(_edit(source, change))["views"]
+    assert [len(views["system"]), len(views["gamelist"])] == [1, 1]
+
+
 def test_edit_remove_and_add_together():
     def change(model):
         gamelist = model["views"]["gamelist"]

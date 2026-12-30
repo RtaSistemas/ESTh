@@ -84,3 +84,19 @@ def test_variables_parse():
 
     assert res.status_code == 200
     assert res.json() == {"schemeName": "dark", "variables": {"gameNameColor": "000000FF"}}
+
+
+def test_an_internal_error_can_be_read_by_the_page(monkeypatch):
+    # Sem o cabeçalho de CORS, o navegador esconde a resposta e o editor diria
+    # que o backend não está rodando.
+    def broken(_model):
+        raise RuntimeError("defeito")
+
+    monkeypatch.setattr("app.main.serialize_theme", broken)
+    origin = "http://localhost:5173"
+    res = TestClient(app, raise_server_exceptions=False).post(
+        "/theme/serialize", json={}, headers={"Origin": origin}
+    )
+
+    assert res.status_code == 500
+    assert res.headers["access-control-allow-origin"] == origin

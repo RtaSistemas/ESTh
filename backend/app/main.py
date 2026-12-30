@@ -8,11 +8,11 @@ Endpoints (escopo item 1):
   POST /theme/serialize -> recebe modelo interno (JSON), devolve theme.xml
 """
 
-from dataclasses import asdict
+import logging
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from .capabilities import CapabilitiesParseError, parse_capabilities_xml
 from .parser import ThemeParseError, parse_theme_xml
@@ -21,6 +21,20 @@ from .serializer import ThemeSerializeError, serialize_theme
 from .variables import VariablesParseError, parse_variables_xml
 
 app = FastAPI(title="ES-DE Theme Editor API", version="0.1.0")
+
+
+# Registrado antes do CORS para ficar por dentro dele: o tratamento padrão de
+# erro responde sem os cabeçalhos, e o navegador esconde a resposta da página.
+@app.middleware("http")
+async def report_internal_error(request: Request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        logging.getLogger("uvicorn.error").exception("erro em %s", request.url.path)
+        return JSONResponse(
+            {"detail": "Erro interno do backend. A causa está no terminal do backend."}, status_code=500
+        )
+
 
 # CORS liberado para o dev server do frontend (Vite, porta padrão 5173).
 # Restringir antes de qualquer deploy além de uso local.

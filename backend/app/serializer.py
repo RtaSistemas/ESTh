@@ -124,8 +124,7 @@ def _patch_source(model: dict) -> bytes:
     bom = _BOM if text.startswith(_BOM) else ""
     patcher = SourcePatcher(text.removeprefix(_BOM))
     patcher.update(states)
-    for view_name, elements in added.items():
-        patcher.add(view_name, elements)
+    patcher.add(added)
     result = encode_source(bom + patcher.text())
     _verify(model, result)
     return result
