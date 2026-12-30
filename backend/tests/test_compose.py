@@ -129,7 +129,7 @@ def test_paths_start_at_the_file_that_contains_them(theme):
         "theme.xml": "<include>./parts/first.xml</include>",
         "parts/first.xml": "<include>./second.xml</include>"
                            + gamelist('<image name="i"><path>./art.png</path></image>'
-                                      '<image name="up"><path>../top.png</path></image>'),
+                                      '<image name="up"><path>./../top.png</path></image>'),
         "parts/second.xml": gamelist(text("deep")),
         "parts/art.png": "x", "top.png": "x",
     })
@@ -316,7 +316,7 @@ def test_the_preview_shows_what_was_not_saved_and_writes_nothing(theme, opened):
 def test_a_value_that_is_written_in_another_way_keeps_its_text(theme):
     result = theme({
         "theme.xml": "<variables><size>0.2</size><art>pic</art></variables><include>./sub/a.xml</include>",
-        "sub/a.xml": gamelist(text("t", fontSize="${size}", pos="0 0") + '<image name="i"><path>../${art}.png</path></image><image name="j"><path>../pic.png</path></image>'),
+        "sub/a.xml": gamelist(text("t", fontSize="${size}", pos="0 0") + '<image name="i"><path>./../${art}.png</path></image><image name="j"><path>./../pic.png</path></image>'),
         "pic.png": "x",
     })
 
@@ -324,8 +324,8 @@ def test_a_value_that_is_written_in_another_way_keeps_its_text(theme):
     assert find(result, "t")["sources"]["fontSize"]["raw"] == "${size}"
     assert "raw" not in find(result, "t")["sources"]["pos"]
     assert find(result, "i")["properties"]["path"] == "pic.png"
-    assert find(result, "i")["sources"]["path"]["raw"] == "../${art}.png"
-    assert find(result, "j")["sources"]["path"]["raw"] == "../pic.png"
+    assert find(result, "i")["sources"]["path"]["raw"] == "./../${art}.png"
+    assert find(result, "j")["sources"]["path"]["raw"] == "./../pic.png"
 
 
 def test_each_value_says_which_definition_of_a_variable_it_used(theme):
@@ -414,3 +414,11 @@ def test_new_and_removed_elements_keep_the_places_of_the_others(opened):
     assert [place["place"] for name in ("first", "second", "mine")
             for place in find(result, name)["places"]] == ["new1", "new1", 0]
     assert find(result, "mine")["properties"]["fontSize"] == 0.2
+
+
+@pytest.mark.parametrize("path, found", [("./a.png", True), ("./x/../a.png", True), ("a.png", False), ("x/../a.png", False)])
+def test_a_path_in_the_theme_starts_with_a_point_and_a_slash(theme, path, found):
+    (theme.folder / "x").mkdir()
+    result = theme({"a.png": "", "theme.xml": gamelist(f'<image name="i"><path>{path}</path></image>')})
+    assert find(result, "i")["properties"]["path"] == ("a.png" if found else "")
+    assert any("starts with ./" in warning for warning in result["warnings"]) != found

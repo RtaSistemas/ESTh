@@ -527,6 +527,8 @@ class _Composer:
             except InvalidValueError as exc:
                 self._warn(f"{where}: {exc}")
                 continue
+            if definition.type == PropType.PATH and text[0] not in "~:" and not _has_start(text):
+                self._warn(f"{where}: ES-DE does not find {text}. A path in the theme starts with ./")
             element["properties"][child.tag] = value
             # With a variable, or a path that starts at another file, the final value is
             # not what is written, and what is written is what the user edits.
@@ -574,6 +576,8 @@ class _Composer:
         """The path in the theme and, if that file is on the disk, its name."""
         if not relative or relative[0] in "~:":
             return None, None
+        if not _has_start(relative):
+            return None, None
         start = self.files[-1].parent
         known = self.documents[0].found_files
         if (start, relative) not in known:
@@ -588,6 +592,11 @@ class _Composer:
             return path, _name_in(self.folder, path) if path.is_file() else None
         except (OSError, RuntimeError, ValueError):
             return None, None
+
+
+def _has_start(path: str) -> bool:
+    """ES-DE looks for `images/a.png` and `../a.png` in the folder where it was started, not in the theme."""
+    return path.replace("\\", "/").startswith("./") or Path(path).is_absolute()
 
 
 def _text(node) -> str:

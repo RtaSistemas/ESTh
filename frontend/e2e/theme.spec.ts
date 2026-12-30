@@ -18,7 +18,7 @@ const FILES = {
   "capabilities.xml":
     '<themeCapabilities><variant name="left"><label>Left</label></variant><variant name="right"><label>Right</label></variant>' +
     "<aspectRatio>16:9</aspectRatio><aspectRatio>4:3</aspectRatio></themeCapabilities>",
-  "parts/more.xml": `<theme>${gamelist(image("theirs", "../blue.png", "<pos>0.5 0.5</pos><size>0.2 0.2</size>"))}</theme>`,
+  "parts/more.xml": `<theme>${gamelist(image("theirs", "./../blue.png", "<pos>0.5 0.5</pos><size>0.2 0.2</size>"))}</theme>`,
   "red.png": png(RED),
   "blue.png": png(BLUE),
 };

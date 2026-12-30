@@ -28,7 +28,7 @@ THEME = f"""<theme>
 <variant name="grid">{view('<text name="a"><color>FF0000</color></text>')}</variant>
 </theme>"""
 MORE = f"""<theme><!-- author -->
-{view('<badges name="k"><pos>0 0</pos><slots>favorite</slots><customBadgeIcon badge="favorite">../i/f.svg</customBadgeIcon>'
+{view('<badges name="k"><pos>0 0</pos><slots>favorite</slots><customBadgeIcon badge="favorite">./../i/f.svg</customBadgeIcon>'
       '<unknown>./u.png</unknown></badges><image name="i"><path>./${big}/x.png</path><pos>0.5 0.5</pos></image>')}
 </theme>"""
 
@@ -143,6 +143,14 @@ class TestMove:
         assert result["changed"] == []
         text = written(move(model, ("image", "i"), "theme.xml", 0)["model"])
         assert "<path>./parts/${big}/x.png</path>" in text
+
+    def test_a_path_to_a_folder_above_operates_in_es_de(self, model, tmp_path):
+        """ES-DE does not find `../a.svg`: it accepts only `./../a.svg`."""
+        image = '<image name="up"><path>./i/f.svg</path></image>'
+        (tmp_path / "theme.xml").write_text(THEME.replace("</theme>", view(image) + "</theme>"))
+        result = move(open_theme(str(tmp_path))["model"], ("image", "up"), "parts/more.xml", 0)
+        assert "<path>./../i/f.svg</path>" in written(result["model"], "parts/more.xml")
+        assert result["changed"] == []
 
     def test_a_later_edit_changes_only_its_property(self, model):
         moved = move(model, ("text", "a"), "parts/more.xml", 0)["model"]

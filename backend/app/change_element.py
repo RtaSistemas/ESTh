@@ -256,12 +256,12 @@ def _rebase(child, element_type: str, file: str, target: str) -> str:
     definition = next((each for each in ELEMENTS[element_type].properties if each.name == child.tag), None)
     is_path = definition is None or definition.type == PropType.PATH
     start = posixpath.relpath(posixpath.dirname(file) or ".", posixpath.dirname(target) or ".")
-    if start == "." or not is_path or not text.startswith(("./", "../")):
+    if start == "." or not is_path or not text.startswith("./"):
         return text
     path = f"{start}/{text.removeprefix('./')}"
     if "${" not in path:                # with a variable, `${x}/..` cannot be simplified
         path = posixpath.normpath(path)
-    return path if path.startswith("../") else f"./{path}"
+    return f"./{path}"          # also `./../a.png`: ES-DE does not find `../a.png`
 
 
 def _differences(before: dict, after: dict, view: str, element_type: str, old: str, new: str) -> list[str]:

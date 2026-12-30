@@ -178,7 +178,7 @@ def test_a_new_file_is_included_and_can_have_elements(folder, opened):
 
 def test_a_new_file_in_a_block_of_another_folder(opened):
     result = create_file(opened["model"], {"variant": "list"}, "x.xml", "parts/more.xml", 0)
-    assert "<include>../x.xml</include>" in result["model"]["files"]["parts/more.xml"]["source"]
+    assert "<include>./../x.xml</include>" in result["model"]["files"]["parts/more.xml"]["source"]
     destinations = preview_theme(result["model"], {"variant": "list"})["destinations"]
     assert "x.xml" in [each["file"] for each in destinations]
 

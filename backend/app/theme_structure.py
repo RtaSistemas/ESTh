@@ -143,8 +143,8 @@ def create_file(model: dict, options: dict[str, str], path: str, file: str, cont
     root = parse_root(encode_source(text))
     refs = {node: ref for ref, node in enumerate(root.iter("*"))}
     _, patcher = open_patcher(text)
-    relative = posixpath.relpath(path, posixpath.dirname(file) or ".")
-    relative = relative if relative.startswith("../") else f"./{relative}"
+    # Also `./../a.xml`: with `../a.xml`, ES-DE does not find the file and refuses the theme.
+    relative = "./" + posixpath.relpath(path, posixpath.dirname(file) or ".")
     # With the parts that ES-DE reads before the <view> blocks, as authors do.
     patcher.append(refs[view_containers(root)[container]], [f"<include>{escape(relative)}</include>"],
                    ("variables", "colorScheme", "fontSize", "language", "include"))
