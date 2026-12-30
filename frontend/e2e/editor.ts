@@ -9,8 +9,8 @@ export type Rgba = [number, number, number, number];
 export const RED: Rgba = [255, 0, 0, 255];
 export const BLUE: Rgba = [0, 0, 255, 255];
 
-/** A 1x1 PNG with one color: the canvas stretches it, and the color tells where the image is. */
-export function png([r, g, b, a]: Rgba): Buffer {
+/** A PNG of one line, with one pixel of each color: the canvas stretches it, and the color tells where the image is. */
+export function png(...pixels: Rgba[]): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
     const length = Buffer.alloc(4);
@@ -20,13 +20,13 @@ export function png([r, g, b, a]: Rgba): Buffer {
     return Buffer.concat([length, body, crc]);
   };
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(1, 0);
+  header.writeUInt32BE(pixels.length, 0);
   header.writeUInt32BE(1, 4);
   header.set([8, 6], 8); // 8 bits for each channel, RGBA
   return Buffer.concat([
     Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
     chunk("IHDR", header),
-    chunk("IDAT", deflateSync(Buffer.from([0, r, g, b, a]))),
+    chunk("IDAT", deflateSync(Buffer.from([0, ...pixels.flat()]))),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }

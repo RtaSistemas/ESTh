@@ -77,3 +77,30 @@ test("a theme without images gets ready paths, which operate when the files arri
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await editor.expectPixel(0.5, 0.5, BLUE);
 });
+
+test("an image larger than its file has hard edges, as in ES-DE, until the user makes it smooth", async ({ editor }) => {
+  const { page } = editor;
+  await openTheme(editor, {
+    "theme.xml": '<theme><view name="system"><image name="art"><pos>0 0</pos><size>1 1</size><path>./two.png</path></image>' +
+      '<image name="area"><pos>0 0</pos><size>1 0.2</size><path>./one.png</path></image></view></theme>',
+    "two.png": png(RED, BLUE),
+    "one.png": png(RED, RED),
+  });
+  await editor.showView("system");
+  await editor.expectPixel(0.45, 0.5, RED);
+  await editor.expectPixel(0.55, 0.5, BLUE);
+  await editor.row("area").click(); // one color has no edges
+  await expect(page.locator(".inspector-name")).toHaveText("area");
+  await expect(page.locator(".inspector-notice")).toBeHidden();
+  await editor.row("art").click();
+  await expect(page.locator(".inspector-notice")).toContainText("larger than its file");
+  await page.getByRole("button", { name: "Make it smooth" }).click();
+  await expect(page.locator(".inspector-notice")).toBeHidden();
+  await expect.poll(async () => (await editor.pixel(0.45, 0.5))[2]).toBeGreaterThan(50);
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".folder-status")).toContainText("Saved");
+  expect(readFileSync(join(editor.folder, "theme.xml"), "utf8")).toContain("<interpolation>linear</interpolation>");
+  await editor.undo.click();
+  await editor.expectPixel(0.45, 0.5, RED);
+});

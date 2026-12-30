@@ -119,6 +119,16 @@ def test_badges_and_rating_have_size_default_but_no_pos_default():
     assert {p.name: p for p in ELEMENTS["rating"].properties}["pos"].default is None
 
 
+def test_interpolation_is_in_each_element_that_draws_images():
+    # Names and defaults of THEMES.md; the default of `interpolation` depends on the rotation.
+    props = {tag: {p.name: p for p in element.properties} for tag, element in ELEMENTS.items()}
+    for tag in ("image", "video", "badges", "rating"):
+        assert (props[tag]["interpolation"].default, props[tag]["interpolation"].valid_values) == (None, ("nearest", "linear"))
+    for tag in ("carousel", "grid"):
+        assert props[tag]["imageInterpolation"].default == "linear"
+    assert [tag for tag in props if "mipmap" in props[tag]] == ["image"]
+
+
 def test_no_property_that_es_de_does_not_have():
     # Names that this schema had and that do not exist in THEMES.md. ES-DE is
     # strict: an error in the structure stops the theme from loading.

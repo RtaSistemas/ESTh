@@ -15,6 +15,8 @@ interface InspectorProps {
   onMove?: () => void;
   /** What can be done with the set. */
   groupActions?: ReactNode;
+  /** What the user must know about the element. */
+  notice?: ReactNode;
   // Why a property cannot be edited; undefined when it can.
   lockReason?: (propName: string) => string | undefined;
   // Where the edit is written, when it is not in the main place of theme.xml.
@@ -41,6 +43,7 @@ export function Inspector({
   groupActions,
   onRename,
   onMove,
+  notice,
   lockReason,
   origin,
   resolved,
@@ -159,9 +162,10 @@ export function Inspector({
           <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
           <select
             className="select-input"
-            value={value as string}
+            value={(value as string) ?? ""}
             onChange={(e) => onChange(propDef.name, e.target.value)}
           >
+            {value == null && <option value="">automatic</option>}
             {propDef.validValues.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -342,6 +346,7 @@ export function Inspector({
         {mainPlace && <p className="prop-origin" title={mainPlace}>
             {mainPlace}
           </p>}
+        {notice}
       </div>
 
       {SECTIONS.map(({ title }) => {

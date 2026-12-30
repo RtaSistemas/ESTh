@@ -16,11 +16,55 @@ export interface ImageStyle {
   flipVertical?: boolean;
   crop?: Pair; // cropPos; present = crop to fill
   tile?: { size: Pair; right: boolean; bottom: boolean };
+  /** Repeats the pixels of an image that is larger than its file. */
+  nearest?: boolean;
 }
 
 /** Original size. An SVG without dimensions has naturalWidth 0 in some browsers. */
 export function sourceSize(image: HTMLImageElement): Pair {
   return [image.naturalWidth || 1, image.naturalHeight || 1];
+}
+
+const isVector = (image: HTMLImageElement) => /^data:image\/svg|\.svg$/i.test(image.src);
+
+/** Shown with more pixels than the file has. ES-DE makes an SVG again at each size. */
+export function isLarger(image: HTMLImageElement, [width, height]: Pair): boolean {
+  const [w, h] = sourceSize(image);
+  // The GPU counts it as larger only if no axis becomes smaller. Half a pixel is a rounding.
+  return !isVector(image) && width >= w - 0.5 && height >= h - 0.5 && (width > w + 0.5 || height > h + 0.5);
+}
+
+const plain = new WeakMap<HTMLImageElement, boolean>();
+
+/** One color only, as in the small files that a theme stretches to make a color area. */
+export function isOneColor(image: HTMLImageElement): boolean {
+  let known = plain.get(image);
+  if (known === undefined) {
+    const [width, height] = sourceSize(image);
+    known = width * height <= 128 * 128;
+    if (known) {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      const pixels = new Uint32Array(ctx.getImageData(0, 0, width, height).data.buffer);
+      known = pixels.every((pixel) => pixel === pixels[0]);
+    }
+    plain.set(image, known);
+  }
+  return known;
+}
+
+/** The image with the pixels of the ES-DE screen, each one from the nearest pixel of the file. */
+function enlarged(image: HTMLImageElement, width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width);
+  canvas.height = Math.round(height);
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 /** `size` with one axis at zero: the other comes from the ratio of the image. */
@@ -67,7 +111,7 @@ function isPlain(style: ImageStyle): boolean {
   return (
     color.rgb === "#ffffff" && color.alpha === 1 && !style.colorEnd &&
     !style.brightness && (style.saturation ?? 1) === 1 && (style.dimming ?? 1) === 1 &&
-    !style.cornerRadius && !style.flipHorizontal && !style.flipVertical && !style.crop && !style.tile
+    !style.cornerRadius && !style.flipHorizontal && !style.flipVertical && !style.crop && !style.tile && !style.nearest
   );
 }
 
@@ -81,6 +125,7 @@ export function drawImage(
   style: ImageStyle = {}
 ) {
   if (width <= 0 || height <= 0) return;
+  if (style.nearest && !style.crop && !style.tile && !isLarger(image, [width, height])) style = { ...style, nearest: false };
   if (isPlain(style)) {
     ctx.drawImage(image, x, y, width, height);
     return;
@@ -136,9 +181,10 @@ function render(
     drawTiles(ctx, image, width, height, style.tile);
   } else if (style.crop) {
     const fill = Math.max(width / w, height / h);
-    ctx.drawImage(image, (width - w * fill) * style.crop[0], (height - h * fill) * style.crop[1], w * fill, h * fill);
+    const source = style.nearest && isLarger(image, [w * fill, h * fill]) ? enlarged(image, w * fill, h * fill) : image;
+    ctx.drawImage(source, (width - w * fill) * style.crop[0], (height - h * fill) * style.crop[1], w * fill, h * fill);
   } else {
-    ctx.drawImage(image, 0, 0, width, height);
+    ctx.drawImage(style.nearest ? enlarged(image, width, height) : image, 0, 0, width, height);
   }
   ctx.restore();
   ctx.filter = "none";

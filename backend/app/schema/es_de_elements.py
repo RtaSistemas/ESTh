@@ -113,6 +113,11 @@ def _fraction(name: str, default: float | None, low: float = 0.0, high: float = 
 # When the element appears: `menu` only with the menu open, `none` never.
 SCOPE = _choice("scope", "shared", "shared", "view", "menu", "none")
 
+# How an image becomes larger than its file: `nearest` repeats pixels, `linear` mixes them.
+# No default value: it is `nearest`, or `linear` with a rotation that is not a multiple of 90.
+INTERPOLATION = _choice("interpolation", None, "nearest", "linear")
+IMAGE_INTERPOLATION = _choice("imageInterpolation", "linear", "nearest", "linear")
+
 # Groups that repeat with the same names, ranges and defaults in THEMES.md.
 OPACITY = _fraction("opacity", 1.0)
 VISIBLE = PropertyDef("visible", PropType.BOOLEAN, default=True)
@@ -207,6 +212,7 @@ CAROUSEL = ElementDef(
         PropertyDef("selectedItemOffset", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=-1.0, max_value=1.0),
         _choice("imageFit", "contain", "contain", "fill", "cover"),
+        IMAGE_INTERPOLATION,
         _fraction("imageCornerRadius", 0.0, 0.0, 0.5),
         PropertyDef("imageColor", PropType.COLOR, default="FFFFFFFF"),
         PropertyDef("imageSelectedColor", PropType.COLOR, default=None),
@@ -231,6 +237,8 @@ IMAGE = ElementDef(
     default_z_index=30,
     properties=_transform_props(size_min=0.0, size_max=3.0) + (
         PropertyDef("path", PropType.PATH, default=None),
+        INTERPOLATION,
+        PropertyDef("mipmap", PropType.BOOLEAN, default=False),
         PropertyDef("tile", PropType.BOOLEAN, default=False),
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
         PropertyDef("cornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
@@ -314,6 +322,7 @@ GRID = ElementDef(
         PropertyDef("fractionalRows", PropType.BOOLEAN, default=False),
         PropertyDef("scaleInwards", PropType.BOOLEAN, default=False),
         _choice("imageFit", "contain", "contain", "fill", "cover"),
+        IMAGE_INTERPOLATION,
         _fraction("imageRelativeScale", 1.0, 0.2, 1.0),
         _fraction("imageCornerRadius", 0.0, 0.0, 0.5),
         PropertyDef("backgroundImage", PropType.PATH, default=None),
@@ -384,6 +393,7 @@ VIDEO = ElementDef(
     properties=_transform_props(size_min=0.0, size_max=2.0) + (
         PropertyDef("path", PropType.PATH, default=None, asset="video"),
         PropertyDef("defaultImage", PropType.PATH, default=None),
+        INTERPOLATION,
         PropertyDef("audio", PropType.BOOLEAN, default=True),
         PropertyDef("imageCornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
         *_image_box_props(0.0, 2.0),
@@ -421,6 +431,7 @@ BADGES = ElementDef(
         _choice("horizontalAlignment", "left", "left", "center", "right"),
         PropertyDef("lines", PropType.UNSIGNED_INTEGER, default=3),
         PropertyDef("slots", PropType.STRING, default=None),
+        INTERPOLATION,
         PropertyDef("badgeIconColor", PropType.COLOR, default="FFFFFFFF"),
         OPACITY,
         VISIBLE,
@@ -444,6 +455,7 @@ RATING = ElementDef(
         PropertyDef("zIndex", PropType.FLOAT, default=None),
         PropertyDef("filledPath", PropType.PATH, default=None),
         PropertyDef("unfilledPath", PropType.PATH, default=None),
+        INTERPOLATION,
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
         *ROTATION_PROPS,
         OPACITY,

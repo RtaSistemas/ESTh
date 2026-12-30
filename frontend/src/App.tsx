@@ -9,7 +9,7 @@ import { alsoRemoved, composedItems, editTarget, fileItems, fileOf, lockReason, 
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
-import { elementSize, type Scene } from "./render/elements";
+import { elementSize, hasHardEdges, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
 import { CreateDialog, type Creation } from "./components/CreateDialog";
@@ -1133,6 +1133,18 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+              }
+              notice={
+                selectedItem && hasHardEdges(selectedItem.element, scene) ? (
+                  <p className="inspector-notice">
+                    The image is larger than its file, and ES-DE shows it with hard edges.
+                    {!(isFull && lockReason(selectedItem, "interpolation")) && (
+                      <button className="btn" onClick={() => updateProperty("interpolation", "linear")}>
+                        Make it smooth
+                      </button>
+                    )}
+                  </p>
+                ) : undefined
               }
               lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
               origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}

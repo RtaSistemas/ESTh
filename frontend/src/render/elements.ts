@@ -4,7 +4,7 @@
 
 import type { ThemeElement, ViewName } from "../schema/types";
 import { css, parseColor } from "./color";
-import { drawImage, fitAxis, fitInside, sourceSize, type ImageStyle, type Pair } from "./image";
+import { drawImage, fitAxis, fitInside, isLarger, isOneColor, sourceSize, type ImageStyle, type Pair } from "./image";
 import {
   clockText,
   dateText,
@@ -185,6 +185,24 @@ function pictureOf(element: Drawable, scene: Scene): { image: HTMLImageElement |
   return element.type === "video" && !fallback ? { image: null, size: [400, 300] } : null;
 }
 
+/** `interpolation`: without a value, only an image with an oblique rotation is smooth. */
+const isNearest = (props: Drawable["properties"]) =>
+  (str(props, "interpolation") || (num(props, "rotation") % 90 ? "linear" : "nearest")) === "nearest";
+
+/** ES-DE shows hard edges: the image is larger than its file, and nothing makes it smooth. */
+export function hasHardEdges(element: Drawable, scene: Scene): boolean {
+  const props = element.properties;
+  if (element.type !== "image" || props.tile === true || !isNearest(props)) return false;
+  const image = pictureOf(element, scene)?.image;
+  if (!image || isOneColor(image)) return false;
+  const [width, height] = elementSize(element, scene);
+  const [w, h] = sourceSize(image);
+  // A cropped image fills the area: its real size comes from its ratio.
+  const isCrop = !pair(props, "size") && !pair(props, "maxSize") && pair(props, "cropSize");
+  const fill = Math.max(width / w, height / h);
+  return isLarger(image, isCrop ? [w * fill, h * fill] : [width, height]);
+}
+
 function drawPicture(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
   const props = element.properties;
   const picture = pictureOf(element, scene);
@@ -205,6 +223,7 @@ function drawPicture(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: 
     cornerRadius,
     flipHorizontal: props.flipHorizontal === true,
     flipVertical: props.flipVertical === true,
+    nearest: isNearest(props),
   };
   if (!pair(props, "size") && !pair(props, "maxSize") && pair(props, "cropSize")) {
     style.crop = pair(props, "cropPos") ?? [0.5, 0.5];
@@ -345,6 +364,7 @@ function drawEntry(ctx: Ctx, entry: Entry, item: Pair, scale: number, selected: 
       crop: props.imageFit === "cover" ? [0.5, 0.5] : undefined,
       saturation: selected ? 1 : num(props, "unfocusedItemSaturation", 1),
       dimming,
+      nearest: props.imageInterpolation === "nearest",
     });
     return;
   }
@@ -599,7 +619,7 @@ function drawRating(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: S
     clipTo(ctx, width * from, 0, width * (to - from), height);
     for (let star = 0; star < 5; star++) {
       if (image) {
-        drawImage(ctx, image, star * height, 0, height, height, { color: props.color });
+        drawImage(ctx, image, star * height, 0, height, height, { color: props.color, nearest: isNearest(props) });
       } else {
         const { rgb } = parseColor(props.color);
         ctx.globalAlpha = alpha;
@@ -670,7 +690,7 @@ function drawBadges(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: S
     const x = column * (cell[0] + margin[0]) + (align === "right" ? free : align === "center" ? free / 2 : 0);
     const y = row * (cell[1] + margin[1]);
     const image = images[index];
-    if (image) drawImage(ctx, image, x, y, ...sizes[index], { color: props.badgeIconColor });
+    if (image) drawImage(ctx, image, x, y, ...sizes[index], { color: props.badgeIconColor, nearest: isNearest(props) });
     else drawMedia(ctx, x, y, sizes[index], badge, sizes[index][0] * 0.15);
   });
 }

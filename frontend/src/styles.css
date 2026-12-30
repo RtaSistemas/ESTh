@@ -760,6 +760,17 @@ select option {
   margin: 8px 0 0;
 }
 
+.inspector-notice {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(242, 184, 75, 0.12);
+  color: #f6cf85;
+}
+
 .prop-section {
   border-top: 1px solid var(--border);
 }

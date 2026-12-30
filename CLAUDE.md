@@ -265,6 +265,10 @@ frontend/src/
   Iconic).
 - **Em `textlist`, `lineSpacing` muda a distância entre linhas, mas não a altura
   de cada texto**, que é sempre 1,5 × a fonte.
+- **`image` maior que o próprio arquivo fica serrilhada no ES-DE** (`interpolation` é
+  `nearest` por padrão; só com rotação oblíqua é `linear`). Bastam 4% a mais. O
+  preview desenha assim e o painel oferece `linear` (`hasHardEdges`). Salvar e mover
+  não mudam nenhum pixel (conferido no ES-DE 3.5.0). `mipmap` não aparece no preview.
 - **CORS no backend** está liberado só para `http://localhost:5173`
   (`main.py`). O programa é só para uso local: ele lê e grava pastas do
   usuário, então nunca escutar em outro endereço além de 127.0.0.1.
