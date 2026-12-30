@@ -32,18 +32,23 @@ npm install
 npm run dev          # dev server, padrão http://localhost:5173
 npm run build         # tsc -b && vite build
 npm test              # vitest run (frontend/tests/)
+npm run e2e           # Playwright (frontend/e2e/); 1ª vez: npx playwright install chromium
 ```
 
-Backend e frontend têm suíte de testes automatizada. Backend
-(`backend/tests/`, pytest) cobre parser/serializer (round-trip completo),
-geometry, capabilities, variables, o schema (guarda de regressão pra
-`instancesPerView`) e os endpoints da API. Frontend (`frontend/tests/`,
-Vitest + React Testing Library) cobre geometry.ts (mesmo invariante do
-lado Python), persistence.ts, assetStorage.ts (IndexedDB, via
-fake-indexeddb) e o Inspector (escolha de input por `PropType` — a regra
-central do componente). `tsc -b`/`vite build` e o fluxo end-to-end via
-Chromium headless seguem como validação adicional. O Canvas não tem teste
-automatizado.
+A CI (`.github/workflows/ci.yml`) roda tudo isto a cada push:
+
+- **Backend** (`backend/tests/`, pytest, Python 3.10 e 3.13): parser, export,
+  schema, API. `test_docs.py` compara README e CLAUDE.md com o programa
+  (tabelas, lista de arquivos, botões, links): mudou o programa, atualize o
+  documento.
+- **Frontend** (`frontend/tests/`, Vitest): funções e Inspector, sem canvas.
+- **Navegador** (`frontend/e2e/`, Playwright): canvas, import/export e o
+  tutorial do README, com backend e frontend reais. Os testes leem a cor de
+  pontos do canvas; não comparam a tela com uma foto, porque a letra muda de
+  um computador para outro. As portas 8000 e 5173 precisam estar livres.
+
+Teste novo: veja falhar antes da correção. Nada aqui compara o preview com o
+ES-DE real.
 
 ## Arquitetura
 

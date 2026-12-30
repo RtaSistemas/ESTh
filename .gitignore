@@ -20,3 +20,7 @@ dist/
 # Env
 .env
 .env.local
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

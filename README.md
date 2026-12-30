@@ -428,6 +428,7 @@ layouts.
 | Text is gray. | The color is a variable with no value. | Import `capabilities.xml`, select a scheme, and import the variables file. |
 | A new `rating` element is not visible. | Its default width is 0. ES-DE calculates the width, but ESTh does not. | Set the X value of `size`, for example to `0.2`. |
 | "O tema não foi importado." ("The theme was not imported.") | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
+| "Erro interno do backend." ("Internal error of the backend.") | A defect in ESTh. | Look at the terminal of the backend. The last lines give the cause. |
 | "O tema não foi exportado." ("The theme was not exported.") | A value is not correct, or the backend does not operate. | The message gives the element, the property and the permitted range. Correct the value in the Inspector. |
 | The export of a theme has less data than the original. | You imported it with an older version of ESTh, which did not keep the original file. | Import the original `theme.xml` again. |
 | "Só pode haver um elemento ..." ("There can be only one element ..."). | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
@@ -565,7 +566,8 @@ frontend/
 │   ├── persistence.ts             project in localStorage
 │   ├── assetStorage.ts            images in IndexedDB
 │   └── styles.css
-└── tests/
+├── tests/                         tests of the parts
+└── e2e/                           tests in the browser
 ```
 
 If you change `geometry.py`, make the same change in `geometry.ts`. If you
@@ -579,8 +581,8 @@ change the format of `GET /schema`, change `types.ts` too.
 2. Add an `ElementDef` or a `PropertyDef` in `es_de_elements.py`. For a new
    element, also add it to `ELEMENTS`.
 3. If ES-DE has no default value for a property, write `default=None`.
-4. Update `backend/tests/test_schema.py`, and the number of elements in
-   `test_main.py`.
+4. Update `backend/tests/test_schema.py`, the number of elements in
+   `test_main.py`, and the table of elements in this README.
 5. Start the backend again. The new item is in the editor.
 6. A new element shows as a rectangle. If you want a better preview, add it to
    `ElementVisual` in `Canvas.tsx`.
@@ -597,10 +599,24 @@ pytest
 cd frontend
 npm test
 npm run build
+
+# Browser tests: they open the editor and look at the canvas
+npx playwright install chromium    # only the first time
+npm run e2e
 ```
 
-`npm run build` also examines the TypeScript types. The canvas has no
-automated test. After you change it, test it in a browser.
+`npm run build` also examines the TypeScript types.
+
+`npm run e2e` starts the backend and the frontend. Stop ESTh first, because
+the tests use the same ports. The tests move and resize elements, read the
+colors of the canvas, and do the
+[tutorial](#first-theme-in-10-minutes) of this README. They do not compare the
+preview with ES-DE.
+
+GitHub does all these tests after each push. The file
+`.github/workflows/ci.yml` contains the steps. One of the tests compares this
+README with the program: the tables of elements and requests, the list of
+files, the buttons and the links.
 
 `CLAUDE.md` contains the code rules and the commit message format, in
 Portuguese.
