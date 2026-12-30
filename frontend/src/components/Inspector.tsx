@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { pickColor } from "../variables";
+import { isColor, pickColor } from "../variables";
 import { DraftInput } from "./DraftInput";
 import { Icon, TypeIcon } from "./Icon";
 import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
@@ -170,7 +170,8 @@ export function Inspector({
     }
 
     if (propDef.type === "COLOR") {
-      const color = String(resolved?.[propDef.name] ?? value ?? "FFFFFFFF");
+      const final = String(resolved?.[propDef.name] ?? value);
+      const color = isColor(final) ? final : "FFFFFFFF";
       const hex = color.slice(0, 6);
       return (
         <div className="prop-row">

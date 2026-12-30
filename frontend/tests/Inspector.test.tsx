@@ -111,6 +111,14 @@ describe("Inspector: choice of the input by PropType", () => {
     expect(row.querySelector(".color-field-hex")?.textContent).toBe("#112233FF");
   });
 
+  it("COLOR: a variable without a value shows the default color", () => {
+    const element = { ...ELEMENT, properties: { ...ELEMENT.properties, color: "${unknown}" } };
+    render(<Inspector element={element} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
+    const row = screen.getByText("color").closest(".prop-row")!;
+    expect((row.querySelector('input[type="color"]') as HTMLInputElement).value).toBe("#ffffff");
+    expect(row.querySelector(".color-field-hex")?.textContent).toBe("${unknown}");
+  });
+
   it("STRING with validValues: select with the options of the schema", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const row = screen.getByText("horizontalAlignment").closest(".prop-row")!;
