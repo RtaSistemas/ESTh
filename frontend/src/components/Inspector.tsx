@@ -1,4 +1,5 @@
 import { pickColor } from "../variables";
+import { DraftInput } from "./DraftInput";
 import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
 
 interface InspectorProps {
@@ -48,7 +49,7 @@ export function Inspector({
   if (!element || !elementDef) {
     return (
       <div className="inspector">
-        <div className="inspector-empty">Selecione um elemento no canvas.</div>
+        <div className="inspector-empty">Selecione um elemento no canvas ou na lista.</div>
       </div>
     );
   }
@@ -56,6 +57,9 @@ export function Inspector({
   const { properties } = element;
 
   function renderProperty(propDef: PropertyDef) {
+    const link = variable?.(propDef.name);
+    // A pergunta "onde mudar?" só vem quando a pessoa termina de digitar.
+    const atEnd = !!link && !link.changes;
     const value = properties[propDef.name] ?? propDef.default;
 
     if (propDef.type === "NORMALIZED_PAIR") {
@@ -66,24 +70,26 @@ export function Inspector({
           <div className="prop-pair">
             <div className="axis-field">
               <span className="axis-tag">X</span>
-              <input
+              <DraftInput
                 type="number"
                 step={0.001}
                 min={propDef.minValue ?? undefined}
                 max={propDef.maxValue ?? undefined}
-                value={x}
-                onChange={(e) => onChange(propDef.name, [Number(e.target.value), y])}
+                value={String(x)}
+                atEnd={atEnd}
+                onCommit={(text) => onChange(propDef.name, [Number(text), y])}
               />
             </div>
             <div className="axis-field">
               <span className="axis-tag">Y</span>
-              <input
+              <DraftInput
                 type="number"
                 step={0.001}
                 min={propDef.minValue ?? undefined}
                 max={propDef.maxValue ?? undefined}
-                value={y}
-                onChange={(e) => onChange(propDef.name, [x, Number(e.target.value)])}
+                value={String(y)}
+                atEnd={atEnd}
+                onCommit={(text) => onChange(propDef.name, [x, Number(text)])}
               />
             </div>
           </div>
@@ -95,14 +101,15 @@ export function Inspector({
       return (
         <div className="prop-row">
           <label className="prop-label">{propDef.name}</label>
-          <input
+          <DraftInput
             className="number-input"
             type="number"
             step={propDef.type === "FLOAT" ? 0.01 : 1}
             min={propDef.minValue ?? undefined}
             max={propDef.maxValue ?? undefined}
-            value={(value as number) ?? ""}
-            onChange={(e) => onChange(propDef.name, Number(e.target.value))}
+            value={String(value ?? "")}
+            atEnd={atEnd}
+            onCommit={(text) => onChange(propDef.name, Number(text))}
           />
         </div>
       );
@@ -151,10 +158,11 @@ export function Inspector({
         <div className="prop-row">
           <label className="prop-label">{propDef.name}</label>
           <div className="color-field">
-            <input
+            <DraftInput
               type="color"
               value={`#${hex}`}
-              onChange={(e) => onChange(propDef.name, pickColor(e.target.value, color))}
+              atEnd={atEnd}
+              onCommit={(text) => onChange(propDef.name, pickColor(text, color))}
             />
             <span className="color-field-hex">
               {String(value).includes("${") ? String(value) : `#${value ?? hex}`}
@@ -168,11 +176,12 @@ export function Inspector({
     return (
       <div className="prop-row">
         <label className="prop-label">{propDef.name}</label>
-        <input
+        <DraftInput
           className="text-input"
           type="text"
           value={(value as string) ?? ""}
-          onChange={(e) => onChange(propDef.name, e.target.value)}
+          allowEmpty
+          onCommit={(text) => onChange(propDef.name, text)}
         />
       </div>
     );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DraftInput } from "./DraftInput";
 import { isColor, locationOf, pickColor, type Variable } from "../variables";
 
 interface VariablesPanelProps {
@@ -48,22 +49,22 @@ export function VariablesPanel({ variables, onChange }: VariablesPanelProps) {
                 </span>
                 <div className="color-field">
                   {isColor(value) && (
-                    <input
+                    <DraftInput
                       type="color"
                       aria-label={`Cor de ${name}`}
                       value={`#${value.slice(0, 6)}`}
                       // Uma referência a outra variável se muda na outra.
                       disabled={place === null || raw.includes("${")}
-                      onChange={(e) => onChange(index, pickColor(e.target.value, value))}
+                      onCommit={(text) => onChange(index, pickColor(text, value))}
                     />
                   )}
-                  <input
+                  <DraftInput
                     id={`variable-${name}`}
                     className="variable-text"
                     value={raw}
                     title={raw.includes("${") ? `Valor final: ${value}` : raw}
                     disabled={place === null}
-                    onChange={(e) => onChange(index, e.target.value)}
+                    onCommit={(text) => onChange(index, text)}
                   />
                 </div>
               </div>

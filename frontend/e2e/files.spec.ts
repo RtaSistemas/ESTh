@@ -26,6 +26,7 @@ test("um valor inválido mostra a causa e não baixa nada", async ({ editor }) =
   let downloads = 0;
   editor.page.on("download", () => downloads++);
 
+  await editor.openMenu();
   await editor.page.getByRole("button", { name: "Exportar theme.xml" }).click();
 
   await expect.poll(() => editor.dialogs.join()).toContain("cornerRadius");
@@ -37,6 +38,7 @@ test("com o backend parado, mostra a causa e não baixa nada", async ({ editor }
   let downloads = 0;
   editor.page.on("download", () => downloads++);
 
+  await editor.openMenu();
   await editor.page.getByRole("button", { name: "Exportar theme.xml" }).click();
 
   await expect.poll(() => editor.dialogs.join()).toContain("O backend não respondeu");

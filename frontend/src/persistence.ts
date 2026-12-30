@@ -25,6 +25,8 @@ export interface PersistedProject {
   // Tema completo (com os includes) ou só o theme.xml.
   fullTheme?: boolean;
   options?: Partial<PreviewOptions>;
+  // O modelo está igual ao que foi aberto ou gravado por último.
+  saved?: boolean;
 }
 
 function isThemeModel(value: unknown): value is ThemeModel {

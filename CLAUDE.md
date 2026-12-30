@@ -86,6 +86,11 @@ frontend/src/
 ├── render/color.ts              cores RRGGBBAA
 ├── render/sample.ts             jogo de exemplo
 ├── render/assets.ts             carrega imagens e fontes
+├── keys.ts                      atalhos: nome da tecla, e quando ela é de um campo
+├── components/ElementList.tsx  lista de elementos, da frente para o fundo
+├── components/Viewport.tsx     zoom, rolagem e barra da grade
+├── components/DraftInput.tsx   campo que guarda o texto incompleto
+├── components/Menu.tsx         menu Arquivo
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
@@ -129,6 +134,10 @@ frontend/src/
 - **Um valor que é `${variavel}` nunca vira um valor fixo sem perguntar**: isso o
   desligaria dos esquemas de cores. A edição da variável vai para `files`, pela
   posição em `variable_nodes`.
+- **Uma sequência de teclas é um passo só do Desfazer**: `apply` recebe uma `key`
+  e junta mudanças seguidas com a mesma. Nunca junta com o passo que está salvo.
+- **Campo que edita o tema é `DraftInput`**: um número vazio ou incompleto não
+  chega ao modelo, e um valor de variável só pergunta no fim da digitação.
 - **Elemento novo não grava valores padrão**: `properties` começa vazio, e o
   desenho completa com o schema (`withDefaults`).
 - **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo

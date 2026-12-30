@@ -81,8 +81,16 @@ body {
 
 .app-shell {
   display: flex;
+  flex-direction: column;
   height: 100vh;
   background: var(--bg-app);
+}
+
+/* Lista de elementos, canvas e propriedades. */
+.app-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
 }
 
 .app-main {
@@ -248,22 +256,6 @@ body {
   cursor: pointer;
 }
 
-.scheme-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  border: 1px solid rgba(91, 140, 255, 0.35);
-  color: var(--accent-strong);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
 /* ---------------------------------------------------------------------- */
 /* Canvas viewport                                                         */
 /* ---------------------------------------------------------------------- */
@@ -278,12 +270,148 @@ body {
   overflow: auto;
 }
 
+/* Grade e zoom, sempre à vista abaixo do canvas. */
+.view-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  background: var(--bg-toolbar);
+  border-top: 1px solid var(--border);
+}
+.zoom-value {
+  min-width: 42px;
+  color: var(--text-on-tint);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Lista de elementos */
+.elements {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 236px;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+}
+.elements-header,
+.elements-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+}
+.elements-footer {
+  border-top: 1px solid var(--border);
+}
+.elements-footer .btn {
+  justify-content: center;
+}
+.elements-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+.element-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.element-row:hover {
+  background: var(--bg-panel-alt);
+}
+.element-row:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+.element-row[aria-pressed="true"] {
+  background: var(--accent);
+}
+.element-name {
+  overflow-wrap: anywhere;
+}
+.element-type,
+.element-location,
+.element-hidden {
+  color: var(--text-on-tint);
+  font-size: 11px;
+}
+.element-location {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+.element-location > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.element-hidden {
+  grid-column: 2;
+  grid-row: 2;
+  font-style: italic;
+}
+[aria-pressed="true"] > .element-type,
+[aria-pressed="true"] > .element-location,
+[aria-pressed="true"] > .element-hidden {
+  color: var(--text-primary);
+}
+
+/* Menu */
+.menu {
+  position: relative;
+}
+.menu summary {
+  list-style: none;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu-items {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-panel);
+}
+.menu-items > * {
+  border-color: transparent;
+  background: none;
+  color: var(--text-primary);
+}
+
+.unsaved {
+  font-weight: 600;
+}
+
 .viewport-loading {
   color: var(--text-muted);
   font-size: 13px;
 }
 
 .canvas-frame {
+  flex-shrink: 0; /* com zoom, passa da área e a barra de rolagem aparece */
   border: 1px solid var(--border);
   box-shadow: var(--shadow-panel);
   background-color: var(--bg-canvas);

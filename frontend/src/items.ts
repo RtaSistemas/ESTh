@@ -64,11 +64,20 @@ export interface Item {
   /** Para o painel: os valores como estão no arquivo. */
   edited: ThemeElement;
   indices: number[];
+  /** Os lugares em que ele é definido, na ordem em que o ES-DE lê; vazio no modo "Só o theme.xml". */
+  locations: string[];
   /** Onde o elemento começa, se ele não está no modelo. */
   place: Source | null;
   sources: Record<string, Source>;
   /** Só existe em uma <view> direta do theme.xml: pode ser removido. */
   removable: boolean;
+}
+
+/** Os elementos do fundo para a frente. Um empate fica na ordem do tema. */
+export function drawOrder(items: Item[], schema: Schema): Item[] {
+  const zIndexOf = ({ element }: Item) =>
+    (element.properties.zIndex as number) ?? schema.elements[element.type]?.defaultZIndex ?? 0;
+  return [...items].sort((a, b) => zIndexOf(a) - zIndexOf(b));
 }
 
 const targetOf = ({ index, file, place }: Source): Target | null =>
@@ -133,6 +142,7 @@ export function fileItems(model: ThemeModel, view: ViewName, schema: Schema, var
       element: withDefaults({ ...element, properties }, schema),
       edited: element,
       indices: [index],
+      locations: [],
       place: null,
       sources: {},
       removable: true,
@@ -224,6 +234,7 @@ export function composedItems(
       element: withDefaults({ ...drawable, properties }, schema),
       edited: { type: composed.type, name: composed.name, properties: raw },
       indices: stale ? [] : indices,
+      locations: [...new Set([...(indices.length ? [THEME_FILE] : []), ...places.map(locationOf)])],
       place: places.length ? place(places[0]) : null,
       sources,
       removable: !stale && !shared && indices.length > 0 && indices.every((index) => uses.get(index) === 1),

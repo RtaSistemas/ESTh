@@ -4,7 +4,7 @@ ESTh is a visual editor for ES-DE themes. You open a theme file, move and
 resize the parts of the screen with the mouse, and save the file again.
 You do not need ES-DE on your computer to use ESTh.
 
-![The ESTh window: toolbar at the top, canvas in the center, Inspector on the right](docs/images/editor.png)
+![The ESTh window: list of elements on the left, canvas in the center, Inspector on the right](docs/images/editor.png)
 
 > **Status:** ESTh is under development. If you open the folder of a theme, the
 > preview shows the full theme: includes, variants, color schemes and fonts.
@@ -152,7 +152,7 @@ this program uses the same Python environment.
 ## First theme in 10 minutes
 
 This procedure uses the example theme that ESTh shows at the first start. If
-you changed it, click **Novo tema** (New theme) first. This deletes the
+you changed it, click **Arquivo** (File) and **Novo tema** (New theme) first. This deletes the
 current work.
 
 The buttons of the editor are in Portuguese. This README gives the
@@ -191,13 +191,14 @@ Contents of `colors.xml`:
 </theme>
 ```
 
-**2. Load the image.** Click **Importar pasta de assets** (Import assets
-folder) and select the `my-theme` folder. Your image replaces the blue
+**2. Load the image.** Click **Arquivo** (File), then **Importar pasta de
+assets** (Import assets folder), and select the `my-theme` folder. Your image replaces the blue
 rectangle.
 
-**3. Load the color.** Click **Importar capabilities.xml** and select that
-file. A color scheme list and the **Importar variáveis** (Import variables)
-button come into view. Click the button and select `colors.xml`. The text
+**3. Load the color.** In the **Arquivo** menu, click **Importar
+capabilities.xml** and select that file. The **Cores** (Colors) list comes into
+view. In the same menu, click **Importar variáveis de dark** (Import variables
+of `dark`) and select `colors.xml`. The text
 "Super Mario World" changes from gray to yellow.
 
 **4. Move an element.** Click the text and drag it. The `pos` values in the
@@ -205,13 +206,13 @@ Inspector change.
 
 **5. Resize an element.** Drag one of the four white squares at the corners.
 
-**6. Add an element.** Select `rating` in the list of types and click
+**6. Add an element.** At the bottom left, select `rating` in the list of types and click
 **+ Adicionar elemento** (Add element). In the Inspector, set `pos` to
 `0.6` and `0.6`. Set `size` to `0.2` and `0.06`. Five stars show.
 
 **7. Correct an error.** Click **↶ Desfazer** (Undo) or **↷ Refazer** (Redo).
 
-**8. Save the result.** Click **Exportar theme.xml** (Export). The browser
+**8. Save the result.** In the **Arquivo** menu, click **Exportar theme.xml** (Export). The browser
 downloads the file. It contains the new element:
 
 ```xml
@@ -226,26 +227,55 @@ values for the others.
 
 ## The screen
 
+The screen has the list of elements on the left, the canvas in the center, and
+the properties on the right. The blue bar at the top shows the folder of the
+theme, and "✓ Salvo" (Saved) or "● Não salvo" (Not saved).
+
 ### Toolbar
 
 | Button | Function |
 |---|---|
-| `system` / `gamelist` list | Selects the view that you edit. |
-| **Desfazer** / **Refazer** | Undo / redo. |
-| **Novo tema** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
-| Type list and **+ Adicionar elemento** | Adds an element of the selected type to the view. |
-| **Remover selecionado** | Removes the selected elements. |
-| **Esq.** / **Topo** | Aligns the selected elements to the left edge / top edge. |
-| **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
 | **Abrir pasta do tema** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
 | **Salvar** | Writes the files that you edited in that folder. ESTh keeps the previous versions. |
+| **Arquivo** | Opens the menu below. |
+| **Desfazer** / **Refazer** | Undo / redo. If you type a number, or push an arrow key many times without a pause, that is one step. |
+| **Esq.** / **Topo** | Aligns the selected elements to the left edge / top edge. |
+| **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
+
+The align buttons operate when you select two or more elements.
+
+The **Arquivo** (File) menu is for work without the folder of the theme:
+
+| Item | Function |
+|---|---|
+| **Novo tema** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
 | **Importar theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
 | **Exportar theme.xml** | Downloads the theme file. |
 | **Importar capabilities.xml** | Loads the list of color schemes. |
 | **Importar variáveis** | Loads the variable values for the selected color scheme. |
 | **Importar pasta de assets** | Loads the images from a folder. |
 
-The align buttons operate when you select two or more elements.
+The last three items do not show if ESTh gets that data from the folder.
+
+### List of elements
+
+The first list selects the view: `system` or `gamelist`. Below it, ESTh shows
+all the elements of the view. The first one is in front of the others. Write a
+name, a type or a file in the search field to find an element.
+
+Click an element to select it. Use the list for an element that is behind a
+different one, because a click on the canvas selects the one in front.
+
+- Below the name is the file or the block that contains the element. "e mais 2"
+  means "and 2 more places". Put the pointer on the line to read all of them.
+- "só no menu" (only in the menu) and "oculto" (hidden) identify an element
+  that ES-DE does not show on this screen. If you select it, the canvas shows
+  its outline.
+
+| Button | Function |
+|---|---|
+| **+ Adicionar elemento** | Adds an element of the type in the list above it. |
+| **Remover selecionado** | Removes the selected elements. |
 
 ### Canvas
 
@@ -253,6 +283,14 @@ The align buttons operate when you select two or more elements.
 - **Select more elements:** hold `Shift` and click each element.
 - **Move:** drag an element. If you selected a group, all its elements move.
 - **Resize:** drag a corner. A group keeps its proportions between elements.
+
+The bar below the canvas has two controls:
+
+- **Grade** (Grid) shows lines. The number is the distance between them, as a
+  fraction of the screen. When you drag an element, its top left corner goes to
+  the nearest line. When you resize, the corner that you drag goes there.
+- **−** and **+** change the zoom. **Ajustar** (Fit) shows the full screen again.
+  You can also hold `Ctrl` and turn the mouse wheel. 100% is the real size.
 
 With the full theme, only a selected element has a label. In the other mode,
 each element has a label with its type and name, for example `image:frame1`.
@@ -272,6 +310,20 @@ Small text below a property shows the file and the block that contain its value,
 for example `theme.xml › variant "list"`. No text shows if the value is in the
 primary part of `theme.xml`. Put the pointer on the property to read more. Read
 [Where a change goes](#where-a-change-goes) before you edit these values.
+
+### Keyboard
+
+| Keys | Function |
+|---|---|
+| Arrow keys | Move the selected elements by 1 pixel of the ES-DE screen. With `Shift`, 10 pixels. |
+| `Delete` or `Backspace` | Removes the selected elements. |
+| `Esc` | Selects nothing. |
+| `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo. |
+| `Ctrl+S` | Saves. |
+| `+` / `-` / `0` | Increase the zoom / decrease it / show the full screen. |
+
+On macOS, use `Cmd` in place of `Ctrl`. When you type in a field, the arrow keys,
+`Delete`, `Esc` and the zoom keys do not change the theme.
 
 ## How position and size operate
 
@@ -309,7 +361,8 @@ this theme).
 **2.** Edit the theme.
 
 **3.** Click **Salvar** (Save). The blue bar at the top shows "✓ Salvo"
-("Saved") when the file and the canvas are the same.
+("Saved") when all your changes are in the files, and "● Não salvo" ("Not
+saved") when they are not.
 
 ESTh keeps your original file. It changes only the values that you
 edited. Comments, spaces, `<include>`, `<variant>` and all other data stay as
@@ -426,6 +479,8 @@ property, ESTh asks you what to change:
 - **Mudar só aqui** (Change only here): writes a fixed value in place of the
   variable. Then this property has the same value in all the color schemes.
 
+For a number, ESTh asks when you push `Enter` or go out of the field.
+
 If you select a variable, ESTh does not ask again for it. To get the question
 again, click **Perguntar de novo** (Ask again) below the property.
 
@@ -536,7 +591,8 @@ files, use **Salvar**.
 - `<view name="all">`, and the `sound`, `animation` and `gameselector` elements.
 - Animations, transitions, moving text and the movement of the lists. The first
   game is always the selected game.
-- Elements that ES-DE shows only when its menu is open (`scope` is `menu`).
+- Elements that ES-DE shows only when its menu is open (`scope` is `menu`). The
+  list of elements shows them, and you can edit their properties.
 - The languages of a theme. The preview does not apply `<language>` blocks.
 - Properties that ESTh does not support, for example the reflections of a
   `carousel`.
@@ -750,7 +806,12 @@ frontend/
 │   ├── items.ts                   elements to show, and what you can edit
 │   ├── variables.ts               variables: their values and their use
 │   ├── usePreview.ts              requests the full theme after each change
+│   ├── keys.ts                    names of the keyboard shortcuts
+│   ├── components/ElementList.tsx  list of the elements
+│   ├── components/Viewport.tsx    zoom and grid controls
 │   ├── components/Canvas.tsx      canvas and mouse operations
+│   ├── components/DraftInput.tsx  field that keeps text that is not complete
+│   ├── components/Menu.tsx        Arquivo menu
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/FolderDialog.tsx    selection of the theme folder
 │   ├── components/PreviewOptionsBar.tsx   variant, colors, system
@@ -789,7 +850,7 @@ change the format of `GET /schema`, change `types.ts` too.
    `test_main.py`, and the table of elements in this README.
 5. Start the backend again. The new item is in the editor.
 6. A new element shows as a rectangle. If you want a better preview, add it to
-   `ElementVisual` in `Canvas.tsx`.
+   `DRAW` in `render/elements.ts`.
 
 ### Tests
 

@@ -3,7 +3,7 @@ import { Stage, Layer, Rect, Text as KonvaText, Label, Tag, Group, Shape } from 
 import type { KonvaEventObject } from "konva/lib/Node";
 import { boxToPosAndSize, boxTopLeftToPos, resolveElementBox } from "../geometry";
 import type { PixelBox } from "../geometry";
-import { editTarget, type Item } from "../items";
+import { drawOrder, editTarget, type Item } from "../items";
 import { isHidden, drawElement, elementSize, type Scene } from "../render/elements";
 import type { Schema } from "../schema/types";
 
@@ -22,12 +22,14 @@ interface CanvasProps {
   // additive = shift pressionado (adiciona/remove do conjunto); sem
   // shift, substitui a seleção inteira por esse único elemento.
   onSelect: (id: string, additive: boolean) => void;
+  onDeselect: () => void;
   // Um passo só no Desfazer, com um elemento ou com um grupo.
   onPlace: (placements: Placement[]) => void;
+  /** Pixels da página por pixel do ES-DE. */
+  scale: number;
+  /** Distância entre as linhas da grade, em fração da tela; null sem grade. */
+  grid: number | null;
 }
-
-/** Área do editor: a tela do ES-DE é reduzida até caber nela. */
-const AREA = [960, 540] as const;
 
 // Só os tons que aparecem na referência de esquema de cores do app
 // ($primary): nada de laranja/amarelo/magenta/verde/vermelho inventados.
@@ -183,25 +185,36 @@ function relativeBoxToAbsolute(groupBox: PixelBox, rel: ResizeMember["rel"]): Pi
   };
 }
 
-export function Canvas({ items, schema, scene, selected, onSelect, onPlace }: CanvasProps) {
+export function Canvas({
+  items,
+  schema,
+  scene,
+  selected,
+  onSelect,
+  onDeselect,
+  onPlace,
+  scale: displayScale,
+  grid,
+}: CanvasProps) {
   const { reference } = scene;
   const [refW, refH] = reference;
-  const displayScale = Math.min(AREA[0] / refW, AREA[1] / refH);
   const [resizeState, setResizeState] = useState<ResizeState | null>(null);
 
-  const zIndexOf = ({ element }: Item) =>
-    (element.properties.zIndex as number) ?? schema.elements[element.type]?.defaultZIndex ?? 0;
+  /** O ponto da grade mais próximo, em pixels. */
+  const snap = ({ x, y }: { x: number; y: number }) =>
+    grid === null
+      ? { x, y }
+      : { x: Math.round(x / (grid * refW)) * grid * refW, y: Math.round(y / (grid * refH)) * grid * refH };
 
-  // zIndex maior desenha por cima. A ordenação não troca os empates.
-  const drawn = items
-    .map((item, index) => {
-      const placed = place(item, index, scene);
+  const drawn = drawOrder(items, schema)
+    .map((item) => {
+      const placed = place(item, items.indexOf(item), scene);
       // Durante o resize, cada membro segue a caixa do grupo ao vivo.
       const member = resizeState?.members.find(({ placed: { item: { id } } }) => id === item.id);
       return member ? { ...placed, box: relativeBoxToAbsolute(resizeState!.box, member.rel) } : placed;
     })
-    .filter(({ item }) => scene.placeholders || !isHidden(item.element))
-    .sort((a, b) => zIndexOf(a.item) - zIndexOf(b.item));
+    // Um elemento oculto, escolhido na lista, aparece só com o contorno.
+    .filter(({ item }) => scene.placeholders || !isHidden(item.element) || selected.includes(item.id));
 
   const chosen = drawn.filter(({ item }) => selected.includes(item.id));
 
@@ -249,7 +262,7 @@ export function Canvas({ items, schema, scene, selected, onSelect, onPlace }: Ca
   }
 
   function groupBoxAt(e: KonvaEventObject<DragEvent>, handleSize: number): PixelBox {
-    const corner = { x: e.target.x() + handleSize / 2, y: e.target.y() + handleSize / 2 };
+    const corner = snap({ x: e.target.x() + handleSize / 2, y: e.target.y() + handleSize / 2 });
     return boxFromTwoCorners(resizeState!.fixedPoint, corner);
   }
 
@@ -278,6 +291,7 @@ export function Canvas({ items, schema, scene, selected, onSelect, onPlace }: Ca
       scaleX={displayScale}
       scaleY={displayScale}
       className="canvas-frame"
+      onClick={(e) => e.target === e.target.getStage() && onDeselect()}
     >
       <Layer>
         {/* O ES-DE começa com a tela preta. */}
@@ -303,6 +317,10 @@ export function Canvas({ items, schema, scene, selected, onSelect, onPlace }: Ca
               onClick={(e) => onSelect(id, e.evt.shiftKey)}
               onTap={() => onSelect(id, false)}
               onDragStart={() => !isSelected && onSelect(id, false)}
+              onDragMove={(e) => {
+                const at = snap({ x: e.target.x() - pivot.x, y: e.target.y() - pivot.y });
+                e.target.position({ x: at.x + pivot.x, y: at.y + pivot.y });
+              }}
               onDragEnd={(e) => {
                 const at = { x: e.target.x() - pivot.x, y: e.target.y() - pivot.y };
                 // Se a edição não mudar nada, o elemento volta ao lugar.
@@ -336,6 +354,23 @@ export function Canvas({ items, schema, scene, selected, onSelect, onPlace }: Ca
             </Group>
           );
         })}
+        {grid !== null && (
+          <Shape
+            listening={false}
+            stroke="#7aa2f766"
+            strokeWidth={1 / displayScale}
+            sceneFunc={(context, shape) => {
+              context.beginPath();
+              for (let line = 1; line * grid < 1 - 1e-6; line++) {
+                context.moveTo(line * grid * refW, 0);
+                context.lineTo(line * grid * refW, refH);
+                context.moveTo(0, line * grid * refH);
+                context.lineTo(refW, line * grid * refH);
+              }
+              context.strokeShape(shape);
+            }}
+          />
+        )}
         {/* Rótulo acima do elemento; encostado no topo, desce para dentro.
             Com o tema completo, só o selecionado tem rótulo. */}
         {(scene.placeholders ? drawn : chosen).map(({ item, box, positioned }) => {

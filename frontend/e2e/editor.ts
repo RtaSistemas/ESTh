@@ -46,6 +46,10 @@ export class Editor {
     return this.page.locator("canvas").first();
   }
 
+  get undo() {
+    return this.page.getByRole("button", { name: "Desfazer" });
+  }
+
   async open() {
     await this.page.goto("/");
     await expect(this.canvas).toBeVisible();
@@ -61,7 +65,7 @@ export class Editor {
   /** Importa e espera a chegada: o Desfazer só liga quando o modelo muda. */
   async importTheme(xml: string) {
     await this.importFile("Importar theme.xml", "theme.xml", xml);
-    await expect(this.page.getByTitle("Desfazer")).toBeEnabled();
+    await expect(this.undo).toBeEnabled();
   }
 
   importInvalidTheme(xml: string) {
@@ -88,8 +92,18 @@ export class Editor {
       .setInputFiles(root);
   }
 
+  openMenu() {
+    return this.page.getByText("Arquivo ▾").click();
+  }
+
+  /** A linha de um elemento na lista. */
+  row(name: string) {
+    return this.page.locator(".element-row", { has: this.page.locator(`.element-name:text-is("${name}")`) });
+  }
+
   async exportTheme(): Promise<string> {
     const seen = this.dialogs.length;
+    await this.openMenu();
     const [download] = await Promise.all([
       this.page.waitForEvent("download").catch(() => null),
       this.page.getByRole("button", { name: "Exportar theme.xml" }).click(),
@@ -99,16 +113,12 @@ export class Editor {
   }
 
   async addElement(type: string) {
-    await this.page
-      .locator("select", { has: this.page.locator('option[value="rating"], option[value="clock"]') })
-      .selectOption(type);
+    await this.page.getByLabel("Tipo do elemento novo").selectOption(type);
     await this.page.getByRole("button", { name: "+ Adicionar elemento" }).click();
   }
 
   showView(view: "system" | "gamelist") {
-    return this.page
-      .locator("select", { has: this.page.locator('option[value="gamelist"]') })
-      .selectOption(view);
+    return this.page.getByLabel("View do tema").selectOption(view);
   }
 
   property(name: string) {

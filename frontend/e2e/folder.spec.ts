@@ -48,7 +48,7 @@ test("abre a pasta com as imagens, salva e guarda o original", async ({ editor }
   expect(readFileSync(join(folder, ".esth-backup", backups[0]), "utf8")).toBe(THEME);
 
   // Desfazer e salvar de novo devolve o arquivo original.
-  await editor.page.getByTitle("Desfazer").click();
+  await editor.undo.click();
   await save(editor).click();
   await expect(status(editor)).toContainText("Salvo");
   expect(read(folder)).toBe(THEME);
@@ -63,7 +63,7 @@ test("desfazer a abertura volta para a pasta do tema anterior", async ({ editor 
   await editor.drag([0.4, 0.4], [0.6, 0.6]);
   await openFolder(editor, "tema-b");
 
-  await editor.page.getByTitle("Desfazer").click();
+  await editor.undo.click();
   await expect(status(editor)).toContainText("tema-a");
   await save(editor).click();
   await expect(status(editor)).toContainText("Salvo");

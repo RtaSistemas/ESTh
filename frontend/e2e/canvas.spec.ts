@@ -82,7 +82,7 @@ test("um grupo move junto e volta com um só Desfazer", async ({ editor }) => {
   await editor.expectPixel(0.55, 0.45, RED);
   await editor.expectPixel(0.75, 0.65, BLUE);
 
-  await editor.page.getByTitle("Desfazer").click();
+  await editor.undo.click();
   await editor.expectPixel(0.15, 0.35, RED);
   await editor.expectPixel(0.35, 0.55, BLUE);
 });

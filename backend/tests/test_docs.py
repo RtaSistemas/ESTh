@@ -109,11 +109,13 @@ def test_the_example_of_the_internal_model_is_valid():
 @pytest.mark.parametrize("button", [
     "Abrir pasta do tema", "Salvar", "Desfazer", "Refazer", "Novo tema", "Adicionar elemento", "Remover selecionado", "Esq.", "Topo",
     "Centro H", "Centro V", "Importar theme.xml", "Exportar theme.xml", "Importar capabilities.xml",
-    "Importar variáveis", "Importar pasta de assets",
+    "Importar variáveis", "Importar pasta de assets", "Arquivo", "Grade", "Ajustar",
 ])
 def test_the_buttons_have_the_names_of_the_readme(button):
-    assert button in _section("Toolbar")
-    assert button in (ROOT / "frontend/src/App.tsx").read_text(encoding="utf-8")
+    screen = README.split("\n## The screen\n")[1].split("\n## ")[0]
+    assert re.search(rf"\*\*(\+ )?{re.escape(button)}\*\*", screen)
+    pages = ("App.tsx", "components/ElementList.tsx", "components/Viewport.tsx")
+    assert any(button in (ROOT / "frontend/src" / page).read_text(encoding="utf-8") for page in pages)
 
 
 @pytest.mark.parametrize("name", ["Mostrar", "Tema completo", "Só o theme.xml", "Variante", "Cores", "Fonte", "Tela", "Sistema"])

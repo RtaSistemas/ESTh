@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Canvas, type Placement } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
 import { WarningsPanel } from "./components/WarningsPanel";
@@ -12,6 +12,10 @@ import { useAssets } from "./render/assets";
 import { elementSize, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
+import { ElementList } from "./components/ElementList";
+import { Menu } from "./components/Menu";
+import { Viewport } from "./components/Viewport";
+import { isAsking, isTyping, shortcutOf } from "./keys";
 import { VariableDialog } from "./components/VariableDialog";
 import { VariablesPanel } from "./components/VariablesPanel";
 import { countUses, linkedVariables, toText, variablesOf, type Variable } from "./variables";
@@ -84,6 +88,16 @@ interface Change {
   value: unknown;
 }
 
+/** Mudanças no mesmo campo com uma pausa menor que esta são um passo do Desfazer. */
+const BURST_MS = 1500;
+
+const ARROWS: Record<string, [number, number]> = {
+  arrowleft: [-1, 0],
+  arrowright: [1, 0],
+  arrowup: [0, -1],
+  arrowdown: [0, 1],
+};
+
 /** Nome de variável -> a variável que as edições mudam, ou null para mudar só o valor. */
 type Answers = Record<string, string | null>;
 
@@ -125,7 +139,7 @@ export default function App() {
   const [selected, setSelected] = useState<string[]>([]);
   const [fullTheme, setFullTheme] = useState(persisted?.fullTheme ?? true);
   const [options, setOptions] = useState<Partial<PreviewOptions>>(persisted?.options ?? {});
-  const [newElementType, setNewElementType] = useState<string>("");
+  const [grid, setGrid] = useState<number | null>(null);
 
   const [colorSchemes, setColorSchemes] = useState<ColorSchemeInfo[]>(persisted?.colorSchemes ?? []);
   const [selectedScheme, setSelectedScheme] = useState<string>(persisted?.selectedScheme ?? "");
@@ -146,7 +160,10 @@ export default function App() {
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [saving, setSaving] = useState(false);
   // O modelo que está igual ao disco: qualquer edição cria outro objeto.
-  const [savedModel, setSavedModel] = useState<ThemeModel | null>(null);
+  const [savedModel, setSavedModel] = useState<ThemeModel | null>(persisted?.saved ? persisted.model : null);
+  const isSaved = savedModel === model;
+  // A última mudança, se a próxima ainda pode fazer parte dela.
+  const burst = useRef<{ key: string; model: ThemeModel; time: number } | null>(null);
 
   // Tema aberto por pasta lê as imagens dela; os demais, as importadas.
   function resolveAsset(path: string): string | undefined {
@@ -179,7 +196,7 @@ export default function App() {
   // curto pra não escrever a cada tecla ao digitar um número no Inspector).
   useEffect(() => {
     const save = () =>
-      savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options });
+      savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, saved: isSaved });
     const timeout = setTimeout(save, 400);
     // Recarregar ou fechar a página antes da pausa não perde a última edição.
     window.addEventListener("pagehide", save);
@@ -187,7 +204,7 @@ export default function App() {
       clearTimeout(timeout);
       window.removeEventListener("pagehide", save);
     };
-  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options]);
+  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, isSaved]);
 
   function handleNewTheme() {
     const ok = window.confirm(
@@ -210,13 +227,7 @@ export default function App() {
   useEffect(() => {
     request("/schema")
       .then((r) => r.json())
-      .then((s: Schema) => {
-        setSchema(s);
-        const firstValidType = Object.entries(s.elements).find(([, def]) =>
-          def.views.includes(view)
-        )?.[0];
-        if (firstValidType) setNewElementType(firstValidType);
-      })
+      .then(setSchema)
       .catch(() => {
         // Backend fora do ar não deve travar o editor — só desabilita
         // import/export/validação server-side; edição visual local segue ok.
@@ -265,12 +276,6 @@ export default function App() {
   const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null;
   const selectedElementDef = selectedItem && schema ? schema.elements[selectedItem.element.type] : null;
 
-  const elementTypesForView = schema
-    ? Object.entries(schema.elements)
-        .filter(([, def]) => def.views.includes(view))
-        .map(([tag]) => tag)
-    : [];
-
   function handleSelect(id: string, additive: boolean) {
     setTab("element");
     setSelected((prev) => {
@@ -285,7 +290,7 @@ export default function App() {
       : [];
 
   /** As mudanças, cada uma no lugar onde o valor está; pergunta antes, se ele é uma variável. */
-  function edit(changes: Change[], answered: Answers = {}) {
+  function edit(changes: Change[], key?: string, answered: Answers = {}) {
     const found: Array<{ target: Target; property: string; value: unknown }> = [];
     for (const change of changes) {
       const { id, property, value } = change;
@@ -313,7 +318,7 @@ export default function App() {
         value: variable ? toText(value) : value,
       });
     }
-    apply(found);
+    apply(found, key);
   }
 
   function answerQuestion(name: string | null) {
@@ -321,17 +326,22 @@ export default function App() {
     const [{ name: asked }] = linkedTo(items.find(({ id }) => id === change.id)!, change.property);
     setQuestion(null);
     if (name !== null) setAnswers((prev) => ({ ...prev, [asked]: name }));
-    edit(changes, { ...before, [asked]: name });
+    edit(changes, undefined, { ...before, [asked]: name });
   }
 
   function changeVariable(index: number, text: string) {
     const { file, place } = definitions[index];
-    if (place !== null) apply([{ target: { file, variable: place }, property: "", value: text }]);
+    if (place !== null) apply([{ target: { file, variable: place }, property: "", value: text }], `variable ${index}`);
   }
 
-  /** Um passo do Desfazer com todas as mudanças. */
-  function apply(found: Array<{ target: Target; property: string; value: unknown }>) {
+  /**
+   * Um passo do Desfazer com todas as mudanças. Mudanças seguidas com a mesma
+   * *key*, como as teclas de um número, são um passo só.
+   */
+  function apply(found: Array<{ target: Target; property: string; value: unknown }>, key?: string) {
     if (!found.length) return;
+    const last = burst.current;
+    const joins = !!key && last?.key === key && last.model === model && Date.now() - last.time < BURST_MS;
 
     // O texto original de cada arquivo entra em todos os passos do histórico.
     const files = new Set(found.flatMap(({ target }) => ("file" in target ? [target.file] : [])));
@@ -347,14 +357,20 @@ export default function App() {
       else if ("variable" in target) (next.files![target.file].variables ??= {})[target.variable] = value as string;
       else (next.files![target.file].edits[target.place] ??= {})[property] = value;
     }
+    if (joins) past.pop();
     setHistory([...past, next]);
-    setHistoryIndex(historyIndex + 1);
+    setHistoryIndex(past.length);
+    burst.current = key ? { key, model: next, time: Date.now() } : null;
     // `prepare` troca os objetos do histórico, e "salvo" é um deles.
     setSavedModel((saved) => past[history.indexOf(saved!)] ?? saved);
   }
 
   function updateProperty(property: string, value: unknown) {
-    if (selectedItem) edit([{ id: selectedItem.id, property, value }]);
+    if (!selectedItem) return;
+    const definition = selectedElementDef?.properties.find(({ name }) => name === property);
+    // Uma opção de uma lista é uma escolha inteira; um texto ou número se digita aos poucos.
+    const isChoice = definition?.type === "BOOLEAN" || !!definition?.validValues;
+    edit([{ id: selectedItem.id, property, value }], isChoice ? undefined : `${selectedItem.id} ${property}`);
   }
 
   function placeElements(placements: Placement[]) {
@@ -363,6 +379,17 @@ export default function App() {
         ...(size ? [{ id, property: size.property, value: size.value }] : []),
         { id, property: "pos", value: pos },
       ])
+    );
+  }
+
+  /** Move o que está selecionado, em pixels do ES-DE. */
+  function nudge(x: number, y: number) {
+    edit(
+      selectedItems.map(({ id, element }) => {
+        const [left, top] = (element.properties.pos as [number, number]) ?? [0, 0];
+        return { id, property: "pos", value: [left + x / scene.reference[0], top + y / scene.reference[1]] };
+      }),
+      `nudge ${selected.join()}`
     );
   }
 
@@ -389,8 +416,8 @@ export default function App() {
     );
   }
 
-  function addElement() {
-    if (!schema || !newElementType) return;
+  function addElement(newElementType: string) {
+    if (!schema) return;
     const elementDef = schema.elements[newElementType];
     if (!elementDef) return;
 
@@ -491,6 +518,8 @@ export default function App() {
         force,
       });
     setSaving(true);
+    // A próxima edição começa outro passo: o que está no disco fica no histórico.
+    burst.current = null;
     await attempt("O tema não foi salvo.", async () => {
       const res = await save(false).catch((err) => {
         if (!(err instanceof ApiError) || err.status !== 409) throw err;
@@ -564,294 +593,298 @@ export default function App() {
     e.target.value = "";
   }
 
+  const shortcuts = useRef((_: KeyboardEvent) => {});
+  shortcuts.current = (event) => {
+    if (isAsking()) return;
+    const shortcut = shortcutOf(event);
+    const step = shortcut.startsWith("shift+") ? 10 : 1;
+    const run = (action: () => void) => {
+      event.preventDefault();
+      action();
+    };
+    if (shortcut === "ctrl+s") {
+      run(() => {
+        // Sair do campo termina a edição dele; só então o modelo está completo.
+        (document.activeElement as HTMLElement | null)?.blur();
+        setTimeout(() => !isAsking() && saveNow.current());
+      });
+      return;
+    }
+    // Em um campo que não edita o tema, Ctrl+Z é do campo.
+    if (event.target instanceof HTMLInputElement && event.target.type === "search") return;
+    if (shortcut === "ctrl+z") return run(undo);
+    if (shortcut === "ctrl+shift+z" || shortcut === "ctrl+y") return run(redo);
+    if (isTyping(event)) return;
+    if (shortcut === "escape") return setSelected([]);
+    if (!selectedItems.length) return;
+    if (shortcut === "delete" || shortcut === "backspace") return run(deleteSelectedElements);
+    const direction = ARROWS[shortcut.replace("shift+", "")];
+    if (direction) run(() => nudge(direction[0] * step, direction[1] * step));
+  };
+  const saveNow = useRef(() => {});
+  saveNow.current = () => {
+    if (model.folder && !saving) void handleSave();
+  };
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => shortcuts.current(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
   return (
     <div className="app-shell">
-      <div className="app-main">
-        <div className="brand-bar">
-          <div className="brand">
-            <span className="brand-mark">ES</span>
-            <span className="brand-title">Theme Editor</span>
-          </div>
-          {model.folder && (
-            <span className="folder-status" role="status" title={model.folder}>
-              {savedModel === model && "✓ Salvo · "}
-              {model.folder}
-            </span>
-          )}
+      <div className="brand-bar">
+        <div className="brand">
+          <span className="brand-mark">ES</span>
+          <span className="brand-title">Theme Editor</span>
         </div>
+        {model.folder && (
+          <span className="folder-status" role="status" title={model.folder}>
+            {isSaved ? "✓ Salvo" : <strong className="unsaved">● Não salvo</strong>} · {model.folder}
+          </span>
+        )}
+      </div>
 
-        <header className="topbar">
-          <div className="toolbar-group">
-            <select
-              className="select"
-              value={view}
-              onChange={(e) => {
-                const nextView = e.target.value as ViewName;
-                setView(nextView);
-                setSelected([]);
-                const firstValid = schema
-                  ? Object.entries(schema.elements).find(([, def]) => def.views.includes(nextView))?.[0]
-                  : undefined;
-                if (firstValid) setNewElementType(firstValid);
-              }}
-            >
-              <option value="system">system</option>
-              <option value="gamelist">gamelist</option>
-            </select>
-
-            <button className="btn" onClick={undo} disabled={historyIndex === 0} title="Desfazer">
-              ↶ Desfazer
-            </button>
-            <button className="btn" onClick={redo} disabled={historyIndex === history.length - 1} title="Refazer">
-              ↷ Refazer
-            </button>
+      <header className="topbar">
+        <div className="toolbar-group">
+          <button className="btn btn-primary" onClick={() => setChoosingFolder(true)}>
+            Abrir pasta do tema
+          </button>
+          <button
+            className="btn btn-primary"
+            onClick={handleSave}
+            disabled={!model.folder || saving}
+            title={
+              model.folder
+                ? `Grava em ${[THEME_FILE, ...editedFiles(model)].join(", ")} e guarda a versão anterior em .esth-backup (Ctrl+S)`
+                : "Abra o tema pela pasta para poder salvar nela"
+            }
+          >
+            Salvar
+          </button>
+          <Menu label="Arquivo">
             <button className="btn" onClick={handleNewTheme} title="Descarta o tema atual e recomeça do zero">
               Novo tema
             </button>
-          </div>
-
-          <span className="toolbar-divider" />
-
-          <div className="toolbar-group">
-            <select className="select" value={newElementType} onChange={(e) => setNewElementType(e.target.value)}>
-              {elementTypesForView.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
-              ))}
-            </select>
-            <button className="btn btn-primary" onClick={addElement} disabled={!newElementType}>
-              + Adicionar elemento
-            </button>
-            <button
-              className="btn btn-danger"
-              onClick={deleteSelectedElements}
-              disabled={removable.length === 0}
-              title={
-                selectedItems.length > removable.length
-                  ? "Só dá para remover o que está apenas em uma <view> direta do theme.xml"
-                  : undefined
-              }
-            >
-              🗑 Remover selecionado{selected.length > 1 ? "s" : ""}
-            </button>
-          </div>
-
-          <span className="toolbar-divider" />
-
-          <div className="toolbar-group">
-            <button
-              className="btn"
-              onClick={() => alignSelected("left")}
-              disabled={selectedItems.length < 2}
-              title="Alinha a borda esquerda de todos pela mais à esquerda"
-            >
-              ⇤ Esq.
-            </button>
-            <button
-              className="btn"
-              onClick={() => alignSelected("top")}
-              disabled={selectedItems.length < 2}
-              title="Alinha a borda superior de todos pela mais acima"
-            >
-              ⤒ Topo
-            </button>
-            <button
-              className="btn"
-              onClick={() => alignSelected("centerH")}
-              disabled={selectedItems.length < 2}
-              title="Centraliza todos no mesmo eixo horizontal"
-            >
-              ↔ Centro H
-            </button>
-            <button
-              className="btn"
-              onClick={() => alignSelected("centerV")}
-              disabled={selectedItems.length < 2}
-              title="Centraliza todos no mesmo eixo vertical"
-            >
-              ↕ Centro V
-            </button>
-          </div>
-
-          <span className="toolbar-divider" />
-
-          <div className="toolbar-group">
-            <button className="btn btn-primary" onClick={() => setChoosingFolder(true)}>
-              Abrir pasta do tema
-            </button>
-            <button
-              className="btn btn-primary"
-              onClick={handleSave}
-              disabled={!model.folder || saving}
-              title={
-                model.folder
-                  ? `Grava em ${[THEME_FILE, ...editedFiles(model)].join(", ")} e guarda a versão anterior em .esth-backup`
-                  : "Abra o tema pela pasta para poder salvar nela"
-              }
-            >
-              Salvar
-            </button>
-          </div>
-
-          <span className="toolbar-divider" />
-
-          <div className="toolbar-group">
             <label className="file-btn">
               Importar theme.xml
-              <input
-                type="file"
-                accept=".xml"
-                onChange={(e) => pickFile(e, handleImport)}
-              />
+              <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImport)} />
             </label>
             <button className="btn" onClick={handleExport}>
               Exportar theme.xml
             </button>
-          </div>
-
-          <span className="toolbar-divider" />
-
-          <div className="toolbar-group">
-            <label className="file-btn">
-              Importar capabilities.xml
-              <input
-                type="file"
-                accept=".xml"
-                onChange={(e) => pickFile(e, handleImportCapabilities)}
-              />
-            </label>
-
-            {colorSchemes.length > 0 && (
-              <>
-                <select className="select" value={selectedScheme} onChange={(e) => setSelectedScheme(e.target.value)}>
-                  {colorSchemes.map((cs) => (
-                    <option key={cs.name} value={cs.name}>
-                      {cs.displayName}
-                    </option>
-                  ))}
-                </select>
-                <label className="file-btn">
-                  Importar variáveis
-                  <input
-                    type="file"
-                    accept=".xml"
-                    onChange={(e) => pickFile(e, (file) => handleImportVariables(file, selectedScheme))}
-                  />
-                </label>
-                <span className="scheme-pill">{selectedScheme}</span>
-              </>
+            {/* O tema completo já lê estes arquivos da pasta. */}
+            {!isFull && (
+              <label className="file-btn">
+                Importar capabilities.xml
+                <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImportCapabilities)} />
+              </label>
             )}
-          </div>
+            {!isFull && colorSchemes.length > 0 && (
+              <label className="file-btn">
+                Importar variáveis de {selectedScheme}
+                <input
+                  type="file"
+                  accept=".xml"
+                  onChange={(e) => pickFile(e, (file) => handleImportVariables(file, selectedScheme))}
+                />
+              </label>
+            )}
+            {!model.folder && (
+              <label className="file-btn">
+                Importar pasta de assets
+                <input
+                  type="file"
+                  // @ts-expect-error webkitdirectory não está no lib.dom.d.ts
+                  webkitdirectory=""
+                  onChange={(e) => e.target.files && handleImportAssets(e.target.files)}
+                />
+              </label>
+            )}
+          </Menu>
+        </div>
 
-          <span className="toolbar-spacer" />
+        <span className="toolbar-divider" />
 
-          <label className="file-btn">
-            Importar pasta de assets
-            <input
-              type="file"
-              // @ts-expect-error webkitdirectory não está no lib.dom.d.ts
-              webkitdirectory=""
-              onChange={(e) => e.target.files && handleImportAssets(e.target.files)}
-            />
-          </label>
-        </header>
+        <div className="toolbar-group">
+          <button className="btn" onClick={undo} disabled={historyIndex === 0} title="Desfazer (Ctrl+Z)">
+            ↶ Desfazer
+          </button>
+          <button
+            className="btn"
+            onClick={redo}
+            disabled={historyIndex === history.length - 1}
+            title="Refazer (Ctrl+Shift+Z)"
+          >
+            ↷ Refazer
+          </button>
+        </div>
 
-        {model.folder && (
-          <PreviewOptionsBar
-            full={fullTheme}
-            onFullChange={(full) => {
-              setFullTheme(full);
-              setSelected([]);
-            }}
-            preview={composed?.preview}
-            onChange={(name, value) => setOptions((prev) => ({ ...prev, [name]: value }))}
-          />
-        )}
+        <span className="toolbar-divider" />
 
-        {isFull && previewError && (
-          <p className="preview-error" role="alert">
-            O preview não foi atualizado: {previewError}
-          </p>
-        )}
+        <div className="toolbar-group">
+          <button
+            className="btn"
+            onClick={() => alignSelected("left")}
+            disabled={selectedItems.length < 2}
+            title="Alinha a borda esquerda de todos pela mais à esquerda"
+          >
+            ⇤ Esq.
+          </button>
+          <button
+            className="btn"
+            onClick={() => alignSelected("top")}
+            disabled={selectedItems.length < 2}
+            title="Alinha a borda superior de todos pela mais acima"
+          >
+            ⤒ Topo
+          </button>
+          <button
+            className="btn"
+            onClick={() => alignSelected("centerH")}
+            disabled={selectedItems.length < 2}
+            title="Centraliza todos no mesmo eixo horizontal"
+          >
+            ↔ Centro H
+          </button>
+          <button
+            className="btn"
+            onClick={() => alignSelected("centerV")}
+            disabled={selectedItems.length < 2}
+            title="Centraliza todos no mesmo eixo vertical"
+          >
+            ↕ Centro V
+          </button>
+        </div>
+      </header>
 
-        <div className="viewport">
-          {!schema ? (
-            <p className="viewport-loading">Carregando schema do backend...</p>
-          ) : isFull && !composed ? (
-            <p className="viewport-loading">{previewError ? "" : "Montando o tema..."}</p>
-          ) : (
-            <Canvas
-              items={items}
-              schema={schema}
-              scene={scene}
-              selected={selected}
-              onSelect={handleSelect}
-              onPlace={placeElements}
+      {(model.folder || colorSchemes.length > 0) && (
+        <PreviewOptionsBar
+          hasFolder={!!model.folder}
+          schemes={colorSchemes}
+          scheme={selectedScheme}
+          onSchemeChange={setSelectedScheme}
+          full={isFull}
+          onFullChange={(full) => {
+            setFullTheme(full);
+            setSelected([]);
+          }}
+          preview={composed?.preview}
+          onChange={(name, value) => setOptions((prev) => ({ ...prev, [name]: value }))}
+        />
+      )}
+
+      <div className="app-body">
+        <ElementList
+          items={items}
+          schema={schema}
+          view={view}
+          onViewChange={(next) => {
+            setView(next);
+            setSelected([]);
+          }}
+          selected={selected}
+          onSelect={handleSelect}
+          onAdd={addElement}
+          onRemove={deleteSelectedElements}
+          canRemove={removable.length > 0}
+          removeHint={
+            selectedItems.length > removable.length
+              ? "Só dá para remover o que está apenas em uma <view> direta do theme.xml"
+              : undefined
+          }
+        />
+        <div className="app-main">
+          {isFull && previewError && (
+            <p className="preview-error" role="alert">
+              O preview não foi atualizado: {previewError}
+            </p>
+          )}
+
+          <Viewport reference={scene.reference} grid={grid} onGridChange={setGrid}>
+            {(scale) =>
+              !schema ? (
+                <p className="viewport-loading">Carregando schema do backend...</p>
+              ) : isFull && !composed ? (
+                <p className="viewport-loading">{previewError ? "" : "Montando o tema..."}</p>
+              ) : (
+                <Canvas
+                  items={items}
+                  schema={schema}
+                  scene={scene}
+                  selected={selected}
+                  onSelect={handleSelect}
+                  onDeselect={() => setSelected([])}
+                  onPlace={placeElements}
+                  scale={scale}
+                  grid={grid}
+                />
+              )
+            }
+          </Viewport>
+
+          <WarningsPanel warnings={isFull ? composed?.preview.warnings ?? [] : model.warnings ?? []} />
+          {question && (() => {
+            const item = items.find(({ id }) => id === question.change.id);
+            const chain = item ? linkedTo(item, question.change.property) : [];
+            return chain.length ? (
+              <VariableDialog
+                key={`${question.change.id} ${question.change.property}`}
+                property={question.change.property}
+                element={item!.element.name}
+                chain={chain.map((variable) => ({ variable, uses: uses[definitions.indexOf(variable)] }))}
+                onChoose={answerQuestion}
+                onCancel={() => setQuestion(null)}
+              />
+            ) : null;
+          })()}
+          {choosingFolder && (
+            <FolderDialog
+              start={model.folder}
+              onOpen={handleOpenFolder}
+              onClose={() => setChoosingFolder(false)}
             />
           )}
         </div>
 
-        <WarningsPanel warnings={isFull ? composed?.preview.warnings ?? [] : model.warnings ?? []} />
-        {question && (() => {
-          const item = items.find(({ id }) => id === question.change.id);
-          const chain = item ? linkedTo(item, question.change.property) : [];
-          return chain.length ? (
-            <VariableDialog
-              key={`${question.change.id} ${question.change.property}`}
-              property={question.change.property}
-              element={item!.element.name}
-              chain={chain.map((variable) => ({ variable, uses: uses[definitions.indexOf(variable)] }))}
-              onChoose={answerQuestion}
-              onCancel={() => setQuestion(null)}
+        <div className="sidebar">
+          {isFull && composed && (
+            <div className="sidebar-tabs" role="tablist">
+              <button role="tab" aria-selected={tab === "element"} onClick={() => setTab("element")}>
+                Elemento
+              </button>
+              <button role="tab" aria-selected={tab === "variables"} onClick={() => setTab("variables")}>
+                Variáveis
+              </button>
+            </div>
+          )}
+          {isFull && composed && tab === "variables" ? (
+            <VariablesPanel
+              variables={(composed.preview.currentVariables ?? []).map((index) => ({
+                index,
+                variable: definitions[index],
+                uses: uses[index],
+              }))}
+              onChange={changeVariable}
             />
-          ) : null;
-        })()}
-        {choosingFolder && (
-          <FolderDialog
-            start={model.folder}
-            onOpen={handleOpenFolder}
-            onClose={() => setChoosingFolder(false)}
-          />
-        )}
-      </div>
-
-      <div className="sidebar">
-        {isFull && composed && (
-          <div className="sidebar-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "element"} onClick={() => setTab("element")}>
-              Elemento
-            </button>
-            <button role="tab" aria-selected={tab === "variables"} onClick={() => setTab("variables")}>
-              Variáveis
-            </button>
-          </div>
-        )}
-        {isFull && composed && tab === "variables" ? (
-          <VariablesPanel
-            variables={(composed.preview.currentVariables ?? []).map((index) => ({
-              index,
-              variable: definitions[index],
-              uses: uses[index],
-            }))}
-            onChange={changeVariable}
-          />
-        ) : (
-          <Inspector
-            element={selectedItem?.edited ?? null}
-            elementDef={selectedElementDef}
-            multiSelectedCount={selectedItems.length}
-            lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
-            origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}
-            resolved={selectedItem?.element.properties}
-            variable={(property) => {
-              const [first] = selectedItem ? linkedTo(selectedItem, property) : [];
-              return first && { name: first.name, changes: answers[first.name] ?? undefined };
-            }}
-            onForgetVariable={(name) => setAnswers(({ [name]: _forgotten, ...rest }) => rest)}
-            onChange={updateProperty}
-          />
-        )}
+          ) : (
+            <Inspector
+              key={selectedItem?.id}
+              element={selectedItem?.edited ?? null}
+              elementDef={selectedElementDef}
+              multiSelectedCount={selectedItems.length}
+              lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
+              origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}
+              resolved={selectedItem?.element.properties}
+              variable={(property) => {
+                const [first] = selectedItem ? linkedTo(selectedItem, property) : [];
+                return first && { name: first.name, changes: answers[first.name] ?? undefined };
+              }}
+              onForgetVariable={(name) => setAnswers(({ [name]: _forgotten, ...rest }) => rest)}
+              onChange={updateProperty}
+            />
+          )}
+        </div>
       </div>
     </div>
   );
