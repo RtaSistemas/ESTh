@@ -543,6 +543,17 @@ A text or a path is different. Its field shows the text of the file, with the
 variable, and you change that text. To change the variable, use the
 **Variables** tab.
 
+### Remove a value
+
+Some properties have an effect only when a different one has no value. For
+example, ES-DE uses `maxSize` of an image only if the image has no `size`.
+
+1. Point to the property.
+2. Click the button with the cross, **Remove this value**.
+
+The property goes out of the file, and ES-DE uses its default value. **Undo**
+brings it back.
+
 ### Make a variable
 
 If many elements have the same color, a variable lets you change all of them at

@@ -1246,6 +1246,9 @@ input[type="color"]::-webkit-color-swatch {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+.prop-clear {
+  left: 58px;
+}
 .create-form .form-field {
   grid-template-columns: 68px minmax(0, 1fr);
 }

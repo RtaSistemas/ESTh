@@ -154,3 +154,19 @@ describe("Inspector: type badge by the group in the schema", () => {
     expect(badge.style.getPropertyValue("--type-badge-color")).toBe("var(--badge-secondary-group)");
   });
 });
+
+describe("Inspector: remove a value", () => {
+  it("the button is only at a property that has a value, and sends no value", () => {
+    const onChange = vi.fn();
+    const element = { ...ELEMENT, properties: { pos: [0.5, 0.25], color: "112233FF" } };
+    render(<Inspector element={element} elementDef={ELEMENT_DEF} onChange={onChange} />);
+    expect(screen.queryByRole("button", { name: "Remove the value of zIndex" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove the value of color" }));
+    expect(onChange).toHaveBeenCalledWith("color", null);
+  });
+
+  it("a locked property has no button", () => {
+    render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} lockReason={() => "Locked"} />);
+    expect(screen.queryByRole("button", { name: /Remove the value/ })).not.toBeInTheDocument();
+  });
+});

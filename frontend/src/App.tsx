@@ -327,7 +327,8 @@ export default function App() {
       const item = items.find((candidate) => candidate.id === id);
       const target = item && editTarget(item, property);
       if (!item || !target) continue;
-      const chain = linkedTo(item, property);
+      // No value: the property leaves the element, and its variable does not change.
+      const chain = value === null ? [] : linkedTo(item, property);
       if (!chain.length) {
         found.push({ target, property, value });
         continue;

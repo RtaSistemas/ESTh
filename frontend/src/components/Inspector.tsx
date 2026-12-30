@@ -237,6 +237,17 @@ export function Inspector({
           </span>
         )}
         {renderProperty(propDef)}
+        {isSet && !reason && (
+          <button
+            type="button"
+            className="prop-link prop-clear"
+            aria-label={`Remove the value of ${propDef.name}`}
+            title="Remove this value"
+            onClick={() => onChange(propDef.name, null)}
+          >
+            <Icon name="close" size={12} />
+          </button>
+        )}
         {onUseVariable && !reason && (
           <button
             type="button"

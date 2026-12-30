@@ -129,3 +129,27 @@ test("with one place in the theme, Move or copy has it selected", async ({ edito
   await page.getByRole("dialog").getByRole("button", { name: "Copy", exact: true }).click();
   await expect(editor.row("clock2")).toBeVisible();
 });
+
+test("Remove the value takes the property out of the file, also when it is a variable", async ({ editor }) => {
+  const { page } = editor;
+  await topButton(editor).click();
+  await create(editor, "less", "List");
+  // In ES-DE, size has priority over maxSize: a new image can use maxSize only without size.
+  await editor.addElement("image");
+  await editor.property("maxSize").nth(0).fill("0.2");
+  await editor.property("maxSize").nth(1).fill("0.1");
+  await page.getByRole("button", { name: "Remove the value of size", exact: true }).click();
+  await editor.row("game-name").click();
+  await page.getByRole("button", { name: "Remove the value of color", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await editor.undo.click();
+  await expect(page.locator(".prop-variable", { hasText: "textColor" })).toBeVisible();
+  await page.getByRole("button", { name: "Redo" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".folder-status")).toContainText("Saved");
+  const xml = readFileSync(join(editor.folder, "less", "theme.xml"), "utf8");
+  const block = (tag: string, name: string) => xml.split(`<${tag} name="${name}">`)[1].split(`</${tag}>`)[0];
+  expect(block("image", "image1")).toContain("<maxSize>0.20000 0.10000</maxSize>");
+  expect(block("image", "image1")).not.toContain("<size>");
+  expect(block("text", "game-name")).not.toContain("<color>");
+});
