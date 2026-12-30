@@ -71,7 +71,7 @@ def test_a_variable_for_the_whole_theme_goes_to_the_start_and_nothing_else_chang
 
 @pytest.mark.parametrize("source", ["<theme/>", "<theme></theme>", "<theme>\n</theme>"])
 def test_a_theme_without_blocks(model, source, tmp_path):
-    (tmp_path / "theme.xml").write_text(source)
+    (tmp_path / "theme.xml").write_bytes(source.encode())
     model = open_theme(str(tmp_path))["model"]
     model["views"]["gamelist"].append({"type": "text", "name": "t", "properties": {"pos": [0, 0]}})
     result = create_variable(model, {}, "a", "0.5", "theme", link("fontSize"))["model"]
@@ -107,7 +107,7 @@ def test_the_position_of_the_old_variables_does_not_change(model):
 
 
 def test_an_option_without_a_block_gets_the_value_from_the_theme(model, tmp_path):
-    (tmp_path / "colors.xml").write_text(COLORS.replace('  <colorScheme name="blue"/>\n', ""))
+    (tmp_path / "colors.xml").write_bytes(COLORS.replace('  <colorScheme name="blue"/>\n', "").encode())
     model = open_theme(str(tmp_path))["model"]
     result = create_variable(model, {}, "accent", "00FF00", "colorScheme", link())["model"]
     assert "<accent>00FF00</accent>" in written(result)
@@ -153,8 +153,8 @@ def test_a_name_that_is_not_correct_is_refused(model, name):
 
 
 def test_a_variable_only_for_some_systems_is_refused(model, tmp_path):
-    (tmp_path / "snes.xml").write_text("<theme><variables><mine>00FF00</mine></variables></theme>")
-    (tmp_path / "theme.xml").write_text(THEME.replace("./colors.xml", "./${system.theme}.xml"))
+    (tmp_path / "snes.xml").write_bytes("<theme><variables><mine>00FF00</mine></variables></theme>".encode())
+    (tmp_path / "theme.xml").write_bytes(THEME.replace("./colors.xml", "./${system.theme}.xml").encode())
     model = open_theme(str(tmp_path))["model"]
     with pytest.raises(ChangeError, match="o sistema 3do"):
         use_variable(model, {}, "mine", link())
@@ -178,7 +178,7 @@ def test_only_the_blocks_at_the_start_of_a_file_get_the_variable(model, tmp_path
     """Um bloco dentro de uma variante é lido depois; `<fontSize>` em um elemento é uma propriedade."""
     theme = THEME.replace("</theme>", '<fontSize name="medium, large"><variables><x>1</x></variables></fontSize></theme>')
     theme = theme.replace('<variant name="grid">', '<variant name="grid"><fontSize name="large"/>')
-    (tmp_path / "theme.xml").write_text(theme)
+    (tmp_path / "theme.xml").write_bytes(theme.encode())
     model = open_theme(str(tmp_path))["model"]
     result = create_variable(model, {}, "gap", "0.1", "fontSize")["model"]
     assert written(result) == theme.replace("<x>1</x>", "<x>1</x><gap>0.1</gap>")
@@ -192,12 +192,12 @@ def test_the_place_of_a_new_variable_does_not_count_the_font_size_property(model
 
 def test_a_variant_that_reads_the_property_before_the_variable_is_refused(model, tmp_path):
     first = '<view name="gamelist"><text name="t"><color>${mine}</color></text></view>'
-    (tmp_path / "early.xml").write_text(f"<theme>{first}</theme>")
-    (tmp_path / "mine.xml").write_text("<theme><variables><mine>00FF00</mine></variables></theme>")
+    (tmp_path / "early.xml").write_bytes(f"<theme>{first}</theme>".encode())
+    (tmp_path / "mine.xml").write_bytes("<theme><variables><mine>00FF00</mine></variables></theme>".encode())
     theme = ('<theme><variant name="list"><include>./mine.xml</include></variant>'
              '<variant name="grid"><include>./early.xml</include><include>./mine.xml</include></variant>'
              f'<variant name="list">{first.replace("${mine}", "FF0000")}</variant></theme>')
-    (tmp_path / "theme.xml").write_text(theme)
+    (tmp_path / "theme.xml").write_bytes(theme.encode())
     model = open_theme(str(tmp_path))["model"]
     with pytest.raises(ChangeError, match="a variante grid"):
         use_variable(model, {"variant": "list"}, "mine", link(file="theme.xml", place=0))
