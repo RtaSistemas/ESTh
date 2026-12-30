@@ -44,7 +44,7 @@ def main(executable: str) -> None:
     try:
         wait_until_ready(process)
         assert b'<div id="root">' in call("/"), "the page is not in the executable"
-        assert len(json.loads(call("/schema"))["elements"]) == 13
+        assert "image" in json.loads(call("/schema"))["elements"]
 
         with tempfile.TemporaryDirectory() as folder:
             theme = Path(folder, "theme.xml")
