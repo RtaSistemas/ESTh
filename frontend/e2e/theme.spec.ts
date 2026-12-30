@@ -173,7 +173,12 @@ test("usa a fonte do tema", async ({ editor }) => {
     "letters.ttf": readFileSync(join(fonts, font)),
   });
   await expect
-    .poll(() => editor.page.evaluate(() => [...document.fonts].filter((face) => face.status === "loaded").length))
+    .poll(() =>
+      // A Inter é da interface do editor.
+      editor.page.evaluate(
+        () => [...document.fonts].filter((face) => face.status === "loaded" && !face.family.includes("Inter")).length
+      )
+    )
     .toBe(1);
 });
 
