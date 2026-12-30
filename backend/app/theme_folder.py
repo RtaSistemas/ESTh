@@ -31,8 +31,10 @@ NEW_FILE = ""       # `revision` of a file that is not on the disk yet
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc"}
 VIDEO_SUFFIXES = {".mp4", ".m4v", ".mkv", ".webm", ".avi", ".mov"}
+ANIMATION_SUFFIXES = {".gif", ".json"}
 # The files that a property can use, by `asset` of the schema.
-ASSET_SUFFIXES = {"image": IMAGE_SUFFIXES, "font": FONT_SUFFIXES, "video": VIDEO_SUFFIXES}
+ASSET_SUFFIXES = {"image": IMAGE_SUFFIXES, "font": FONT_SUFFIXES, "video": VIDEO_SUFFIXES,
+                  "animation": ANIMATION_SUFFIXES}
 # A name that is a folder in Linux, macOS and Windows.
 _FOLDER_NAME = re.compile(r"""(?!\.|(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$))[^<>:"/\\|?*\x00-\x1f]{0,99}[^<>:"/\\|?*\x00-\x1f. ]""",
                           re.IGNORECASE)
@@ -135,6 +137,10 @@ def find_image(path: str, relative: str) -> Path:
 
 def find_font(path: str, relative: str) -> Path:
     return _asset(path, relative, FONT_SUFFIXES, "the font")
+
+
+def find_animation(path: str, relative: str) -> Path:
+    return _asset(path, relative, ANIMATION_SUFFIXES, "the animation")
 
 
 def _asset(path: str, relative: str, suffixes: set[str], what: str) -> Path:

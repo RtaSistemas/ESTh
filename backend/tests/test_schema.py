@@ -9,7 +9,7 @@ from app.values import value_problem
 
 PRIMARY_TAGS = {"carousel", "grid", "textlist"}
 SECONDARY_MULTIPLE_TAGS = {
-    "image", "text", "video", "badges", "rating", "datetime", "gamelistinfo",
+    "image", "text", "video", "animation", "badges", "rating", "datetime", "gamelistinfo",
     "helpsystem", "clock", "systemstatus",
 }
 # helpsystem/clock/systemstatus are special elements: always drawn on top of all

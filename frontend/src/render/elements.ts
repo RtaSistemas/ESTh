@@ -4,6 +4,7 @@
 
 import type { ThemeElement, ViewName } from "../schema/types";
 import { css, parseColor } from "./color";
+import { frameAt, type Animation } from "./animation";
 import { drawImage, fitAxis, fitInside, isLarger, isOneColor, sourceSize, type ImageStyle, type Pair } from "./image";
 import {
   clockText,
@@ -32,6 +33,10 @@ export interface Scene {
   systemEntries: SystemEntry[];
   /** null: it does not exist or did not load yet. */
   image(path: string): HTMLImageElement | null;
+  /** null: it does not exist, is not an animation, or did not load yet. */
+  animation(path: string): Animation | null;
+  /** Milliseconds since the animations started; null while they do not play. */
+  time(): number | null;
   /** CSS name of the font; without it, a common font of the computer. */
   font(path: string): string;
   /** Also shows what is empty, to have something to edit. */
@@ -116,6 +121,15 @@ export function elementSize(element: Drawable, scene: Scene): Pair {
       if (crop) return scaled(crop, scene.reference);
       return source ?? unknown;
     }
+    case "animation": {
+      const source = scene.animation(str(props, "path"))?.size;
+      const max = pair(props, "maxSize");
+      const [width, height] = pixels ?? (max ? scaled(max, scene.reference) : scaled([0.2, 0.2], scene.reference));
+      if (!source) return [width || height, height || width];
+      // ES-DE removes the fraction of a pixel.
+      const [w, h] = !pixels && max ? fitInside([width, height], source) : fitAxis([width, height], source);
+      return [Math.max(1, Math.floor(w)), Math.max(1, Math.floor(h))];
+    }
     case "text":
     case "datetime":
     case "gamelistinfo":
@@ -154,6 +168,7 @@ export function drawElement(ctx: Ctx, element: Drawable, size: Pair, scene: Scen
 const DRAW: Record<string, (ctx: Ctx, element: Drawable, size: Pair, scene: Scene) => void> = {
   image: drawPicture,
   video: drawPicture,
+  animation: drawAnimation,
   text: drawText,
   datetime: drawText,
   gamelistinfo: drawText,
@@ -203,6 +218,14 @@ export function hasHardEdges(element: Drawable, scene: Scene): boolean {
   return isLarger(image, isCrop ? [w * fill, h * fill] : [width, height]);
 }
 
+const colorsOf = (props: Props): ImageStyle => ({
+  color: props.color,
+  colorEnd: props.colorEnd,
+  gradientType: props.gradientType,
+  brightness: num(props, "brightness"),
+  saturation: num(props, "saturation", 1),
+});
+
 function drawPicture(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
   const props = element.properties;
   const picture = pictureOf(element, scene);
@@ -215,11 +238,7 @@ function drawPicture(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: 
     return;
   }
   const style: ImageStyle = {
-    color: props.color,
-    colorEnd: props.colorEnd,
-    gradientType: props.gradientType,
-    brightness: num(props, "brightness"),
-    saturation: num(props, "saturation", 1),
+    ...colorsOf(props),
     cornerRadius,
     flipHorizontal: props.flipHorizontal === true,
     flipVertical: props.flipVertical === true,
@@ -237,6 +256,24 @@ function drawPicture(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: 
     };
   }
   drawImage(ctx, picture.image, 0, 0, width, height, style);
+}
+
+function drawAnimation(ctx: Ctx, { properties: props }: Drawable, [width, height]: Pair, scene: Scene) {
+  const animation = scene.animation(str(props, "path"));
+  if (!animation) return;
+  const time = scene.time();
+  // The first and the last frame are often empty.
+  const frame = time === null ? Math.floor(animation.frames / 2) : frameAt(time, animation, {
+    speed: num(props, "speed", 1),
+    direction: str(props, "direction"),
+    iterations: num(props, "iterationCount"),
+  });
+  const factor = num(props, "scaleFactor", 1);
+  drawImage(ctx, animation.draw(frame, [width * factor, height * factor]), 0, 0, width, height, {
+    ...colorsOf(props),
+    cornerRadius: num(props, "cornerRadius") * scene.reference[0],
+    nearest: isNearest(props),
+  });
 }
 
 // ── text, datetime, gamelistinfo, clock ──────────────────────────────────

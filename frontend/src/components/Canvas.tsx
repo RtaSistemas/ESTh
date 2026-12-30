@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type Konva from "konva";
 import { Stage, Layer, Rect, Text as KonvaText, Label, Tag, Group, Shape } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { boxToPosAndSize, boxTopLeftToPos, resolveElementBox } from "../geometry";
@@ -29,6 +30,8 @@ interface CanvasProps {
   scale: number;
   /** Distance between the grid lines, as a fraction of the screen; null without a grid. */
   grid: number | null;
+  /** Draws again at each screen refresh. */
+  isPlaying: boolean;
 }
 
 // Only the blue tones of the app, so that the marks do not compete with the
@@ -51,6 +54,7 @@ const FALLBACK_COLOR: Record<string, string> = {
   image: `${CANVAS_HEX.slateBlue}e6`,
   text: `${CANVAS_HEX.teal}e6`,
   video: `${CANVAS_HEX.indigo}e6`,
+  animation: `${CANVAS_HEX.teal}b3`,
   badges: `${CANVAS_HEX.slateBlue}b3`,
   rating: `${CANVAS_HEX.teal}b3`,
   datetime: `${CANVAS_HEX.indigo}73`,
@@ -193,10 +197,21 @@ export function Canvas({
   onPlace,
   scale: displayScale,
   grid,
+  isPlaying,
 }: CanvasProps) {
   const { reference } = scene;
   const [refW, refH] = reference;
   const [resizeState, setResizeState] = useState<ResizeState | null>(null);
+
+  const layer = useRef<Konva.Layer>(null);
+  useEffect(() => {
+    if (!isPlaying) return;
+    let next = requestAnimationFrame(function draw() {
+      layer.current?.batchDraw();
+      next = requestAnimationFrame(draw);
+    });
+    return () => cancelAnimationFrame(next);
+  }, [isPlaying]);
 
   /** The nearest point of the grid, in pixels. */
   const snap = ({ x, y }: { x: number; y: number }) =>
@@ -291,7 +306,7 @@ export function Canvas({
       className="canvas-frame"
       onClick={(e) => e.target === e.target.getStage() && onDeselect()}
     >
-      <Layer>
+      <Layer ref={layer}>
         {/* ES-DE starts with a black screen. */}
         {!scene.placeholders && <Rect width={refW} height={refH} fill="#000000" listening={false} />}
         {drawn.map((placed) => {
@@ -302,7 +317,8 @@ export function Canvas({
           const empty =
             scene.placeholders &&
             !(["text", "datetime", "gamelistinfo"].includes(element.type) ||
-              (element.type === "image" && scene.image((element.properties.path as string) ?? "")));
+              (element.type === "image" && scene.image((element.properties.path as string) ?? "")) ||
+              (element.type === "animation" && scene.animation((element.properties.path as string) ?? "")));
           return (
             <Group
               key={id}

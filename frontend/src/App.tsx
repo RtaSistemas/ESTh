@@ -3,13 +3,13 @@ import { Canvas, type Placement } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
 import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
-import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
+import { ApiError, folderAnimationUrl, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
 import { alsoRemoved, composedItems, editTarget, fileItems, fileOf, lockReason, isMain, layerOf, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
-import { elementSize, hasHardEdges, type Scene } from "./render/elements";
+import { elementSize, hasHardEdges, isHidden, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
 import { CreateDialog, type Creation } from "./components/CreateDialog";
@@ -202,7 +202,14 @@ export default function App() {
     return model.folder && path && !path.includes("${") ? folderFontUrl(model.folder, path) : undefined;
   }
 
-  const assets = useAssets(model.folder ?? "", resolveAsset, resolveFont);
+  function resolveAnimation(path: string): string | undefined {
+    if (!model.folder) return assetMap[path];
+    return path && !path.includes("${") ? folderAnimationUrl(model.folder, path) : undefined;
+  }
+
+  const { isBroken, ...assets } = useAssets(model.folder ?? "", resolveAsset, resolveFont, resolveAnimation);
+  // The time at which the animations started.
+  const [playingSince, setPlayingSince] = useState<number | null>(null);
   const isFull = fullTheme && !!model.folder;
   const { current: composed, error: previewError } = usePreview(model, options, revisions, isFull, imagesVersion);
 
@@ -304,8 +311,21 @@ export default function App() {
     },
     systemEntries: (isFull && composed?.preview.systemEntries) || [],
     placeholders: !isFull,
+    time: () => (playingSince === null ? null : performance.now() - playingSince),
     ...assets,
   };
+
+  const hasAnimations = items.some(
+    ({ element }) => element.type === "animation" && !isHidden(element) && scene.animation(toText(element.properties.path))
+  );
+
+  // ES-DE 3.5.0 keeps the first Lottie file that it loads, and shows it for all the others.
+  const lottieFiles = new Set(
+    (isFull && composed ? Object.values(composed.preview.views).flat() : items.map(({ element }) => element))
+      .filter(({ type }) => type === "animation")
+      .map(({ properties }) => toText(properties.path))
+      .filter((path) => path.endsWith(".json"))
+  );
 
   // An element can have left the theme after it was selected.
   const selectedItems = items.filter(({ id }) => selected.includes(id));
@@ -989,7 +1009,13 @@ export default function App() {
             </p>
           )}
 
-          <Viewport reference={scene.reference} grid={grid} onGridChange={setGrid}>
+          <Viewport
+            reference={scene.reference}
+            grid={grid}
+            onGridChange={setGrid}
+            onPlay={hasAnimations ? () => setPlayingSince(playingSince === null ? performance.now() : null) : undefined}
+            isPlaying={playingSince !== null}
+          >
             {(scale) =>
               !schema ? (
                 <p className="viewport-loading">Loading the schema from the backend...</p>
@@ -1006,6 +1032,7 @@ export default function App() {
                   onPlace={placeElements}
                   scale={scale}
                   grid={grid}
+                  isPlaying={hasAnimations && playingSince !== null}
                 />
               )
             }
@@ -1160,6 +1187,16 @@ export default function App() {
                         Make it smooth
                       </button>
                     )}
+                  </p>
+                ) : selectedItem?.element.type === "animation" && isBroken(toText(selectedItem.element.properties.path)) ? (
+                  <p className="inspector-notice">
+                    ESTh cannot read this file. ES-DE needs a <code>.gif</code> file, or a Lottie file with <code>.json</code>.
+                  </p>
+                ) : selectedItem?.element.type === "animation" && lottieFiles.size > 1 &&
+                  lottieFiles.has(toText(selectedItem.element.properties.path)) ? (
+                  <p className="inspector-notice">
+                    This theme shows {lottieFiles.size} different <code>.json</code> animations. ES-DE 3.5.0 shows the first
+                    one in the place of all of them. Use <code>.gif</code> files for the others.
                   </p>
                 ) : undefined
               }

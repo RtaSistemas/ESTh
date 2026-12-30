@@ -16,7 +16,7 @@ def test_get_schema_returns_reference_resolution_and_elements():
     assert res.status_code == 200
     body = res.json()
     assert body["referenceResolution"] == [1920, 1080]
-    assert len(body["elements"]) == 13
+    assert len(body["elements"]) == 14
     assert "carousel" in body["elements"]
 
 

@@ -73,7 +73,7 @@ backend/app/
 ├── serializer.py               modelo interno -> theme.xml (confere antes de devolver)
 ├── source_patch.py              altera só o que foi editado no texto original
 ├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
-├── theme_assets.py              imagens, fontes e vídeos que um caminho pode usar (só lê nomes)
+├── theme_assets.py              imagens, fontes, vídeos e animações que um caminho pode usar (só lê nomes)
 ├── theme_images.py              conferência das imagens: sistemas sem imagem, tamanho, nome (só lê)
 ├── image_size.py                tamanho e formato de uma imagem, pelos primeiros bytes
 ├── new_theme.py                 arquivos de um tema novo (só o texto; quem grava é theme_folder.py)
@@ -99,7 +99,8 @@ frontend/src/
 ├── render/image.ts              tamanho, tile, cor e cantos de imagem
 ├── render/color.ts              cores RRGGBBAA
 ├── render/sample.ts             jogo de exemplo
-├── render/assets.ts             carrega imagens e fontes
+├── render/assets.ts             carrega imagens, fontes e animações
+├── render/animation.ts          lê GIF e Lottie; diz o quadro de cada momento
 ├── keys.ts                      atalhos: nome da tecla, e quando ela é de um campo
 ├── components/ElementList.tsx  lista de elementos, da frente para o fundo
 ├── components/Viewport.tsx     zoom, rolagem e barra da grade
@@ -272,6 +273,12 @@ frontend/src/
   valor explícito ali. No tema completo, sem `pos` é 0 0, como no ES-DE.
 - **`badges` sem `slots` não mostra nada** no ES-DE (visto nas capturas do
   Iconic).
+- **`animation`**: o arquivo não é confiável. O Lottie usa a versão *light* (sem expressões,
+  logo sem `eval`) e passa por `asInEsDe`, que tira os endereços de fontes,
+  imagens e sons e inclui o quadro `op`, que o ES-DE mostra. O ES-DE estica o Lottie até a caixa e usa o tempo do primeiro quadro
+  no GIF inteiro. Com mais de um `.json` no tema, o ES-DE 3.5.0 mostra o primeiro em
+  todos (chave de cache vazia; visto na tela): o painel avisa. Ao comparar com o ES-DE,
+  um Lottie por execução, e com `ddd` antes de `ks`. `stationary` e `metadataElement` ficam no arquivo, fora do painel.
 - **Em `textlist`, `lineSpacing` muda a distância entre linhas, mas não a altura
   de cada texto**, que é sempre 1,5 × a fonte.
 - **`image` maior que o próprio arquivo fica serrilhada no ES-DE** (`interpolation` é
@@ -289,7 +296,7 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Limits", para a lista completa: remover ou renomear variantes, outras opções, arquivos e variáveis, `<language>`, `animation`, `gameselector` e
+Ver README.md, seção "Limits", para a lista completa: remover ou renomear variantes, outras opções, arquivos e variáveis, `<language>`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.

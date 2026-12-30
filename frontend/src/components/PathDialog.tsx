@@ -60,7 +60,7 @@ export function PathDialog({ folder, property, kind, file, current, system, onCh
     <label key={path} className="destination">
       <input type="radio" name="path" checked={chosen === path} onChange={() => setChosen(path)} />
       <span className="path-thumb">
-        {kind === "image" && image ? (
+        {image && (kind === "image" || image.toLowerCase().endsWith(".gif")) ? (
           <img src={folderImageUrl(folder, image)} alt="" loading="lazy" />
         ) : (
           <Icon name={kind === "font" ? "text" : kind} />
@@ -76,7 +76,7 @@ export function PathDialog({ folder, property, kind, file, current, system, onCh
   return (
     <dialog ref={dialog} className="dialog path-dialog" aria-labelledby="path-title" onClose={onClose}>
       <h2 id="path-title">
-        Choose {kind === "image" ? "an" : "a"} {kind} for {property}
+        Choose {kind === "image" || kind === "animation" ? "an" : "a"} {kind} for {property}
       </h2>
       <label className="search">
         <Icon name="search" size={14} />

@@ -81,3 +81,11 @@ def test_the_schema_tells_which_files_a_path_takes():
         for prop in element.properties:
             assert (kinds[tag, prop.name] is not None) == (prop.type == PropType.PATH)
             assert (kinds[tag, prop.name] == "font") == (prop.name == "fontPath")
+
+
+def test_only_the_animations_are_found_and_served(folder):
+    theme = str(folder("fx/a.gif", "fx/b.json", "c.png"))
+    assert list_assets(theme, "animation")["files"] == ["fx/a.gif", "fx/b.json"]
+    got = [client.get("/folder/animation", params={"folder": theme, "path": path}).status_code
+           for path in ("fx/a.gif", "fx/b.json", "c.png", "gone.gif", "../a.gif")]
+    assert got == [200, 200, 404, 404, 404]

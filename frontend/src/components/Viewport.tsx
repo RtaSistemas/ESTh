@@ -17,11 +17,14 @@ interface ViewportProps {
   /** Distance between the lines, as a fraction of the screen; null without a grid. */
   grid: number | null;
   onGridChange: (grid: number | null) => void;
+  /** Absent when the view has no animation. */
+  onPlay?: () => void;
+  isPlaying: boolean;
   children: (scale: number) => ReactNode;
 }
 
 /** The canvas area: it fits in the window until the user chooses a zoom. */
-export function Viewport({ reference, grid, onGridChange, children }: ViewportProps) {
+export function Viewport({ reference, grid, onGridChange, onPlay, isPlaying, children }: ViewportProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<[number, number] | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -122,6 +125,15 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
         </div>
       </div>
       <div className="view-bar">
+        {onPlay && (
+          <>
+            <button className="btn" title={isPlaying ? "Stops the animations" : "Plays the animations of this view"} onClick={onPlay}>
+              <Icon name={isPlaying ? "stop" : "play"} />
+              {isPlaying ? "Stop" : "Play"}
+            </button>
+            <span className="toolbar-divider" />
+          </>
+        )}
         <label className="view-grid" title="Shows lines, and what you drag snaps to them">
           <Icon name="grid" />
           <span>Grid</span>

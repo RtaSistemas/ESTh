@@ -36,6 +36,7 @@ from .theme_folder import (
     FolderError,
     add_images,
     create_theme,
+    find_animation,
     find_font,
     find_image,
     list_folders,
@@ -312,7 +313,7 @@ def save_folder(request: SaveRequest):
 
 
 @app.get("/folder/assets")
-def get_assets(folder: str, kind: Literal["image", "font", "video"]):
+def get_assets(folder: str, kind: Literal["image", "font", "video", "animation"]):
     try:
         return list_assets(folder, kind)
     except FolderError as exc:
@@ -351,6 +352,14 @@ def get_image(folder: str, path: str):
 def get_font(folder: str, path: str):
     try:
         return _theme_file(find_font(folder, path))
+    except FolderError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/folder/animation")
+def get_animation(folder: str, path: str):
+    try:
+        return _theme_file(find_animation(folder, path))
     except FolderError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

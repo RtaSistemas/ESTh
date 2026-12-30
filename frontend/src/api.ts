@@ -47,6 +47,10 @@ export function folderImageUrl(folder: string, path: string, version = 0): strin
   return `${API_BASE}/folder/image?${new URLSearchParams({ ...(version && { version: String(version) }), folder, path })}`;
 }
 
+export function folderAnimationUrl(folder: string, path: string): string {
+  return `${API_BASE}/folder/animation?${new URLSearchParams({ folder, path })}`;
+}
+
 export function folderFontUrl(folder: string, path: string): string {
   return `${API_BASE}/folder/font?${new URLSearchParams({ folder, path })}`;
 }

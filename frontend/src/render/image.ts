@@ -20,15 +20,21 @@ export interface ImageStyle {
   nearest?: boolean;
 }
 
+/** A canvas is a frame of an animation: the same one can have another content later. */
+export type Picture = HTMLImageElement | HTMLCanvasElement;
+
+const isFrame = (image: Picture): image is HTMLCanvasElement => !("naturalWidth" in image);
+
 /** Original size. An SVG without dimensions has naturalWidth 0 in some browsers. */
-export function sourceSize(image: HTMLImageElement): Pair {
+export function sourceSize(image: Picture): Pair {
+  if (isFrame(image)) return [image.width, image.height];
   return [image.naturalWidth || 1, image.naturalHeight || 1];
 }
 
-const isVector = (image: HTMLImageElement) => /^data:image\/svg|\.svg$/i.test(image.src);
+const isVector = (image: Picture) => !isFrame(image) && /^data:image\/svg|\.svg$/i.test(image.src);
 
 /** Shown with more pixels than the file has. ES-DE makes an SVG again at each size. */
-export function isLarger(image: HTMLImageElement, [width, height]: Pair): boolean {
+export function isLarger(image: Picture, [width, height]: Pair): boolean {
   const [w, h] = sourceSize(image);
   // The GPU counts it as larger only if no axis becomes smaller. Half a pixel is a rounding.
   return !isVector(image) && width >= w - 0.5 && height >= h - 0.5 && (width > w + 0.5 || height > h + 0.5);
@@ -57,7 +63,7 @@ export function isOneColor(image: HTMLImageElement): boolean {
 }
 
 /** The image with the pixels of the ES-DE screen, each one from the nearest pixel of the file. */
-function enlarged(image: HTMLImageElement, width: number, height: number): HTMLCanvasElement {
+function enlarged(image: Picture, width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width);
   canvas.height = Math.round(height);
@@ -117,7 +123,7 @@ function isPlain(style: ImageStyle): boolean {
 
 export function drawImage(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: Picture,
   x: number,
   y: number,
   width: number,
@@ -134,6 +140,10 @@ export function drawImage(
   // one element draws all the others again.
   const { a, b } = ctx.getTransform();
   const scale = Math.min(4, Math.hypot(a, b) || 1);
+  if (isFrame(image)) {
+    ctx.drawImage(render(image, width, height, scale, style), x, y, width, height);
+    return;
+  }
   const key = JSON.stringify([idOf(image), width, height, scale, style]);
   let result = cache.get(key);
   if (result) {
@@ -147,7 +157,7 @@ export function drawImage(
 }
 
 function render(
-  image: HTMLImageElement,
+  image: Picture,
   width: number,
   height: number,
   scale: number,
@@ -226,7 +236,7 @@ function tint(ctx: CanvasRenderingContext2D, width: number, height: number, styl
 
 function drawTiles(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: Picture,
   width: number,
   height: number,
   { size: [w, h], right, bottom }: NonNullable<ImageStyle["tile"]>

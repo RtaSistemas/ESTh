@@ -92,6 +92,8 @@ export function Inspector({
 
     if (propDef.type === "NORMALIZED_PAIR") {
       const [x, y] = (value as [number, number]) ?? [0, 0];
+      // Without a value, the 0 0 in the fields is not a mistake of the user.
+      const min = value == null ? undefined : propDef.minValue ?? undefined;
       return (
         <div className="prop-row">
           <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
@@ -101,7 +103,7 @@ export function Inspector({
               <DraftInput
                 type="number"
                 step={0.001}
-                min={propDef.minValue ?? undefined}
+                min={min}
                 max={propDef.maxValue ?? undefined}
                 value={String(x)}
                 atEnd={atEnd}
@@ -113,7 +115,7 @@ export function Inspector({
               <DraftInput
                 type="number"
                 step={0.001}
-                min={propDef.minValue ?? undefined}
+                min={min}
                 max={propDef.maxValue ?? undefined}
                 value={String(y)}
                 atEnd={atEnd}

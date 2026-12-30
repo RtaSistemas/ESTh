@@ -690,6 +690,7 @@ Import the variables again for each color scheme that you want to see.
 | `image` | both | no limit | The real image. For the image of a game, a gray box with the type of the image |
 | `text` | both | no limit | The real text, or data of a sample game |
 | `video` | `gamelist` | no limit | A gray box, or the image in `defaultImage` |
+| `animation` | both | no limit | The real GIF or Lottie animation. It is still until you click **Play** below the canvas |
 | `badges` | `gamelist` | no limit | Four sample badges, with the icons of the theme |
 | `rating` | `gamelist` | no limit | A sample rating of 4.5 stars |
 | `datetime` | `gamelist` | no limit | A sample date, in the format of the theme |
@@ -733,8 +734,10 @@ files, use **Save**.
 
 **The preview does not show:**
 
-- `<view name="all">`, and the `sound`, `animation` and `gameselector` elements.
-- Animations, transitions, moving text and the movement of the lists. The first
+- `<view name="all">`, and the `sound` and `gameselector` elements.
+- That ES-DE 3.5.0 can show only one Lottie file in each theme: it shows the first one
+  in the place of all. The Inspector tells you. Use GIF files for the others.
+- Transitions, moving text and the movement of the lists. The first
   game is always the selected game.
 - Elements that ES-DE shows only when its menu is open (`scope` is `menu`). The
   list of elements shows them, and you can edit their properties.
@@ -932,11 +935,12 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /variable/use` | JSON with `model`, `options`, `name` and `link` | The changed model |
 | `POST /theme/option` | JSON with `model`, `options`, `kind` (`variant`, `colorScheme`, `fontSize` or `aspectRatio`), `name`, `label` and `source` (the option to copy, or nothing) | The changed `model`, and `originals`: the previous text of the files that were not in `files` |
 | `POST /theme/file` | JSON with `model`, `options`, `path`, and the place that includes it (`file` and `container`) | The same as `POST /theme/option` |
-| `GET /folder/assets?folder=&kind=` | The theme folder, and `image`, `font` or `video` | The files, and the paths that have one file for each system |
+| `GET /folder/assets?folder=&kind=` | The theme folder, and `image`, `font`, `video` or `animation` | The files, and the paths that have one file for each system |
 | `GET /folder/images?folder=` | The theme folder | The sets of images: the systems of each one, the images that are smaller than the others, and the names that are almost correct |
 | `POST /folder/images` | Form fields `folder`, `pattern` (the path with `${system.theme}`), `files`, `systems` (one for each file) and `replace` (the systems whose image can be replaced) | The new files and the paths of the backups |
 | `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
 | `GET /folder/font?folder=&path=` | The theme folder and the path in the theme | The font |
+| `GET /folder/animation?folder=&path=` | The theme folder and the path in the theme | The GIF or Lottie file |
 | `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
 | `POST /variables/parse?scheme_name=dark` | The variables file in the form field `file` | The variables of that scheme |
 
@@ -1012,7 +1016,8 @@ frontend/
 │   ├── render/text.ts             lines and position of text
 │   ├── render/color.ts            colors of ES-DE
 │   ├── render/sample.ts           sample game and dates
-│   ├── render/assets.ts           loads images and fonts
+│   ├── render/assets.ts           loads images, fonts and animations
+│   ├── render/animation.ts        reads GIF and Lottie files, and tells the frame to show
 │   ├── api.ts                     requests to the backend, and errors
 │   ├── model.ts                   copies of the model, element names
 │   ├── schema/types.ts            types and variable replacement

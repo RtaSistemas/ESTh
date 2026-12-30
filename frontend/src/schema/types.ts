@@ -11,7 +11,7 @@ export type PropType =
   | "FLOAT"
   | "STRING";
 
-export type AssetKind = "image" | "font" | "video";
+export type AssetKind = "image" | "font" | "video" | "animation";
 
 /** A known value of a text property. */
 export interface Suggestion {

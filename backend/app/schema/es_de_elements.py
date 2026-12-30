@@ -18,11 +18,13 @@ ACCURACY (checked against the real THEMES.md, not from memory): the `default=`
 values of `pos`/`size`/`origin`/`zIndex` below were compared one by one with the
 official documentation. What matters:
 - Not every element has a default for `pos`/`size`. `image`, `video`,
-  `animation`, `text`, `datetime` and `gamelistinfo` have **none** (THEMES.md has
+  `text`, `datetime` and `gamelistinfo` have **none** (THEMES.md has
   no "Default is" for these properties in these elements); `badges`/`rating` have a
   default for `size` but not for `pos`. There the `default` is `None` on purpose:
   ES-DE itself needs an explicit value in the theme (usually from an
   `<include>`/`<aspectRatio>` file; see compose.py).
+- `animation` has no "Default is" in THEMES.md, but the code of ES-DE gives it a place
+  and a size (GIFAnimComponent.cpp).
 - `carousel`/`grid`/`textlist` (primary) have real defaults for `pos`+`size`+
   `origin`, different from each other: there is no generic box.
 - `helpsystem`, `clock` and `systemstatus` are `instances_per_view="multiple"`:
@@ -35,7 +37,7 @@ and global sounds), which the internal model does not represent (only
 
 The appearance properties (colors, fonts, crop, opacity...) are here when the
 preview uses them. Those that count only when ES-DE is in motion (scroll,
-transitions, video) are left out.
+transitions, video) are left out. The exception is `animation`: the editor plays it.
 """
 
 from dataclasses import dataclass, replace
@@ -70,7 +72,7 @@ class PropertyDef:
     only_when: str | None = None  # note about a condition (example: "type == horizontalWheel")
     suggestions: tuple[Suggestion, ...] = ()    # known values of a STRING that also takes a list of them
     max_suggestions: int | None = None          # ES-DE ignores the values after these
-    asset: str = "image"        # for a PATH, the files that it takes: "image", "font" or "video"
+    asset: str = "image"        # for a PATH, the files that it takes: "image", "font", "video" or "animation"
 
 
 @dataclass(frozen=True)
@@ -433,6 +435,40 @@ VIDEO = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
+# animation (secondary): a GIF or Lottie file. The code of ES-DE has a default `pos` and a
+# default size of 0.2 0.2. The size is not in the schema, because a `size` would win over
+# `maxSize` (render/elements.ts has it).
+# ---------------------------------------------------------------------------
+ANIMATION = ElementDef(
+    tag="animation",
+    group="secondary",
+    views=("system", "gamelist"),
+    instances_per_view="multiple",
+    default_z_index=35,
+    properties=(
+        PropertyDef("pos", PropType.NORMALIZED_PAIR, default=(0.3, 0.3)),
+        *(p for p in _transform_props(size_min=0.0, size_max=1.0) if p.name != "pos"),
+        PropertyDef("path", PropType.PATH, default=None, asset="animation"),
+        _fraction("speed", 1.0, 0.2, 3.0),
+        _choice("direction", "normal", "normal", "reverse", "alternate", "alternateReverse"),
+        PropertyDef("iterationCount", PropType.UNSIGNED_INTEGER, default=0,     # 0 = without end
+                    min_value=0, max_value=10),
+        INTERPOLATION,
+        PropertyDef("scaleFactor", PropType.FLOAT, default=1.0, min_value=0.1, max_value=1.0,
+                    only_when="the file is .json"),
+        PropertyDef("maxSize", PropType.NORMALIZED_PAIR, default=None, min_value=0.01, max_value=1.0),
+        PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
+        PropertyDef("cornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
+        *GRADIENT_PROPS,
+        _fraction("brightness", 0.0, -2.0, 2.0),
+        SATURATION,
+        *ROTATION_PROPS,
+        OPACITY,
+        VISIBLE,
+    ),
+)
+
+# ---------------------------------------------------------------------------
 # badges (secondary)
 # ---------------------------------------------------------------------------
 BADGES = ElementDef(
@@ -644,7 +680,7 @@ SYSTEMSTATUS = ElementDef(
 ELEMENTS: dict[str, ElementDef] = {
     e.tag: e for e in (
         CAROUSEL, IMAGE, TEXT,
-        GRID, TEXTLIST, VIDEO, BADGES, RATING, DATETIME, GAMELISTINFO,
+        GRID, TEXTLIST, VIDEO, ANIMATION, BADGES, RATING, DATETIME, GAMELISTINFO,
         HELPSYSTEM, CLOCK, SYSTEMSTATUS,
     )
 }

@@ -1,5 +1,5 @@
 """
-The images, fonts and videos in the folder of a theme, to choose a path without typing it.
+The images, fonts, videos and animations in the folder of a theme, to choose a path without typing it.
 
 A theme usually has one file for each system (`logos/snes.png`, `logos/gb.png`) and
 one path for all of them: `logos/${system.theme}.png`. This module finds those paths in

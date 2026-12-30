@@ -240,3 +240,15 @@ describe("Inspector: the files of the theme", () => {
     expect(screen.queryByRole("button", { name: /^Choose a file/ })).not.toBeInTheDocument();
   });
 });
+
+it("a pair without a value is not marked as wrong", () => {
+  const elementDef = { ...ELEMENT_DEF, properties: [{ ...ELEMENT_DEF.properties[0], name: "maxSize", default: null, minValue: 0.01 }] };
+  const limits = (properties: ThemeElement["properties"]) => {
+    render(<Inspector element={{ ...ELEMENT, properties }} elementDef={elementDef} onChange={vi.fn()} />);
+    const found = screen.getAllByRole("spinbutton").map((field) => field.getAttribute("min"));
+    cleanup();
+    return found;
+  };
+  expect(limits({})).toEqual([null, null]);
+  expect(limits({ maxSize: [0, 0.5] })).toEqual(["0.01", "0.01"]);
+});
