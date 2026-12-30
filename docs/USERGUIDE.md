@@ -16,8 +16,10 @@ each step. It makes the same theme as this guide.
 - [6. Move and resize](#6-move-and-resize)
 - [7. Edit the screen of the games](#7-edit-the-screen-of-the-games)
 - [8. Add, rename and remove elements](#8-add-rename-and-remove-elements)
-- [9. Save](#9-save)
-- [10. See the theme in ES-DE](#10-see-the-theme-in-es-de)
+- [9. Add an animation](#9-add-an-animation)
+- [10. Select the transitions](#10-select-the-transitions)
+- [11. Save](#11-save)
+- [12. See the theme in ES-DE](#12-see-the-theme-in-es-de)
 - [Edit a theme of another person](#edit-a-theme-of-another-person)
 - [If there is a problem](#if-there-is-a-problem)
 
@@ -91,32 +93,39 @@ All the elements that use the color change at the same time: here, the selected 
 
 ## 5. Add your images
 
-The images stay in the folder of the theme. Copy them with the file manager of your computer.
+The images stay in the folder of the theme. ESTh copies them there with the names that ES-DE reads.
 
-```text
-buttons/
-└── images/
-    ├── art/        one large image for each system: snes.jpg, gb.jpg, arcade.jpg...
-    └── logos/      one logo for each system: snes.png, gb.png, arcade.png...
-```
+1. In the **File** menu, click **Images of the theme**.
+2. Click **Add images** and select your files. You can select many files at one time.
+3. In **Copy to**, select **A logo for each system** (PNG files) or **A background for each system** (JPG files).
+4. Examine the system of each image. ESTh finds it in the name of the file, for example `Super Nintendo.png`.
+   If it does not find the system, select it.
+5. Click **Copy**.
 
-The name of each file must be the name that ES-DE uses for the system. For most
-systems, it is the name of the folder of the games.
+![The window Add images](images/add-images.png)
 
-**Logos.** The new theme already looks for PNG files in `images/logos`. When you go back to
-ESTh, they appear. A system without a logo shows its name as text.
+ESTh does not change your files, and it does not convert images. A copied image is in the theme immediately,
+before you click **Save**, and **Undo** does not remove it.
+
+**Logos.** The new theme already looks for them in `images/logos`. Thus they appear immediately. A system
+without a logo shows its name as text.
 
 **A background for each system:**
 
 1. Click **system** above the preview.
 2. In the list on the left, select `background`.
-3. On the right, in `path`, write `./images/art/${system.theme}.jpg`. ES-DE replaces
-   `${system.theme}` with the name of each system.
+3. On the right, click the folder button of `path`. Select `images/art/${system.theme}.jpg` and click **Use**.
+   ES-DE replaces `${system.theme}` with the name of each system.
 4. The image is dark because `background` has a dark color, and ES-DE mixes the two. Put the
    pointer on `color` and click the cross, **Remove this value**.
 5. Use the **System** list above the preview to see other systems.
 
+![The window to select a path](images/path.png)
+
 ![The screen of the systems with a background image](images/system.png)
+
+**Which systems have no image?** Open **Images of the theme** again. The tab **By system** shows the systems
+with and without an image. The tab **Size** shows the images that are smaller than the others.
 
 Use images that you made or that you have permission to use, mainly if you will publish the theme.
 
@@ -131,12 +140,16 @@ Use images that you made or that you have permission to use, mainly if you will 
 
 The numbers go from `0` to `1`: they are parts of the screen. `0.5 0.5` is the center, on all screens.
 
-If an element does not appear, it can be behind a different one. A larger `zIndex` moves it to the front.
+If an element does not appear, it can be behind a different one. Select it in the list on the left and click
+**To front**, below `zIndex`. **To back** puts it behind the others.
+
+An image that is larger than its file has hard edges in ES-DE. The preview shows them too. Click
+**Make it smooth** on the right, or use a larger file.
 
 ## 7. Edit the screen of the games
 
 1. Click **gamelist** above the preview.
-2. Select `background` and write the same `path` as before.
+2. Select `background` and select the same `path` as before.
 3. Click `color` and select a dark gray. The text continues to be easy to read.
 
 The color of `background` comes from a variable. Thus ESTh asks where to make the change:
@@ -150,7 +163,8 @@ Here, click **Change only here**.
 
 ![The screen of the games](images/editor.png)
 
-The gray box is the place of the image of the game. ES-DE shows your images there.
+The gray box is the place of the image of the game. ES-DE shows your images there. To show a different image, for
+example the front of the box, select the element and click the button of `imageType`.
 
 ## 8. Add, rename and remove elements
 
@@ -166,18 +180,52 @@ The gray box is the place of the image of the game. ES-DE shows your images ther
 |---|---|
 | `image` | A picture, or a color area. |
 | `text` | A fixed text, or data of the game such as its name. |
-| `video` | The video of the game. |
+| `video` | The video of the game. `delay` is the time before it starts. |
+| `animation` | A GIF or Lottie file that moves. |
 | `rating` | The stars. |
 | `datetime` | A date, for example the release date. |
 | `badges` | Small icons, for example for a favorite game. |
 | `helpsystem` | The buttons that you can push. |
 
-## 9. Save
+## 9. Add an animation
+
+1. Copy a GIF or a Lottie file (`.json`) into the folder of the theme, for example into `images`.
+2. Click **system**. Click **+** and select `animation`.
+3. Click the folder button of `path`, select the file and click **Use**.
+4. Set `pos` and `size`. If the second number of `size` is `0`, the animation keeps its shape.
+5. Click **Play** below the preview to see it move.
+
+![An animation on the screen of the systems](images/animation.png)
+
+If you use Lottie, use only one file in the theme. ES-DE 3.5.0 shows the first file in the place of the others.
+You can use many GIF files.
+
+## 10. Select the transitions
+
+A transition is how ES-DE goes from one screen to another.
+
+1. In the **File** menu, click **Transitions**.
+2. Click **New profile** and write a label. ES-DE shows it in its menu.
+3. Select **Instant**, **Slide** or **Fade** for all the changes of screen, or for each one.
+4. Click **Apply**.
+
+![The window Transitions](images/transitions.png)
+
+| Transition | What you see |
+|---|---|
+| Instant | The new screen appears immediately. |
+| Slide | The new screen pushes the previous one. Some lists look wrong with it. |
+| Fade | The screen becomes black, and then the new one appears. |
+
+The preview does not show this movement. ES-DE uses the first profile when **Theme transitions**, in its
+menu, is **Automatic**. With Slide, an element with `stationary` set to `always` stays in its place.
+
+## 11. Save
 
 Click **Save**. ESTh writes only the files that you changed. Before that, it copies the previous
 files to the folder `.esth-backup`, in the folder of the theme.
 
-## 10. See the theme in ES-DE
+## 12. See the theme in ES-DE
 
 1. If the theme is not in the themes folder of ES-DE, copy it there. Usually, this is the folder
    `ES-DE/themes` in your user folder.
@@ -205,6 +253,8 @@ Read [Edit a theme that exists](../README.md#edit-a-theme-that-exists) for the d
 | The browser does not open. | Read the address in the dark window, for example `http://localhost:8000`, and open it. |
 | "The backend does not respond." | The dark window is closed. Start ESTh again. |
 | An image does not appear. | Examine the name of the file. On Linux, `SNES.png` and `snes.png` are different. |
+| "ES-DE looks for .jpg files here." | The image has a different format. Convert it, or select a different place in **Copy to**. |
+| ES-DE does not use the transitions of the theme. | In the menu of ES-DE, **UI settings**, set **Theme transitions** to **Automatic**. |
 | `maxSize` has no effect. | Remove the value of `size`. ES-DE uses `size` first. |
 | ES-DE does not show the theme. | Make sure that `theme.xml` is directly in the folder of the theme, not in one more folder. |
 

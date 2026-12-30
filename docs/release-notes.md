@@ -9,6 +9,17 @@ ESTh is a visual editor for ES-DE themes. You move the parts of the screen with 
 
 Extract the file and start `esth`. The editor opens in your browser. You do not need Python or Node.js.
 
+**New in this version**
+
+- Add images for many systems at one time, and see which systems have none.
+- Select the file of a `path` from a list. You do not write it.
+- Animations: GIF and Lottie, with **Play** in the preview.
+- Transitions between the screens.
+- **To front** and **To back**, and more properties for `video`.
+- The preview shows the hard edges of an image that is too large, and can make it smooth.
+
+**Guide and video**
+
 - [User guide](https://github.com/RtaSistemas/ESTh/blob/HEAD/docs/USERGUIDE.md)
 - Video: `tutorial.mp4`, below. It has no sound.
 

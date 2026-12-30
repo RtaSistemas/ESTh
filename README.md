@@ -193,7 +193,7 @@ Inspector, set `pos` to `0.5` and `0.9`. Write `Hello` in the property `text`.
 the right arrow (**Redo**).
 
 **7. Add a logo.** Put a PNG image with the name `snes.png` in the folder
-`images/logos`. In ESTh, click **system** above the canvas. The image replaces the
+`images/logos`. You can also use [Images of the theme](#images-of-the-theme). In ESTh, click **system** above the canvas. The image replaces the
 name of the system. The systems without an image continue to show their names.
 
 **8. Save.** Click **Save**. The file `theme.xml` contains the new element:
@@ -233,8 +233,15 @@ A button that shows only a symbol has a name. Put the pointer on it to read it.
 
 In the **File** menu, **New theme** makes a [new theme](#make-a-new-theme), and
 **Create variant or file** makes a [new part of the theme](#make-a-variant-or-a-file). The second one is there
-only when the canvas shows the full theme. The other items are for work without
-the folder of the theme:
+only when the canvas shows the full theme. **Transitions** and **Images of the theme** are also for a
+theme that you opened from its folder:
+
+| Item | Function |
+|---|---|
+| **Transitions** | Selects [how ES-DE goes from one screen to another](#transitions). |
+| **Images of the theme** | Shows [the images of each system](#images-of-the-theme), and copies new ones into the theme. |
+
+The other items are for work without the folder of the theme:
 
 | Item | Function |
 |---|---|
@@ -286,11 +293,12 @@ with it. You can undo the removal.
 - **Move:** drag an element. If you selected a group, all its elements move.
 - **Resize:** drag a corner. A group keeps its proportions between elements.
 
-The bar at the bottom of the canvas has two controls:
+The bar at the bottom of the canvas has these controls:
 
 - **Grid** shows lines. The number is the distance between them, as a
   fraction of the screen. When you drag an element, its top left corner goes to
   the nearest line. When you resize, the corner that you drag goes there.
+- **Play** moves the elements of the type `animation`. The button shows only if the screen has one.
 - **−** and **+** change the zoom. **Fit** shows the full screen again.
   You can also hold `Ctrl` and turn the mouse wheel. 100% is the real size.
 
@@ -328,6 +336,16 @@ The two buttons near the name change the element itself:
 - **Move or copy** changes the place in the theme that contains
   the element. It does not change its position on the screen. Read
   [Move or copy an element](#move-or-copy-an-element).
+
+Some properties have a button that helps you:
+
+- **To front** and **To back**, below `zIndex`, put the element in front of all the others, or behind them.
+- The folder button of a `path` shows the files of the theme. Select one file, or one path with
+  `${system.theme}` for the images of all the systems. ESTh writes the path correctly for the file that contains the value.
+- The button of `imageType` shows the values that ES-DE knows. ES-DE uses the first one that the game has.
+
+An image that is larger than its file has hard edges in ES-DE, and also in the preview. The
+Inspector then shows **Make it smooth**, which sets `interpolation` to `linear`.
 
 If you select two or more elements, the Inspector shows buttons to align them:
 
@@ -646,6 +664,32 @@ the color of that other variable.
 If you edit a file in a text editor and go back to ESTh, the preview reads the
 files again.
 
+### Images of the theme
+
+In the **File** menu, **Images of the theme** shows each group of images that has one file for each system.
+
+- **By system** shows the systems that have an image and the systems that do not. A theme can leave
+  systems out, so this is information and not an error. It also shows a file with a name that is almost the
+  name of a system, for example `mega-drive.png`. ES-DE does not read that file.
+- **Size** shows the images that are much smaller than the others of the group.
+- **Add images** copies files from your computer. ESTh finds the system in the name of each file, and you can
+  change it. The copy gets the name that ES-DE reads.
+
+ESTh does not change the size or the format of an image. The copies go into the theme immediately, not when you click
+**Save**. **Undo** does not remove them. If you replace an image, the previous one goes to `.esth-backup`.
+
+### Transitions
+
+In the **File** menu, **Transitions** shows the profiles of the theme. A profile gives **Instant**, **Slide** or
+**Fade** to each of the six changes of screen. ESTh writes them in `capabilities.xml`.
+
+- ES-DE uses the first profile. **Use this one** puts a profile in the first place.
+- A variant, or an included file, can select a different profile. ESTh shows it, but you cannot change that here.
+- The user can select a profile in the ES-DE menu. That one applies in place of the one of the theme.
+- ES-DE has three profiles of its own. You can remove them from its menu, for example if your theme looks wrong with Slide.
+
+With Slide, the property `stationary` keeps an element in its place while the screen moves.
+
 ## Colors and variables
 
 With the full theme, ESTh finds the values of the variables, and you can ignore
@@ -718,7 +762,8 @@ there. Save frequently.
 
 **The preview does not read your games.** It shows sample games, dates and
 counters. A gray box shows where the image or the video of a game goes. The
-real image can have a different shape.
+real image can have a different shape. The time, the fade and the other properties of a `video` have
+an effect only in ES-DE.
 
 **Variants and files.** You can make a variant, a color scheme, a screen shape,
 a font size and a file. You cannot remove or rename them after you save. A new label has no translations. You also
