@@ -166,9 +166,10 @@ class TestMove:
         assert written(move(model, ("text", "a"), "theme.xml", 0)["model"]).count("${nothing}") == 2
 
     def test_a_block_for_all_variants_is_examined_with_the_chosen_one(self, model):
-        only_grid = (f"<variant name='grid'><variables><late>1</late></variables>"
-                     f"{view('<text name="t"><lineSpacing>${late}</lineSpacing></text>')}</variant>")
-        model["source"] = model["source"].replace("</theme>", f"{only_grid}<variant name='all'>{view('<clock name="c"/>')}</variant></theme>")
+        text, clock = view('<text name="t"><lineSpacing>${late}</lineSpacing></text>'), view('<clock name="c"/>')
+        blocks = (f"<variant name='grid'><variables><late>1</late></variables>{text}</variant>"
+                  f"<variant name='all'>{clock}</variant>")
+        model["source"] = model["source"].replace("</theme>", f"{blocks}</theme>")
         # Read with the variant list, ${late} has no value: the cause names the property once.
         with pytest.raises(ChangeError) as refusal:
             move(model, ("text", "t"), "theme.xml", 4, copy=True, variant="grid")

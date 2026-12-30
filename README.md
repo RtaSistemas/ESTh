@@ -203,7 +203,7 @@ Inspector change.
 **5. Resize an element.** Drag one of the four white squares at the corners.
 
 **6. Add an element.** At the top of the list of elements, click the **+** button
-(**Adicionar elemento**, Add element). A window shows the types. Click `rating`.
+(**Add element**). A window shows the types. Click `rating`.
 In the Inspector, set `pos` to `0.6` and `0.6`. Set `size` to `0.2` and `0.06`. Five stars show.
 
 **7. Correct an error.** At the top, click the left arrow (**Undo**) or
@@ -264,8 +264,8 @@ name, a type or a file in the search field to find an element.
 Click an element to select it. Use the list for an element that is behind a
 different one, because a click on the canvas selects the one in front.
 
-- Below the name is the file or the block that contains the element. "e mais 2"
-  means "and 2 more places". Put the pointer on the line to read all of them.
+- Below the name is the file or the block that contains the element. "and 2 more" means
+  that two other places define it too. Put the pointer on the line to read all of them.
 - "menu only" and "hidden" identify an element
   that ES-DE does not show on this screen. If you select it, the canvas shows
   its outline.
@@ -446,8 +446,8 @@ name of the selected folder and compares the remaining path with the theme:
 
 **Messages.** A panel below the canvas shows messages. With the full theme, they
 tell you about errors in the files of the theme. For one file, they tell you
-what the preview cannot show. For example, "the editor does not support the <include> block yet" means
-"block <include> is not supported yet". The export keeps these items.
+what the preview cannot show. For example, "the editor does not support the
+<include> block yet". The export keeps these items.
 
 **Elements in two views.** A theme can use one block for two views, such as
 `<view name="system,gamelist">`. If you change an element in only one of the
@@ -514,7 +514,8 @@ part of the theme.
 ESTh keeps the variables, and it corrects the paths of images and fonts for the
 new file. It does not move comments that are in the element. If a property gets a
 different value in the new place, for example because a variable has a different
-value there, ESTh tells you before it makes the change.
+value there, ESTh tells you before it makes the change. If a variable has no value
+there, ESTh does not make the change, because ES-DE would reject the theme.
 
 ### Values that are variables
 
@@ -744,7 +745,7 @@ and show, but we did not compare them with ES-DE. Test your theme in ES-DE.
 
 | Problem | Cause | Solution |
 |---|---|---|
-| The page shows "Carregando schema do backend..." and does not continue. | The page cannot connect to the backend. | Start the backend on port 8000. Open the page at `http://localhost:5173`, not `127.0.0.1`. Then load the page again. |
+| The page continues to show "Loading the schema from the backend...". | The page cannot connect to the backend. | Start the backend on port 8000. Open the page at `http://localhost:5173`, not `127.0.0.1`. |
 | `npm run dev` shows port 5174 or a different port. | A different program uses port 5173. | Stop that program and start the frontend again. The backend does not accept other ports. |
 | An image shows as a blue rectangle. | The path in the theme does not match a loaded file, or it contains a variable with no value. | Open the theme from its folder. If you import one file, import also the folder that contains `theme.xml`. Compare the `path` property with the file names. |
 | Text is gray. | The color is a variable with no value. | Import `capabilities.xml`, select a scheme, and import the variables file. |
@@ -752,10 +753,12 @@ and show, but we did not compare them with ES-DE. Test your theme in ES-DE.
 | A property has the symbol 🔒 and you cannot change it. | The file changed on the disk after you edited it, or it uses an encoding that ESTh cannot write. | Open the folder again. If the symbol stays, save that file as UTF-8 in a text editor. |
 | "The preview was not updated". | A value is not correct, or ESTh cannot read the theme folder. | Read the cause in the message. The canvas shows the last correct preview. |
 | "The theme was not imported." | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
-| "Erro interno do backend." ("Internal error of the backend.") | A defect in ESTh. | Look at the terminal of the backend. The last lines give the cause. |
+| "Internal error in the backend." | A defect in ESTh. | Look at the terminal of the backend. The last lines give the cause. |
 | "The theme was not saved." | A value is not correct, the disk is full, or you do not have permission to write. | Read the cause in the message. If the theme is in a system folder, copy it to your themes folder first. |
 | "The theme was not exported." | A value is not correct, or the backend does not operate. | The message gives the element, the property and the permitted range. Correct the value in the Inspector. |
 | The export of a theme has less data than the original. | You imported it with an older version of ESTh, which did not keep the original file. | Import the original `theme.xml` again. |
+| "The backend does not respond." | The backend is not started, or it stopped. | Start it. The page then continues without a reload. |
+| "The browser cannot keep this work." | The browser has no space for the project, or does not permit storage. | Save the theme, or export `theme.xml`, before you close the page. |
 | A type is gray in the window to add an element. | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
 
 ## For developers
