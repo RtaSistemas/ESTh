@@ -149,10 +149,15 @@ export default function App() {
   // Autosave: qualquer mudança no projeto grava no localStorage (debounce
   // curto pra não escrever a cada tecla ao digitar um número no Inspector).
   useEffect(() => {
-    const timeout = setTimeout(() => {
+    const save = () =>
       savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions });
-    }, 400);
-    return () => clearTimeout(timeout);
+    const timeout = setTimeout(save, 400);
+    // Recarregar ou fechar a página antes da pausa não perde a última edição.
+    window.addEventListener("pagehide", save);
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener("pagehide", save);
+    };
   }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions]);
 
   function handleNewTheme() {

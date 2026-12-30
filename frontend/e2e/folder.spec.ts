@@ -91,9 +91,7 @@ test("depois de recarregar a página, ainda salva na mesma pasta", async ({ edit
   const folder = createTheme(editor, "tema-a");
   await openFolder(editor, "tema-a");
   await editor.drag([0.4, 0.4], [0.6, 0.6]);
-  await expect
-    .poll(() => editor.page.evaluate(() => localStorage.getItem("esth:project:v1")))
-    .toContain('"pos":[0.5');
+  // Sem esperar: a última edição não pode se perder ao recarregar.
   await editor.page.reload();
 
   await editor.expectPixel(0.6, 0.6, RED);

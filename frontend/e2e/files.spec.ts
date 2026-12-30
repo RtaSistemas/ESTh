@@ -55,10 +55,7 @@ test("recarregar a página mantém o tema e as imagens", async ({ editor }) => {
   await editor.importAssets({ "red.png": png(RED) });
   await editor.expectPixel(0.5, 0.5, RED);
 
-  // O salvamento automático espera a pessoa parar de editar.
-  await expect
-    .poll(() => editor.page.evaluate(() => localStorage.getItem("esth:project:v1")))
-    .toContain("comentário do autor");
+  // Sem esperar: a última edição não pode se perder ao recarregar.
   await editor.page.reload();
 
   await editor.expectPixel(0.5, 0.5, RED);
