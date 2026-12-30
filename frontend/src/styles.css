@@ -487,6 +487,10 @@ body {
   font-size: 12px;
   color: var(--text-secondary);
   letter-spacing: 0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Toggle switch for BOOLEAN props */
@@ -729,6 +733,15 @@ body {
 .prop-field:disabled .switch {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.prop-origin {
+  margin: 3px 0 0;
+  font-size: 11px;
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .prop-lock {

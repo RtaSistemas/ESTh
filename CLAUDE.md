@@ -108,17 +108,21 @@ frontend/src/
   o arquivo volta idêntico byte a byte (`tests/test_source_patch.py`). Nunca
   gerar de novo o XML de um tema importado, nem copiar `ref` para um elemento
   novo. Clonar o modelo só com `cloneModel`.
-- **Só `theme_folder.py` escreve em arquivo do usuário, e só no theme.xml.**
-  Sempre nesta ordem: conferir se o disco mudou (409), copiar a versão atual
-  para `.esth-backup/`, gravar ao lado e trocar com `os.replace`. Caminho vindo
-  de fora passa por `_folder`/`_inside`.
+- **Só `theme_folder.py` escreve em arquivo do usuário, e só nos XML do tema
+  que foram editados.** Sempre nesta ordem: conferir se o disco mudou em algum
+  (409), copiar as versões atuais para `.esth-backup/`, gravar ao lado e trocar
+  com `os.replace`; se um falhar, os anteriores voltam. Caminho vindo de fora
+  passa por `_folder`/`_inside`.
+- **O editor é para qualquer tema.** Nada no código pode depender do nome de um
+  arquivo, variante ou elemento de um tema. Confira mudanças em mais de um tema.
 - **Regra de desenho ou de composição vem do C++ do ES-DE**, não de memória nem
   do THEMES.md sozinho. Depois de mudar `render/` ou `compose.py`, desenhe um
   tema real e olhe o resultado.
-- **No tema completo, uma edição só vale se a origem do valor é uma `<view>`
-  direta do theme.xml** (`editTarget`, em `items.ts`). As posições do modelo
-  valem para o preview de que vieram: se elementos entraram ou saíram, nada é
-  editável até o próximo.
+- **Uma edição é gravada onde o valor está** (`editTarget`, em `items.ts`): em
+  `views`, se é uma `<view>` direta do theme.xml; senão em `files`, pelo arquivo
+  e pela posição do elemento nele (`placed_elements`, em `xml_input.py`). Essa
+  posição só vale para o `source` que está junto; se o texto do preview é outro,
+  nada é editável até o próximo.
 - **Elemento novo não grava valores padrão**: `properties` começa vazio, e o
   desenho completa com o schema (`withDefaults`).
 - **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo
@@ -190,8 +194,8 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Limits", para a lista completa: editar valores de
-outros arquivos ou de variantes, `<language>`, `animation`, `gameselector` e
+Ver README.md, seção "Limits", para a lista completa: criar ou
+remover elementos em outros arquivos ou blocos, variáveis, `<language>`, `animation`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.

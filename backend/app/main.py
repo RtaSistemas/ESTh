@@ -150,7 +150,7 @@ class PreviewRequest(BaseModel):
 
 class SaveRequest(BaseModel):
     model: dict
-    revision: str
+    revisions: dict[str, str] = {}      # caminho no tema -> versão
     force: bool = False
 
 
@@ -181,7 +181,7 @@ def preview_folder(request: PreviewRequest):
 @app.post("/folder/save")
 def save_folder(request: SaveRequest):
     try:
-        return save_theme(request.model, request.revision, request.force)
+        return save_theme(request.model, request.revisions, request.force)
     except FileChangedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except (FolderError, ThemeSerializeError) as exc:

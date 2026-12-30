@@ -118,6 +118,9 @@ def _fraction(name: str, default: float | None, low: float = 0.0, high: float = 
     return PropertyDef(name, PropType.FLOAT, default=default, min_value=low, max_value=high)
 
 
+# Quando o elemento aparece: `menu` só com o menu aberto, `none` nunca.
+SCOPE = _choice("scope", "shared", "shared", "view", "menu", "none")
+
 # Grupos que se repetem com os mesmos nomes, faixas e defaults no THEMES.md.
 OPACITY = _fraction("opacity", 1.0)
 VISIBLE = PropertyDef("visible", PropType.BOOLEAN, default=True)
@@ -551,6 +554,7 @@ HELPSYSTEM = ElementDef(
         PropertyDef("textColorDimmed", PropType.COLOR, default=None),
         PropertyDef("iconColor", PropType.COLOR, default="777777FF"),
         PropertyDef("iconColorDimmed", PropType.COLOR, default=None),
+        SCOPE,
         PropertyDef("entries", PropType.STRING, default="all"),
         _choice("entryLayout", "iconFirst", "iconFirst", "textFirst"),
         _choice("letterCase", "uppercase", "uppercase", "lowercase", "capitalize"),
@@ -584,6 +588,7 @@ CLOCK = ElementDef(
         PropertyDef("verticalAlignment", PropType.STRING, default="center",
                     valid_values=("top", "center", "bottom")),
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
+        SCOPE,
         PropertyDef("format", PropType.STRING, default="%H:%M"),
         PropertyDef("backgroundColor", PropType.COLOR, default="00000000"),
         OPACITY,
@@ -610,6 +615,7 @@ SYSTEMSTATUS = ElementDef(
         PropertyDef("height", PropType.FLOAT, default=0.035, min_value=0.01, max_value=0.5),
         FONT_PATH,
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
+        SCOPE,
         PropertyDef("entries", PropType.STRING, default="all"),
         _fraction("entrySpacing", 0.005, 0.0, 0.04),
         _fraction("textRelativeScale", 0.9, 0.5, 1.0),

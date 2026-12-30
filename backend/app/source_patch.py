@@ -139,6 +139,10 @@ class SourcePatcher:
                     (view.end, view.end, b"".join(self._newline + indent + block for block in blocks))
                 )
 
+    def set(self, ref: int, changes: Changes) -> None:
+        """Altera um elemento no lugar, com efeito em tudo o que usa aquele trecho."""
+        self._edits += self._changes(self._nodes[ref], changes)
+
     def _changes(self, node: Node, changes: Changes) -> list[Edit]:
         edits, added = [], []
         for prop, text in changes.items():

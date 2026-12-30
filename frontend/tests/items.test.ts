@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { composedItems, editTarget, fileItems, lockReason, type Preview } from "../src/items";
-import { cloneModel } from "../src/model";
+import { composedItems, editTarget, fileItems, lockReason, originOf, type Preview } from "../src/items";
+import { cloneModel, outgoing, withFile } from "../src/model";
 import type { PropertyDef, Schema, ThemeModel } from "../src/schema/types";
 
 const prop = (name: string, type: PropertyDef["type"], value: unknown = null): PropertyDef => ({
@@ -47,10 +47,10 @@ const PREVIEW = {
 const items = (model = MODEL) => composedItems(PREVIEW, MODEL, model, "gamelist", SCHEMA);
 
 describe("composedItems", () => {
-  it("só edita o que veio do theme.xml, ou o que nenhum arquivo definiu", () => {
+  it("não edita o que o backend não sabe gravar", () => {
     const [a, , , x] = items();
-    expect(editTarget(a, "pos")).toBe(0);
-    expect(editTarget(a, "opacity")).toBe(0);
+    expect(editTarget(a, "pos")).toEqual({ index: 0 });
+    expect(editTarget(a, "opacity")).toEqual({ index: 0 });
     expect(lockReason(a, "pos")).toBeUndefined();
     expect(editTarget(a, "fontSize")).toBeNull();
     expect(lockReason(a, "fontSize")).toContain("sizes/big.xml");
@@ -95,5 +95,71 @@ it("fileItems resolve as variáveis só para desenhar", () => {
   const [a] = fileItems(MODEL, "gamelist", SCHEMA, { ink: "00FF00" });
   expect(a.element.properties.color).toBe("00FF00");
   expect(a.edited.properties.color).toBe("${ink}");
-  expect(editTarget(a, "fontSize")).toBe(0);
+  expect(editTarget(a, "fontSize")).toEqual({ index: 0 });
+});
+
+describe("outros arquivos do tema", () => {
+  const more = (place: number, raw?: string) => ({ file: "more.xml", index: null, place, block: 'variant "list"', raw });
+  const THEIRS = {
+    files: { "more.xml": "<theme/>" },
+    views: {
+      system: [],
+      gamelist: [
+        {
+          ...composed("t", { pos: [0.3, 0.3], path: "img/a.png" }, { pos: more(4), path: more(2, "../${x}.png") }, [], true),
+          places: [more(2), more(4)],
+        },
+      ],
+    },
+  } as unknown as Preview;
+  const empty: ThemeModel = { views: { system: [], gamelist: [] }, warnings: [], variables: {}, folder: "/t", source: "a" };
+  const edited = (place: number, values: object, source = "<theme/>"): ThemeModel => ({
+    ...empty,
+    files: { "more.xml": { source, edits: { [place]: { ...values } } } },
+  });
+  const show = (model: ThemeModel, base = empty) => composedItems(THEIRS, base, model, "gamelist", SCHEMA)[0];
+
+  it("cada valor é gravado onde está; um valor novo, no primeiro lugar", () => {
+    const item = show(empty);
+    expect(editTarget(item, "pos")).toEqual({ file: "more.xml", place: 4 });
+    expect(editTarget(item, "opacity")).toEqual({ file: "more.xml", place: 2 });
+    expect(item.edited.properties.path).toBe("../${x}.png");
+    expect(item.element.properties.path).toBe("img/a.png");
+    expect(originOf(item, "pos")!.label).toBe('more.xml › variant "list"');
+    expect(originOf(item, "path")!.detail).toContain("../${x}.png");
+  });
+
+  it("mostra a edição, a não ser que outro lugar decida o valor", () => {
+    expect(show(edited(4, { pos: [0.8, 0.8] })).element.properties.pos).toEqual([0.8, 0.8]);
+    expect(show(edited(2, { pos: [0.8, 0.8] })).element.properties.pos).toEqual([0.3, 0.3]);
+    expect(show(edited(2, { fontSize: 0.7 })).element.properties.fontSize).toBe(0.7);
+  });
+
+  it("não edita quando o arquivo ou o theme.xml não é mais o do preview", () => {
+    expect(editTarget(show(edited(4, { pos: [0, 0] }, "<outro/>")), "pos")).toBeNull();
+    expect(editTarget(show({ ...empty, source: "b" }), "pos")).toBeNull();
+  });
+
+  it("só manda um arquivo sem edições se o editor já o gravou", () => {
+    const undone = { ...empty, files: { "more.xml": { source: "<theme/>", edits: { 2: {} } } } };
+    expect(outgoing(undone, { "/t": "x" }).files).toEqual({});
+    expect(Object.keys(outgoing(undone, { "/t/more.xml": "x" }).files!)).toEqual(["more.xml"]);
+    expect(Object.keys(outgoing(edited(2, { pos: [0, 0] }), {}).files!)).toEqual(["more.xml"]);
+  });
+
+  it("o texto original só troca enquanto não há edições nem gravação", () => {
+    const source = (model: ThemeModel, saved = false) => withFile(model, "/t", "more.xml", "novo", saved).files?.["more.xml"].source;
+    const undone = { ...empty, files: { "more.xml": { source: "velho", edits: {} } } };
+    expect(source(empty)).toBe("novo");
+    expect(source(undone)).toBe("novo");
+    expect(source(undone, true)).toBe("velho");
+    expect(source(edited(2, { pos: [0, 0] }, "velho"))).toBe("velho");
+    expect(withFile(empty, "/outra", "more.xml", "novo", false)).toBe(empty);
+  });
+
+  it("um clone não divide as edições com o original", () => {
+    const model = edited(2, { pos: [0, 0] });
+    cloneModel(model).files!["more.xml"].edits[2].pos = [1, 1];
+    expect(model.files!["more.xml"].edits[2].pos).toEqual([0, 0]);
+  });
 });

@@ -66,31 +66,84 @@ test("mostra o que vem de um include, e a variante escolhida", async ({ editor }
   await expect.poll(async () => (await editor.pixel(0.8, 0.85))[2]).not.toBe(255);
 });
 
-test("edita só o que está no theme.xml, e só ele é gravado", async ({ editor }) => {
+test("cada edição é gravada no arquivo de onde o valor veio", async ({ editor }) => {
   const folder = await open(editor);
+  const { page } = editor;
+  const read = (name: string) => readFileSync(join(folder, name), "utf8");
+  const save = async () => {
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.locator(".folder-status")).toContainText("Salvo");
+  };
   await editor.expectPixel(0.6, 0.6, BLUE);
 
-  // O que veio do include não se move; o painel diz de que arquivo veio.
-  await editor.drag([0.6, 0.6], [0.3, 0.6]);
-  await editor.expectPixel(0.6, 0.6, BLUE);
-  await editor.click(0.6, 0.6);
-  await expect(editor.page.getByTitle(/Vem de parts\/more\.xml/).first()).toBeVisible();
-  await expect(editor.property("pos").first()).toBeDisabled();
-  await expect(editor.page.getByRole("button", { name: "Remover selecionado" })).toBeDisabled();
-  await expect(editor.page.locator(".folder-status")).toContainText("Salvo");
+  // Do include.
+  await editor.drag([0.6, 0.6], [0.6, 0.2]);
+  await editor.expectPixel(0.6, 0.2, BLUE);
+  await expect(page.locator(".prop-origin").first()).toHaveText("parts/more.xml");
+  await expect(page.getByRole("button", { name: "Remover selecionado" })).toBeDisabled();
+  await expect(page.locator(".folder-status")).not.toContainText("Salvo");
+  await save();
+  const moved = FILES["parts/more.xml"].replace("<pos>0.5 0.5</pos>", "<pos>0.50000 0.10000</pos>");
+  expect(read("parts/more.xml")).toBe(moved);
+  expect(read("theme.xml")).toBe(THEME);
 
+  // Da variante, no theme.xml, e de uma <view> direta.
+  await page.getByLabel("Variante").selectOption("right");
+  await editor.expectPixel(0.8, 0.8, BLUE);
+  await editor.drag([0.8, 0.8], [0.8, 0.5]);
+  await editor.expectPixel(0.8, 0.5, BLUE);
+  await expect(page.locator(".prop-origin").first()).toHaveText('theme.xml › variant "right"');
   await editor.drag([0.2, 0.2], [0.2, 0.7]);
   await editor.expectPixel(0.2, 0.7, RED);
-  await editor.expectPixel(0.2, 0.2, BLACK);
-  await expect(editor.property("pos").first()).toBeEnabled();
+  await save();
+  expect(read("theme.xml")).toBe(
+    THEME.replace("<pos>0.1 0.1</pos>", "<pos>0.10000 0.60000</pos>").replace(
+      "<pos>0.7 0.7</pos>",
+      "<pos>0.70000 0.40000</pos>"
+    )
+  );
+  expect(read("parts/more.xml")).toBe(moved);
 
+  // Desfazer tudo e salvar devolve os arquivos do autor.
+  const undo = page.getByRole("button", { name: "Desfazer" });
+  for (let step = 0; step < 3; step++) await undo.click();
+  await editor.expectPixel(0.8, 0.8, BLUE);
+  await save();
+  expect(read("theme.xml")).toBe(THEME);
+  expect(read("parts/more.xml")).toBe(FILES["parts/more.xml"]);
+  expect(editor.dialogs).toEqual([]);
+});
+
+test("um include mudado por outro programa só é trocado com confirmação", async ({ editor }) => {
+  const folder = await open(editor);
+  await editor.expectPixel(0.6, 0.6, BLUE);
+  await editor.drag([0.6, 0.6], [0.6, 0.2]);
+  await editor.expectPixel(0.6, 0.2, BLUE);
+  // Recarregar a página não perde a edição.
+  await editor.page.reload();
+  await editor.expectPixel(0.6, 0.2, BLUE);
+
+  const other = FILES["parts/more.xml"].replace("0.5 0.5", "0.4 0.4");
+  writeFileSync(join(folder, "parts/more.xml"), other);
   await editor.page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(editor.page.locator(".folder-status")).toContainText("Salvo");
-  expect(readFileSync(join(folder, "theme.xml"), "utf8")).toBe(
-    THEME.replace("<pos>0.1 0.1</pos>", "<pos>0.10000 0.60000</pos>")
-  );
-  expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).toBe(FILES["parts/more.xml"]);
-  expect(editor.dialogs).toEqual([]);
+  expect(editor.dialogs.join()).toContain("more.xml");
+  expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).toContain("0.50000 0.10000");
+  const [backup] = readdirSync(join(folder, ".esth-backup/parts"));
+  expect(readFileSync(join(folder, ".esth-backup/parts", backup), "utf8")).toBe(other);
+});
+
+test("um elemento só do menu não aparece na tela", async ({ editor }) => {
+  const clock = (name: string, y: number, scope: string) =>
+    `<clock name="${name}"><pos>0 ${y}</pos><size>0.2 0.2</size><backgroundColor>FF0000</backgroundColor>${scope}</clock>`;
+  await open(editor, {
+    "theme.xml": `<theme>${gamelist(
+      clock("a", 0, "") + clock("b", 0.4, "<scope>menu</scope>") + clock("c", 0.7, "<scope>none</scope>")
+    )}</theme>`,
+  });
+  await editor.expectPixel(0.19, 0.02, RED);
+  await editor.expectPixel(0.19, 0.42, BLACK);
+  await editor.expectPixel(0.19, 0.72, BLACK);
 });
 
 test("um elemento novo entra no tema completo e pode ser removido", async ({ editor }) => {

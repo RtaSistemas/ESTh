@@ -9,13 +9,15 @@ interface InspectorProps {
   multiSelectedCount?: number;
   // Por que uma propriedade não pode ser editada; undefined quando pode.
   lockReason?: (propName: string) => string | undefined;
+  // Onde a edição é gravada, quando não é no lugar principal do theme.xml.
+  origin?: (propName: string) => { label: string; detail: string } | undefined;
   onChange: (propName: string, value: unknown) => void;
 }
 
 // Painel dinâmico: não conhece "carousel" ou "text" — só sabe ler
 // PropertyDef do schema e escolher o input certo pelo `type`. Adicionar um
 // elemento novo ao schema Python não exige tocar neste arquivo.
-export function Inspector({ element, elementDef, multiSelectedCount, lockReason, onChange }: InspectorProps) {
+export function Inspector({ element, elementDef, multiSelectedCount, lockReason, origin, onChange }: InspectorProps) {
   if (multiSelectedCount && multiSelectedCount > 1) {
     return (
       <div className="inspector">
@@ -137,7 +139,9 @@ export function Inspector({ element, elementDef, multiSelectedCount, lockReason,
               value={`#${hex}`}
               onChange={(e) => onChange(propDef.name, e.target.value.slice(1).toUpperCase() + "FF")}
             />
-            <span className="color-field-hex">#{(value as string) ?? hex}</span>
+            <span className="color-field-hex">
+              {String(value).includes("${") ? String(value) : `#${value ?? hex}`}
+            </span>
           </div>
         </div>
       );
@@ -184,10 +188,12 @@ export function Inspector({ element, elementDef, multiSelectedCount, lockReason,
       <div className="inspector-body">
         {elementDef.properties.map((propDef) => {
           const reason = lockReason?.(propDef.name);
+          const from = origin?.(propDef.name);
           return (
-            <fieldset key={propDef.name} className="prop-field" disabled={!!reason} title={reason}>
+            <fieldset key={propDef.name} className="prop-field" disabled={!!reason} title={reason ?? from?.detail}>
               {reason && <span className="prop-lock" aria-label={reason}>🔒</span>}
               {renderProperty(propDef)}
+              {from && <p className="prop-origin">{from.label}</p>}
             </fieldset>
           );
         })}

@@ -51,7 +51,7 @@ def main(executable: str) -> None:
             theme.write_bytes(THEME)
             opened = json.loads(call("/folder/open", {"path": folder}))
             opened["model"]["views"]["system"][0]["properties"]["pos"] = [0.5, 0.5]
-            call("/folder/save", {"model": opened["model"], "revision": opened["revision"]})
+            call("/folder/save", {"model": opened["model"], "revisions": {"theme.xml": opened["revision"]}})
             assert theme.read_bytes() == THEME.replace(b"0 0", b"0.50000 0.50000")
             [backup] = Path(folder, ".esth-backup").iterdir()
             assert backup.read_bytes() == THEME

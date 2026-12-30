@@ -1,20 +1,32 @@
 // O que o canvas mostra. No modo "Só o theme.xml", são os elementos do
 // arquivo. No modo "Tema completo", são os elementos que o backend montou com
-// os includes e as variantes; só dá para editar o que veio do theme.xml.
+// os includes e as variantes; cada propriedade diz em que arquivo se grava.
 
+import { THEME_FILE } from "./model";
 import { resolveVariable } from "./schema/types";
 import type { Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
 import type { Drawable, SystemEntry } from "./render/elements";
 
 export interface Source {
   file: string;
-  /** Posição em `model.views[view]`; null quando não dá para editar. */
+  /** Posição em `model.views[view]`, se está em uma <view> direta do theme.xml. */
   index: number | null;
+  /** Senão, posição do elemento no arquivo; null quando não dá para editar. */
+  place?: number | null;
+  /** Os blocos em volta: `variant "list"`. */
+  block?: string;
+  /** O que está escrito, quando não é igual ao valor final. */
+  raw?: string;
 }
+
+/** Onde uma edição é gravada: no modelo, ou em um lugar de um arquivo. */
+export type Target = { index: number } | { file: string; place: number };
 
 export interface ComposedElement extends Drawable {
   sources: Record<string, Source>;
   indices: number[];
+  /** Onde mais o elemento é definido, na ordem em que o ES-DE lê. */
+  places?: Source[];
   /** Também definido fora de uma <view> direta do theme.xml. */
   shared: boolean;
 }
@@ -26,6 +38,8 @@ export interface Preview {
   reference: [number, number];
   views: Record<ViewName, ComposedElement[]>;
   systemEntries: SystemEntry[];
+  /** Texto dos includes que têm elementos. */
+  files?: Record<string, string>;
   warnings: string[];
 }
 
@@ -44,26 +58,53 @@ export interface Item {
   /** Para o painel: os valores como estão no arquivo. */
   edited: ThemeElement;
   indices: number[];
+  /** Onde o elemento começa, se ele não está no modelo. */
+  place: Source | null;
   sources: Record<string, Source>;
-  /** Só existe no theme.xml: pode ser removido. */
+  /** Só existe em uma <view> direta do theme.xml: pode ser removido. */
   removable: boolean;
 }
 
-/** Posição do modelo que uma edição altera; null quando outro arquivo decide. */
-export function editTarget(item: Item, property: string): number | null {
-  const source = item.sources[property];
-  if (source) return source.index;
-  return item.indices.length ? item.indices[item.indices.length - 1] : null;
+const targetOf = ({ index, file, place }: Source): Target | null =>
+  index !== null ? { index } : place != null ? { file, place } : null;
+
+/** De onde vem o valor; uma propriedade que ninguém definiu vai para o elemento do theme.xml, ou para o primeiro lugar. */
+function sourceOf(item: Item, property: string): Source | null {
+  if (item.sources[property]) return item.sources[property];
+  if (item.indices.length) return { file: THEME_FILE, index: item.indices[item.indices.length - 1] };
+  return item.place;
+}
+
+/** O que uma edição altera; null enquanto não dá para saber. */
+export function editTarget(item: Item, property: string): Target | null {
+  const source = sourceOf(item, property);
+  return source && targetOf(source);
 }
 
 /** Por que uma propriedade não pode ser editada; undefined quando pode. */
 export function lockReason(item: Item, property: string): string | undefined {
-  if (editTarget(item, property) !== null) return undefined;
+  if (editTarget(item, property)) return undefined;
   const file = item.sources[property]?.file;
-  if (!file) return "Este elemento não está no theme.xml.";
-  return file === "theme.xml"
-    ? "Vem de um bloco do theme.xml que o editor não altera (variante ou proporção)."
-    : `Vem de ${file}. O editor só altera o theme.xml.`;
+  return file ? `O editor não consegue gravar em ${file}.` : "O preview está sendo atualizado.";
+}
+
+export interface Origin {
+  label: string;
+  detail: string;
+}
+
+/** Onde a edição é gravada, quando não é em uma <view> direta do theme.xml. */
+export function originOf(item: Item, property: string): Origin | undefined {
+  const source = sourceOf(item, property);
+  if (!source || source.index !== null || source.place == null) return undefined;
+  const { file, block, raw } = source;
+  const label = block ? `${file} › ${block}` : file;
+  const detail = [
+    `${item.sources[property] ? "Está" : "Vai ser gravado"} em ${label}.`,
+    "A mudança vale para tudo o que usa este trecho, como outros sistemas ou variantes.",
+  ];
+  if (raw?.includes("${")) detail.push(`No arquivo: ${raw}. Um valor novo troca a variável.`);
+  return { label, detail: detail.join(" ") };
 }
 
 function withDefaults(element: Drawable, schema: Schema): Drawable {
@@ -86,6 +127,7 @@ export function fileItems(model: ThemeModel, view: ViewName, schema: Schema, var
       element: withDefaults({ ...element, properties }, schema),
       edited: element,
       indices: [index],
+      place: null,
       sources: {},
       removable: true,
     };
@@ -108,15 +150,41 @@ export function composedItems(
   schema: Schema
 ): Item[] {
   const elements = model.views[view];
-  const stale = names(elements) !== names(base.views[view]);
+  const stale = names(elements) !== names(base.views[view]) || model.source !== base.source;
+  // O mesmo para um include que mudou no disco desde a edição.
+  const isKnown = (file: string) =>
+    file === THEME_FILE || (model.files?.[file]?.source ?? preview.files?.[file]) === preview.files?.[file];
+  const place = (source: Source): Source =>
+    !stale && isKnown(source.file) ? source : { ...source, index: null, place: null };
+  const editsOf = (from: ThemeModel, { file, place }: Source) => from.files?.[file]?.edits[place ?? -1] ?? {};
   // `name="a, b"` no arquivo são dois elementos: tirar um tiraria os dois.
   const uses = new Map<number, number>();
   for (const { indices } of preview.views[view]) for (const index of indices) uses.set(index, (uses.get(index) ?? 0) + 1);
   return preview.views[view].map((composed) => {
-    const { sources: found, indices, shared, ...drawable } = composed;
-    const sources = { ...found };
+    const { sources: found, indices, places = [], shared, ...drawable } = composed;
+    const sources = Object.fromEntries(Object.entries(found).map(([name, source]) => [name, place(source)]));
     const properties = { ...composed.properties };
     const raw: Record<string, unknown> = { ...composed.properties };
+    for (const [name, source] of Object.entries(found)) {
+      const isText = typeof composed.properties[name] === "string";
+      if (source.index === null && source.raw !== undefined && isText) raw[name] = source.raw;
+    }
+    const show = (name: string, value: unknown) => {
+      raw[name] = value;
+      // Uma referência só o backend resolve: fica o valor anterior.
+      if (!(typeof value === "string" && value.includes("${"))) properties[name] = value;
+    };
+    for (const where of places.map(place)) {
+      if (where.place == null) continue;
+      const before = editsOf(base, where);
+      for (const [name, value] of Object.entries(editsOf(model, where))) {
+        const source = sources[name];
+        const isOther = source && (source.file !== where.file || source.place !== where.place);
+        if (isOther || same(value, before[name])) continue;
+        sources[name] = { ...where, raw: undefined };
+        show(name, value);
+      }
+    }
     if (!stale) {
       for (const index of indices) {
         for (const [name, value] of Object.entries(elements[index].properties)) {
@@ -124,10 +192,9 @@ export function composedItems(
           if (source && source.index !== index) continue;
           const changed = !same(value, base.views[view][index].properties[name]);
           if (!source && !changed) continue;
-          sources[name] = { file: "theme.xml", index };
-          raw[name] = value;
-          // Uma referência só o backend resolve: fica o valor anterior.
-          if (changed && !(typeof value === "string" && value.includes("${"))) properties[name] = value;
+          sources[name] = { file: THEME_FILE, index };
+          if (changed) show(name, value);
+          else raw[name] = value;
         }
       }
     }
@@ -136,9 +203,8 @@ export function composedItems(
       element: withDefaults({ ...drawable, properties }, schema),
       edited: { type: composed.type, name: composed.name, properties: raw },
       indices: stale ? [] : indices,
-      sources: stale
-        ? Object.fromEntries(Object.entries(sources).map(([name, { file }]) => [name, { file, index: null }]))
-        : sources,
+      place: places.length ? place(places[0]) : null,
+      sources,
       removable: !stale && !shared && indices.length > 0 && indices.every((index) => uses.get(index) === 1),
     };
   });

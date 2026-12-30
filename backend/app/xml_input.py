@@ -38,6 +38,20 @@ def split_names(raw: str) -> list[str]:
     return [name for name in re.split(r"[,\s]+", raw) if name]
 
 
+def placed_elements(root, is_theme: bool) -> list:
+    """
+    Elementos de tema (filhos de uma `<view>`) que não estão no modelo: os de
+    blocos como `<variant>` e, fora do theme.xml, todos.
+
+    A posição nesta lista identifica o elemento nas edições (`files` do
+    modelo). Ela não muda quando o arquivo é editado: o editor só cria e
+    remove elementos nas `<view>` diretas do theme.xml.
+    """
+    return [node for node in root.iter("*")
+            if (view := node.getparent()) is not None and view.tag == "view"
+            and not (is_theme and view.getparent() is root)]
+
+
 def _encoding_of(head: str) -> str:
     declared = _DECLARED_ENCODING.match(head.removeprefix(_BOM))
     return declared[1] if declared else "utf-8"

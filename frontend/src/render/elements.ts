@@ -139,8 +139,12 @@ export function elementSize(element: Drawable, scene: Scene): Pair {
   }
 }
 
+/** Não aparece na tela: o editor não mostra o menu do ES-DE. */
+export const isHidden = ({ properties }: Drawable) =>
+  properties.visible === false || properties.scope === "menu" || properties.scope === "none";
+
 export function drawElement(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
-  if (element.properties.visible === false) return;
+  if (isHidden(element)) return;
   ctx.save();
   ctx.globalAlpha *= num(element.properties, "opacity", 1);
   DRAW[element.type]?.(ctx, element, size, scene);

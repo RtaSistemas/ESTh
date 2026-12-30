@@ -8,8 +8,8 @@ You do not need ES-DE on your computer to use ESTh.
 
 > **Status:** ESTh is under development. If you open the folder of a theme, the
 > preview shows the full theme: includes, variants, color schemes and fonts.
-> ESTh changes only `theme.xml`. Read [Limits](#limits) before you edit a
-> complex theme.
+> ESTh changes only the values that you edit, in the file that contains them.
+> Read [Limits](#limits) before you edit a complex theme.
 
 ## Contents
 
@@ -48,7 +48,8 @@ flowchart LR
 ```
 
 ESTh does not run games and does not read your game collection. In the theme
-folder, it changes only `theme.xml`, and only when you click **Salvar** (Save).
+folder, it changes only the XML files that you edited, and only when you click
+**Salvar** (Save).
 
 ## Words that you must know
 
@@ -237,7 +238,7 @@ values for the others.
 | **Esq.** / **Topo** | Aligns the selected elements to the left edge / top edge. |
 | **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
 | **Abrir pasta do tema** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
-| **Salvar** | Writes `theme.xml` in that folder. ESTh keeps the previous version. |
+| **Salvar** | Writes the files that you edited in that folder. ESTh keeps the previous versions. |
 | **Importar theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
 | **Exportar theme.xml** | Downloads the theme file. |
 | **Importar capabilities.xml** | Loads the list of color schemes. |
@@ -256,8 +257,6 @@ The align buttons operate when you select two or more elements.
 With the full theme, only a selected element has a label. In the other mode,
 each element has a label with its type and name, for example `image:frame1`.
 
-You cannot move an element if its position comes from a different file. Read
-[Preview options](#preview-options).
 
 An element with a **dashed line** and the text `sem pos real` ("no real
 position") has no position in the file that you imported. ESTh puts it near
@@ -269,9 +268,10 @@ ES-DE. Drag the element to give it a position.
 The Inspector shows all the properties of one selected element. A change has
 an immediate effect on the canvas when the preview supports that property.
 
-The symbol 🔒 shows a property that you cannot change, because its value does
-not come from the primary part of `theme.xml`. Put the pointer on the property
-to see the name of the file.
+Small text below a property shows the file and the block that contain its value,
+for example `theme.xml › variant "list"`. No text shows if the value is in the
+primary part of `theme.xml`. Put the pointer on the property to read more. Read
+[Where a change goes](#where-a-change-goes) before you edit these values.
 
 ## How position and size operate
 
@@ -320,12 +320,16 @@ Before it writes, ESTh reads the new file again and compares it with the
 canvas. If the two are different, or if a value is not correct, ESTh does not
 write. A message tells you the cause.
 
-**Backups.** Before each change, ESTh puts the previous `theme.xml` in the
-folder `.esth-backup`, in the theme folder. The name contains the date and the
-time, for example `theme-20261230-101500.xml`. To go back, copy that file over
-`theme.xml` and open the folder again. ESTh does not delete backups.
+**Backups.** Before each change, ESTh puts the previous version of the file in
+the folder `.esth-backup`, in the theme folder. The name contains the date and
+the time, for example `theme-20261230-101500.xml`. A file from a subfolder goes
+to the same subfolder in `.esth-backup`. To go back, copy the backup over the
+file and open the folder again. ESTh does not delete backups.
 
-**Changes by other programs.** If another program changed `theme.xml` after you
+**More than one file.** ESTh examines all the files before it writes the first
+one. If it cannot write one of them, it puts the previous versions back.
+
+**Changes by other programs.** If another program changed a file after you
 opened it, ESTh asks you before it replaces the file. The version of the other
 program goes to `.esth-backup`.
 
@@ -386,22 +390,32 @@ change only the preview. They do not change the theme.
 A list does not show if the theme does not supply that option. ESTh gets the
 options from `capabilities.xml`.
 
-**What you can edit.** A theme can set one property in more than one file, and
-the last value is the one that ES-DE uses. ESTh finds the file of each value:
+### Where a change goes
+
+A theme can set one property in more than one place, and the last value is the
+one that ES-DE uses. ESTh finds the place of each value and writes your change
+there:
 
 ```mermaid
 flowchart TD
-    A[Property of an element] --> B{Does a file<br/>of the theme set it?}
-    B -->|"theme.xml, in a view"| C[You can edit it]
-    B -->|"theme.xml, in a variant<br/>or an aspect ratio"| D[Locked]
-    B -->|A different file| D
-    B -->|No file| E{Is the element<br/>in theme.xml?}
-    E -->|Yes| C
-    E -->|No| D
+    A[You change a property] --> B{Does a file<br/>of the theme set it?}
+    B -->|"theme.xml, in a view"| C[ESTh changes<br/>that value]
+    B -->|"theme.xml, in a variant<br/>or an aspect ratio"| D[ESTh changes that value.<br/>All that use the block change]
+    B -->|A different file| E[ESTh changes that value.<br/>All that use the file change]
+    B -->|No file| F[ESTh adds it to the element,<br/>in theme.xml if it is there]
 ```
 
-To change a locked value, edit that file in a text editor. When you go back to
-ESTh, the preview reads the files again.
+> **Caution:** A file or a block can apply to many systems or variants. For
+> example, if you move an element while **Tela** is 4:3, the change can go to a
+> file that only 4:3 screens use. If the file applies to all systems, the
+> element moves in all of them. Look at the text below the property, and use the
+> lists above to examine the result with other options.
+
+If the file contains a variable, such as `${size}`, a new value replaces the
+variable at that place.
+
+If you edit a file in a text editor and go back to ESTh, the preview reads the
+files again.
 
 ## Colors and variables
 
@@ -476,15 +490,20 @@ there. Save frequently.
 counters. A gray box shows where the image or the video of a game goes. The
 real image can have a different shape.
 
-**ESTh writes only `theme.xml`.** You can see the values from other files, but
-you cannot change them. This is also true for the values in the `<variant>` and
-`<aspectRatio>` blocks of `theme.xml`.
+**What you cannot do in other files and blocks.** You can change the properties
+of an element there. You cannot add or remove an element there. A new element
+always goes to the primary part of `theme.xml`. You also cannot change the
+variables, the color schemes or the custom icons of a theme.
+
+**Export.** **Exportar theme.xml** gives you only that file. If you changed other
+files, use **Salvar**.
 
 **The preview does not show:**
 
 - `<view name="all">`, and the `sound`, `animation` and `gameselector` elements.
 - Animations, transitions, moving text and the movement of the lists. The first
   game is always the selected game.
+- Elements that ES-DE shows only when its menu is open (`scope` is `menu`).
 - The languages of a theme. The preview does not apply `<language>` blocks.
 - Properties that ESTh does not support, for example the reflections of a
   `carousel`.
@@ -507,12 +526,12 @@ you cannot change them. This is also true for the values in the `<variant>` and
 images or fonts of the theme. Open the folder if it is possible.
 
 **Comparison with ES-DE.** We compared the preview with three screenshots of
-the [Iconic](https://github.com/Siddy212/iconic-es-de) theme that its page in
+one theme, [Iconic](https://github.com/Siddy212/iconic-es-de), that its page in
 the ES-DE theme list shows. We used the version of the theme from April 2024.
-The panels, images, text, lists and grid are in the same positions. The colors
-agree. The differences are those in the list above. This was one theme, and we
-examined it by eye. We did not compare the preview with ES-DE on a computer, so
-test your theme in ES-DE.
+The panels, images, text, lists and grid are in the same positions, and the
+colors agree. The differences are those in the list above. We examined it by
+eye. Four other themes (Slate, Modern, Art Book Next and Epic Noir Next) open
+and show, but we did not compare them with ES-DE. Test your theme in ES-DE.
 
 ## Problems and solutions
 
@@ -522,7 +541,8 @@ test your theme in ES-DE.
 | `npm run dev` shows port 5174 or a different port. | A different program uses port 5173. | Stop that program and start the frontend again. The backend does not accept other ports. |
 | An image shows as a blue rectangle. | The path in the theme does not match a loaded file, or it contains a variable with no value. | Open the theme from its folder. If you import one file, import also the folder that contains `theme.xml`. Compare the `path` property with the file names. |
 | Text is gray. | The color is a variable with no value. | Import `capabilities.xml`, select a scheme, and import the variables file. |
-| A property has the symbol 🔒 and you cannot change it. | The value comes from a different file, or from a variant. | Put the pointer on the property to see the file. Edit that file in a text editor. |
+| One change moved an element in other systems or variants too. | They use the same file or block. | Click **Desfazer** (Undo). Read [Where a change goes](#where-a-change-goes). |
+| A property has the symbol 🔒 and you cannot change it. | The file changed on the disk after you edited it, or it uses an encoding that ESTh cannot write. | Open the folder again. If the symbol stays, save that file as UTF-8 in a text editor. |
 | "O preview não foi atualizado" ("The preview was not updated"). | A value is not correct, or ESTh cannot read the theme folder. | Read the cause in the message. The canvas shows the last correct preview. |
 | "O tema não foi importado." ("The theme was not imported.") | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
 | "Erro interno do backend." ("Internal error of the backend.") | A defect in ESTh. | Look at the terminal of the backend. The last lines give the cause. |
@@ -638,6 +658,11 @@ serializer changes it back into XML.
 element in that file. A theme or an element that you make in ESTh does not have
 them. Do not change these two values: the export uses them to find the text.
 
+`files` is not in this example. It contains the edits of the values that are not
+in `views`: the included files, and the blocks of `theme.xml`. For each file, it
+has the original text (`source`) and the new values (`edits`), by the position
+of the element in the file.
+
 `warnings` contains one message for each item that the preview does not show.
 The panel below the canvas shows them. You can also call the API:
 
@@ -654,7 +679,7 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /theme/serialize` | The internal model as JSON | `theme.xml` |
 | `GET /folders?path=` | A folder, or nothing for the home folder | Its subfolders |
 | `POST /folder/open` | JSON with `path` | The model, the `revision` of the file and the color schemes |
-| `POST /folder/save` | JSON with `model`, `revision` and `force` | The new `revision` and the path of the backup |
+| `POST /folder/save` | JSON with `model`, `revisions` (one for each file) and `force` | The new `revisions` and the paths of the backups |
 | `POST /folder/preview` | JSON with `model` and `options` | The full theme: the elements, the file of each property, and the available options |
 | `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
 | `GET /folder/font?folder=&path=` | The theme folder and the path in the theme | The font |
@@ -662,8 +687,8 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /variables/parse?scheme_name=dark` | The variables file in the form field `file` | The variables of that scheme |
 
 A file that is not correct gives the status code 422 and a message. `POST
-/folder/save` gives 409 if the file on the disk is not the file that
-`revision` identifies. With `force`, it replaces the file. FastAPI
+/folder/save` gives 409 if a file on the disk is not the file that `revisions`
+identifies. With `force`, it replaces the file. FastAPI
 also supplies interactive documentation at <http://localhost:8000/docs>.
 
 ### Files
@@ -675,7 +700,7 @@ backend/
 │   ├── parser.py                  theme.xml to internal model
 │   ├── serializer.py              internal model to theme.xml
 │   ├── source_patch.py            changes in the original text
-│   ├── theme_folder.py            opens and saves the theme folder
+│   ├── theme_folder.py            opens and saves the files of the theme
 │   ├── values.py                  reads, examines and writes values
 │   ├── xml_input.py               opens XML files safely
 │   ├── capabilities.py            options that the theme supplies

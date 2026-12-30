@@ -5,8 +5,8 @@ import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { composedItems, editTarget, fileItems, lockReason, type Item, type PreviewOptions } from "./items";
-import { cloneModel, unusedName } from "./model";
+import { composedItems, editTarget, fileItems, lockReason, originOf, type Item, type PreviewOptions } from "./items";
+import { THEME_FILE, cloneModel, editedFiles, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
 import { elementSize, type Scene } from "./render/elements";
@@ -144,7 +144,7 @@ export default function App() {
 
   const assets = useAssets(model.folder ?? "", resolveAsset, resolveFont);
   const isFull = fullTheme && !!model.folder;
-  const { current: composed, error: previewError } = usePreview(model, options, isFull);
+  const { current: composed, error: previewError } = usePreview(model, options, revisions, isFull);
 
   // Restaura assets salvos de uma sessão anterior — só uma vez, ao montar.
   useEffect(() => {
@@ -251,19 +251,32 @@ export default function App() {
     });
   }
 
-  /** Um passo do Desfazer com todas as mudanças que caem no theme.xml. */
+  /** Um passo do Desfazer com todas as mudanças. */
   function edit(changes: Array<{ id: string; property: string; value: unknown }>) {
     const found = changes.flatMap(({ id, property, value }) => {
       const item = items.find((candidate) => candidate.id === id);
-      const index = item ? editTarget(item, property) : null;
-      return index === null ? [] : [{ index, property, value }];
+      const target = item && editTarget(item, property);
+      return target ? [{ target, property, value }] : [];
     });
     if (!found.length) return;
-    applyModelChange((prev) => {
-      const next = cloneModel(prev);
-      for (const { index, property, value } of found) next.views[view][index].properties[property] = value;
-      return next;
-    });
+
+    // O texto original de cada arquivo entra em todos os passos do histórico.
+    const files = new Set(found.flatMap(({ target }) => ("file" in target ? [target.file] : [])));
+    const prepare = (step: ThemeModel) =>
+      [...files].reduce((prepared, name) => {
+        const saved = revisionKey(model.folder!, name) in revisions;
+        return withFile(prepared, model.folder!, name, composed?.preview.files?.[name] ?? "", saved);
+      }, step);
+    const past = history.slice(0, historyIndex + 1).map(prepare);
+    const next = cloneModel(past[historyIndex]);
+    for (const { target, property, value } of found) {
+      if ("index" in target) next.views[view][target.index].properties[property] = value;
+      else (next.files![target.file].edits[target.place] ??= {})[property] = value;
+    }
+    setHistory([...past, next]);
+    setHistoryIndex(historyIndex + 1);
+    // `prepare` troca os objetos do histórico, e "salvo" é um deles.
+    setSavedModel((saved) => past[history.indexOf(saved!)] ?? saved);
   }
 
   function updateProperty(property: string, value: unknown) {
@@ -360,6 +373,10 @@ export default function App() {
       a.download = "theme.xml";
       a.click();
       URL.revokeObjectURL(url);
+      const others = editedFiles(model);
+      if (others.length) {
+        alert(`O theme.xml foi exportado, mas também há mudanças em ${others.join(", ")}. Use Salvar para gravar todos.`);
+      }
     });
   }
 
@@ -371,7 +388,12 @@ export default function App() {
         await res.json();
       applyModelChange(() => opened.model);
       setSavedModel(opened.model);
-      setRevisions((prev) => ({ ...prev, [opened.model.folder!]: opened.revision }));
+      const folder = opened.model.folder!;
+      setRevisions((prev) => ({
+        // Os includes também são lidos de novo.
+        ...Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(`${folder}/`))),
+        [folder]: opened.revision,
+      }));
       setSelected([]);
       setColorSchemes(opened.colorSchemes);
       setSelectedScheme(opened.colorSchemes[0]?.name ?? "");
@@ -381,8 +403,18 @@ export default function App() {
 
   async function handleSave() {
     const folder = model.folder!;
+    const sent = outgoing(model, revisions);
     const save = (force: boolean) =>
-      postJson("/folder/save", { model, revision: revisions[folder] ?? "", force });
+      postJson("/folder/save", {
+        model: sent,
+        revisions: Object.fromEntries(
+          [THEME_FILE, ...Object.keys(sent.files ?? {})].flatMap((name) => {
+            const revision = revisions[revisionKey(folder, name)];
+            return revision ? [[name, revision]] : [];
+          })
+        ),
+        force,
+      });
     setSaving(true);
     await attempt("O tema não foi salvo.", async () => {
       const res = await save(false).catch((err) => {
@@ -393,8 +425,13 @@ export default function App() {
         return replace ? save(true) : null;
       });
       if (!res) return;
-      const { revision }: { revision: string } = await res.json();
-      setRevisions((prev) => ({ ...prev, [folder]: revision }));
+      const saved: { revisions: Record<string, string> } = await res.json();
+      setRevisions((prev) => ({
+        ...prev,
+        ...Object.fromEntries(
+          Object.entries(saved.revisions).map(([name, revision]) => [revisionKey(folder, name), revision])
+        ),
+      }));
       setSavedModel(model);
     });
     setSaving(false);
@@ -517,7 +554,7 @@ export default function App() {
               disabled={removable.length === 0}
               title={
                 selectedItems.length > removable.length
-                  ? "Só dá para remover o que está apenas no theme.xml"
+                  ? "Só dá para remover o que está apenas em uma <view> direta do theme.xml"
                   : undefined
               }
             >
@@ -574,7 +611,7 @@ export default function App() {
               disabled={!model.folder || saving}
               title={
                 model.folder
-                  ? "Grava no theme.xml da pasta e guarda a versão anterior em .esth-backup"
+                  ? `Grava em ${[THEME_FILE, ...editedFiles(model)].join(", ")} e guarda a versão anterior em .esth-backup`
                   : "Abra o tema pela pasta para poder salvar nela"
               }
             >
@@ -695,6 +732,7 @@ export default function App() {
         elementDef={selectedElementDef}
         multiSelectedCount={selectedItems.length}
         lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
+        origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}
         onChange={updateProperty}
       />
     </div>

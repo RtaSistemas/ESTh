@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { postJson } from "./api";
 import type { Preview, PreviewOptions } from "./items";
+import { outgoing } from "./model";
 import type { ThemeModel } from "./schema/types";
 
 export interface Composed {
@@ -10,7 +11,12 @@ export interface Composed {
 }
 
 /** Pede ao backend o tema montado, depois de uma pausa nas edições. */
-export function usePreview(model: ThemeModel, options: Partial<PreviewOptions>, enabled: boolean) {
+export function usePreview(
+  model: ThemeModel,
+  options: Partial<PreviewOptions>,
+  revisions: Record<string, string>,
+  enabled: boolean
+) {
   const [composed, setComposed] = useState<Composed | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Voltar à janela relê os arquivos: outro programa pode ter mudado um include.
@@ -29,7 +35,7 @@ export function usePreview(model: ThemeModel, options: Partial<PreviewOptions>, 
     const isFirst = shown.current !== model.folder;
     const timeout = setTimeout(
       () => {
-        postJson("/folder/preview", { model, options })
+        postJson("/folder/preview", { model: outgoing(model, revisions), options })
           .then((response) => response.json())
           .then((preview: Preview) => {
             if (outdated) return;
@@ -47,7 +53,7 @@ export function usePreview(model: ThemeModel, options: Partial<PreviewOptions>, 
       outdated = true;
       clearTimeout(timeout);
     };
-  }, [model, options, enabled, visits]);
+  }, [model, options, revisions, enabled, visits]);
 
   // O preview de outra pasta não vale para esta.
   const current = composed && composed.base.folder === model.folder ? composed : null;

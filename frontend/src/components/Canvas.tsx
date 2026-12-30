@@ -4,7 +4,7 @@ import type { KonvaEventObject } from "konva/lib/Node";
 import { boxToPosAndSize, boxTopLeftToPos, resolveElementBox } from "../geometry";
 import type { PixelBox } from "../geometry";
 import { editTarget, type Item } from "../items";
-import { drawElement, elementSize, type Scene } from "../render/elements";
+import { isHidden, drawElement, elementSize, type Scene } from "../render/elements";
 import type { Schema } from "../schema/types";
 
 /** Nova posição de um elemento e, se ele mudou de tamanho, a propriedade do tamanho. */
@@ -200,7 +200,7 @@ export function Canvas({ items, schema, scene, selected, onSelect, onPlace }: Ca
       const member = resizeState?.members.find(({ placed: { item: { id } } }) => id === item.id);
       return member ? { ...placed, box: relativeBoxToAbsolute(resizeState!.box, member.rel) } : placed;
     })
-    .filter(({ item }) => scene.placeholders || item.element.properties.visible !== false)
+    .filter(({ item }) => scene.placeholders || !isHidden(item.element))
     .sort((a, b) => zIndexOf(a.item) - zIndexOf(b.item));
 
   const chosen = drawn.filter(({ item }) => selected.includes(item.id));

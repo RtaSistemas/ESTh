@@ -45,6 +45,14 @@ export interface ThemeElement {
 
 export type ViewName = "system" | "gamelist";
 
+/** Mudanças em elementos que não estão em `views`: os includes e os blocos do theme.xml. */
+export interface FileEdits {
+  // O texto do arquivo antes das edições; no theme.xml, é o `source` do modelo.
+  source?: string;
+  // Posição do elemento no arquivo (`place`) -> propriedade -> valor.
+  edits: Record<string, Record<string, unknown>>;
+}
+
 export interface ThemeModel {
   views: Record<ViewName, ThemeElement[]>;
   warnings: string[];
@@ -59,6 +67,8 @@ export interface ThemeModel {
   // Pasta de onde o tema veio. Fica no modelo, e não ao lado, para o Desfazer
   // nunca juntar o conteúdo de um tema com a pasta de outro.
   folder?: string;
+  // Caminho no tema -> edições nele.
+  files?: Record<string, FileEdits>;
 }
 
 export interface ColorSchemeInfo {

@@ -277,11 +277,17 @@ def test_each_property_says_where_it_came_from(opened):
     mine = find(result, "mine")
     assert mine["indices"] == [0]
     assert mine["shared"] is True                       # a variante também o define
-    assert mine["sources"] == {"pos": {"file": "theme.xml", "index": 0},
-                               "fontSize": {"file": "theme.xml", "index": None}}
+    assert mine["sources"] == {
+        "pos": {"file": "theme.xml", "index": 0, "place": None, "block": ""},
+        "fontSize": {"file": "theme.xml", "index": None, "place": 0, "block": 'variant "list"'},
+    }
     assert find(result, "b")["indices"] == [1]
     assert find(result, "theirs")["indices"] == []
-    assert find(result, "theirs")["sources"]["pos"] == {"file": "more.xml", "index": None}
+    assert find(result, "theirs")["sources"]["pos"] == {
+        "file": "more.xml", "index": None, "place": 0, "block": "",
+    }
+    assert [place["file"] for place in find(result, "theirs")["places"]] == ["more.xml"]
+    assert result["files"] == {"more.xml": f"<theme>{gamelist(text('theirs', pos='0.3 0.3'))}</theme>"}
 
 
 def test_a_name_that_is_repeated_points_to_the_place_of_each_value(theme):
@@ -305,6 +311,32 @@ def test_the_preview_shows_what_was_not_saved_and_writes_nothing(theme, opened):
     assert find(result, "mine")["indices"] == [1]
     assert find(result, "new")["indices"] == [0]
     assert {file: file.read_bytes() for file in theme.folder.rglob("*") if file.is_file()} == before
+
+
+def test_a_value_that_is_written_in_another_way_keeps_its_text(theme):
+    result = theme({
+        "theme.xml": "<variables><size>0.2</size><art>pic</art></variables><include>./sub/a.xml</include>",
+        "sub/a.xml": gamelist(text("t", fontSize="${size}", pos="0 0") + '<image name="i"><path>../${art}.png</path></image><image name="j"><path>../pic.png</path></image>'),
+        "pic.png": "x",
+    })
+
+    assert find(result, "t")["properties"]["fontSize"] == 0.2
+    assert find(result, "t")["sources"]["fontSize"]["raw"] == "${size}"
+    assert "raw" not in find(result, "t")["sources"]["pos"]
+    assert find(result, "i")["properties"]["path"] == "pic.png"
+    assert find(result, "i")["sources"]["path"]["raw"] == "../${art}.png"
+    assert find(result, "j")["sources"]["path"]["raw"] == "../pic.png"
+
+
+def test_the_preview_shows_edits_in_other_files(opened):
+    source = preview(opened).json()["files"]["more.xml"]
+    opened["files"] = {"more.xml": {"source": source, "edits": {"0": {"pos": [0.9, 0.9]}}},
+                       "theme.xml": {"edits": {"0": {"fontSize": 0.4}}}}
+
+    result = preview(opened).json()
+
+    assert find(result, "theirs")["properties"]["pos"] == [0.9, 0.9]
+    assert find(result, "mine")["properties"]["fontSize"] == 0.4
 
 
 def test_an_invalid_value_is_explained(opened):

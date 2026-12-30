@@ -11,8 +11,8 @@ parseIncludes, parseVariants, parseElement):
   lida; mudar a variável depois não muda o que já foi lido;
 - elementos de mesmo tipo e nome na mesma view são um só; vale o último valor.
 
-Cada propriedade leva a origem (`sources`), para o editor saber se pode
-alterá-la: só o theme.xml é gravado.
+Cada propriedade leva a origem (`sources`): o arquivo e a posição do elemento
+nele, para o editor saber onde gravar uma alteração.
 """
 
 import math
@@ -24,7 +24,14 @@ from .capabilities import CapabilitiesParseError, parse_capabilities
 from .schema.es_de_elements import ELEMENTS, PropType
 from .systems import SYSTEMS
 from .values import InvalidValueError, limit_to_range, parse_value
-from .xml_input import XmlInputError, child_elements, parse_root, split_names
+from .xml_input import (
+    XmlInputError,
+    child_elements,
+    decode_source,
+    parse_root,
+    placed_elements,
+    split_names,
+)
 
 VIEWS = ("system", "gamelist")
 _PRIMARIES = {name for name, definition in ELEMENTS.items() if definition.group == "primary"}
@@ -57,23 +64,51 @@ def reference_size(aspect_ratio: str) -> tuple[int, int]:
     return (round(1080 * ratio), 1080) if ratio >= 1 else (1080, round(1080 / ratio))
 
 
-def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str]) -> dict:
+class _Document:
+    """Um arquivo do tema, com a posição de cada elemento que o editor pode alterar."""
+
+    def __init__(self, content: bytes, is_theme: bool = False):
+        self.root = parse_root(content)
+        if self.root.tag != "theme":
+            raise XmlInputError(f"a raiz é <{self.root.tag}>, e não <theme>")
+        try:
+            self.source = decode_source(content)
+            placed = placed_elements(self.root, is_theme)
+        except XmlInputError:       # aparece no preview, mas não pode ser gravado
+            self.source, placed = None, []
+        self.places = {node: (position, _block(node)) for position, node in enumerate(placed)}
+
+
+def _block(node) -> str:
+    """Os blocos em volta da `<view>`: `variant "list, grid"`."""
+    around = [f'{parent.tag} "{", ".join(split_names(parent.get("name", "")))}"'
+              for parent in node.getparent().iterancestors() if parent.tag != "theme"]
+    return " › ".join(reversed(around))
+
+
+def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
+            files: dict[str, bytes] | None = None) -> dict:
     """
-    *theme_xml* é o conteúdo a usar no lugar do theme.xml do disco, para o
-    preview mostrar também o que ainda não foi salvo.
+    *theme_xml* e *files* (caminho no tema -> conteúdo) entram no lugar dos
+    arquivos do disco, para o preview mostrar também o que ainda não foi salvo.
     """
+    try:
+        theme = _Document(theme_xml, is_theme=True)
+        edited = {folder / name: _Document(content) for name, content in (files or {}).items()}
+    except XmlInputError as exc:
+        raise ComposeError(str(exc)) from exc
     notes: list[str] = []
     options = _options(folder, notes)
     selected = _select(options, chosen)
     names = [name for name, _, _ in SYSTEMS]
     position = names.index(selected["system"])
 
-    current = _Composer(folder, theme_xml, options, selected, SYSTEMS[position]).run()
+    current = _Composer(folder, theme, edited, options, selected, SYSTEMS[position]).run()
     entries = []
     if any(element["type"] in _PRIMARIES for element in current.elements("system")):
         def entry(offset: int) -> dict:
             system = SYSTEMS[(position + offset) % len(SYSTEMS)]
-            return _entry(system, _Composer(folder, theme_xml, options, selected, system).run())
+            return _entry(system, _Composer(folder, theme, edited, options, selected, system).run())
 
         def side(step: int) -> list[dict]:
             """Os vizinhos com imagem no tema; se faltarem, os primeiros sem imagem."""
@@ -96,6 +131,7 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str]) -> dict:
         "reference": reference_size(selected["aspectRatio"]),
         "views": {view: current.elements(view) for view in VIEWS},
         "systemEntries": entries,
+        "files": current.sources(),
         "warnings": notes + list(current.warnings),
     }
 
@@ -146,17 +182,14 @@ def _select(options: dict, chosen: dict[str, str]) -> dict[str, str]:
 
 
 @lru_cache(maxsize=512)
-def _read_xml(path: str, modified: int, size: int):
-    """A árvore de um arquivo; *modified* e *size* renovam o cache quando ele muda."""
-    root = parse_root(Path(path).read_bytes())
-    if root.tag != "theme":
-        raise XmlInputError(f"a raiz é <{root.tag}>, e não <theme>")
-    return root
+def _read_xml(path: str, modified: int, size: int) -> _Document:
+    """Um arquivo do disco; *modified* e *size* renovam o cache quando ele muda."""
+    return _Document(Path(path).read_bytes())
 
 
 class _Composer:
-    def __init__(self, folder: Path, theme_xml: bytes, options: dict, selected: dict[str, str],
-                 system: tuple[str, str, str]):
+    def __init__(self, folder: Path, theme: _Document, edited: dict[Path, _Document],
+                 options: dict, selected: dict[str, str], system: tuple[str, str, str]):
         self.folder = folder
         self.selected = selected
         self.known = {
@@ -165,11 +198,11 @@ class _Composer:
             "fontSize": set(options["fontSizes"]),
             "aspectRatio": set(options["aspectRatios"]),
         }
-        name, full_name, theme = system
+        name, full_name, system_theme = system
         self.variables = {
             "system.name": name, "system.name.noCollections": name,
             "system.fullName": full_name, "system.fullName.noCollections": full_name,
-            "system.theme": theme, "system.theme.noCollections": theme,
+            "system.theme": system_theme, "system.theme.noCollections": system_theme,
         }
         # Não valem para um sistema comum: a propriedade que as usa é ignorada.
         self.absent = {f"system.{field}.{kind}" for field in ("name", "fullName", "theme")
@@ -177,10 +210,10 @@ class _Composer:
         self.warnings: dict[str, None] = {}     # sem repetição, em ordem
         self.found: dict[str, dict[tuple[str, str], dict]] = {view: {} for view in VIEWS}
         self.files: list[Path] = [folder / "theme.xml"]
-        try:
-            self.root = parse_root(theme_xml)
-        except XmlInputError as exc:
-            raise ComposeError(str(exc)) from exc
+        self.edited = edited
+        self.documents: list[_Document] = [theme]       # os abertos agora, junto com `files`
+        self.read: dict[Path, _Document] = {}
+        self.root = theme.root
         # A posição no arquivo é o `ref` que o parser dá a cada elemento.
         self.refs = {node: ref for ref, node in enumerate(self.root.iter("*"))}
 
@@ -191,6 +224,11 @@ class _Composer:
     def elements(self, view: str) -> list[dict]:
         """Na ordem do ES-DE: por tipo e nome. O zIndex desempata depois."""
         return [self.found[view][key] for key in sorted(self.found[view], key=lambda key: "_".join(key))]
+
+    def sources(self) -> dict[str, str]:
+        """O texto dos arquivos com elementos: é a base de uma edição neles."""
+        return {path.relative_to(self.folder).as_posix(): document.source
+                for path, document in self.read.items() if document.places}
 
     def _warn(self, text: str) -> None:
         file = self.files[-1]
@@ -253,12 +291,15 @@ class _Composer:
                 continue
             try:
                 info = path.stat()
-                root = _read_xml(str(path), info.st_mtime_ns, info.st_size)
+                document = self.edited.get(path) or _read_xml(str(path), info.st_mtime_ns, info.st_size)
             except (XmlInputError, OSError) as exc:
                 self._warn(f"o include {raw} não foi lido: {exc}")
                 continue
             self.files.append(path)
-            self._file(root)
+            self.documents.append(document)
+            self.read[path] = document
+            self._file(document.root)
+            self.documents.pop()
             self.files.pop()
 
     def _views(self, parent) -> None:
@@ -274,20 +315,27 @@ class _Composer:
         element_def = ELEMENTS.get(node.tag)
         if element_def is None or view not in element_def.views:
             return
-        # Só dá para gravar o que está em uma <view> direto no theme.xml.
-        in_theme = node in self.refs and node.getparent().getparent() is self.root
-        ref = self.refs[node] if in_theme else None
+        # Uma <view> direta do theme.xml está no modelo (`ref`); o resto é
+        # alterado pelo arquivo e pela posição nele (`place`).
+        in_model = node in self.refs and node.getparent().getparent() is self.root
+        ref = self.refs[node] if in_model else None
+        place, block = self.documents[-1].places.get(node, (None, ""))
+        file = self.files[-1].relative_to(self.folder).as_posix()
+        where = {"file": file, "ref": ref, "place": place, "block": block}
         for name in split_names(node.get("name", "")):
             element = self.found[view].setdefault((node.tag, name), {
-                "type": node.tag, "name": name, "properties": {}, "sources": {}, "refs": [], "shared": False,
+                "type": node.tag, "name": name, "properties": {}, "sources": {}, "refs": [], "places": [],
+                "shared": False,
             })
             if ref is None:
                 element["shared"] = True
+                if place is not None and where not in element["places"]:
+                    element["places"].append(where)
             elif ref not in element["refs"]:
                 element["refs"].append(ref)
-            self._properties(element, element_def, node, ref)
+            self._properties(element, element_def, node, where)
 
-    def _properties(self, element: dict, element_def, node, ref: int | None) -> None:
+    def _properties(self, element: dict, element_def, node, place: dict) -> None:
         definitions = {definition.name: definition for definition in element_def.properties}
         for child in child_elements(node):
             raw = _text(child)
@@ -310,9 +358,10 @@ class _Composer:
                 self._warn(f"{where}: {exc}")
                 continue
             element["properties"][child.tag] = value
-            element["sources"][child.tag] = {
-                "file": self.files[-1].relative_to(self.folder).as_posix(), "ref": ref,
-            }
+            # Com variável, ou com um caminho a partir de outro arquivo, o valor
+            # final não é o que está escrito, e é o escrito que se edita.
+            written = {"raw": raw} if raw != text or definition.type == PropType.PATH else {}
+            element["sources"][child.tag] = {**place, **written}
 
     def _value(self, text: str, definition):
         if definition.type == PropType.PATH:

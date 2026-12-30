@@ -1,13 +1,15 @@
 """
-Pasta do tema no disco: escolher, abrir, ler imagens e gravar o theme.xml.
+Pasta do tema no disco: escolher, abrir, ler imagens e gravar.
 
-É o único módulo que escreve nos arquivos do usuário, e só escreve o
-theme.xml. A versão anterior vai antes para `.esth-backup/`, e a troca é
-atômica: se algo falhar no meio, o arquivo que estava lá continua inteiro.
+É o único módulo que escreve nos arquivos do usuário, e só escreve os XML do
+tema que foram editados. A versão anterior vai antes para `.esth-backup/`, e a
+troca é atômica: se algo falhar no meio, os arquivos que estavam lá continuam
+inteiros.
 """
 
 import hashlib
 import os
+import re
 import shutil
 import string
 import tempfile
@@ -17,7 +19,8 @@ from pathlib import Path
 from .capabilities import CapabilitiesParseError, parse_capabilities
 from .compose import compose
 from .parser import parse_theme_xml
-from .serializer import serialize_theme
+from .serializer import ThemeSerializeError, serialize_file, serialize_theme
+from .xml_input import encode_source
 
 THEME_FILE = "theme.xml"
 BACKUP_FOLDER = ".esth-backup"
@@ -30,7 +33,7 @@ class FolderError(Exception):
 
 
 class FileChangedError(FolderError):
-    """O theme.xml no disco não é mais o que foi aberto."""
+    """Um arquivo do tema no disco não é mais o que foi aberto."""
 
 
 # ── Escolher ─────────────────────────────────────────────────────────────
@@ -131,12 +134,14 @@ def preview_theme(model: dict, chosen: dict[str, str]) -> dict:
     O tema montado como no ES-DE, com as alterações que ainda não foram salvas.
 
     Cada elemento diz em que posições de `model["views"]` ele está
-    (`indices`), e cada propriedade, de que arquivo veio e, se for editável,
-    de que posição (`index`).
+    (`indices`), e cada propriedade, de onde veio: a posição no modelo
+    (`index`) ou, nos outros lugares do tema, o arquivo e a posição nele
+    (`place`, a chave das edições em `model["files"]`).
     """
     folder = _folder(model.get("folder") or "")
     theme_xml = serialize_theme(model)
-    result = compose(folder, theme_xml, chosen)
+    others = {_relative(folder, name): content for name, (_, content) in _edited_files(folder, model).items()}
+    result = compose(folder, theme_xml, chosen, others)
     written = parse_theme_xml(theme_xml)
     for view, elements in result["views"].items():
         index_of = _match(written["views"][view], model["views"].get(view, []))
@@ -147,6 +152,25 @@ def preview_theme(model: dict, chosen: dict[str, str]) -> dict:
     return result
 
 
+def _edited_files(folder: Path, model: dict) -> dict[str, tuple[bytes, bytes]]:
+    """Os includes que o modelo edita: caminho -> (conteúdo original, conteúdo novo)."""
+    files = {}
+    for name, file in (model.get("files") or {}).items():
+        if name == THEME_FILE:
+            continue
+        if not isinstance(file, dict) or not isinstance(file.get("source"), str):
+            raise ThemeSerializeError(f"{name}: falta o texto original do arquivo")
+        try:
+            files[name] = encode_source(file["source"]), serialize_file(file["source"], file.get("edits") or {})
+        except (ThemeSerializeError, UnicodeError, LookupError) as exc:
+            raise ThemeSerializeError(f"{name}: {exc}") from exc
+    return files
+
+
+def _relative(folder: Path, name: str) -> str:
+    return _inside(folder, name).relative_to(folder).as_posix()
+
+
 def _match(written: list[dict], elements: list[dict]) -> dict[int, int]:
     """`ref` no arquivo gravado -> posição no modelo, pelo tipo e nome, em ordem."""
     positions: dict[tuple[str, str], list[int]] = {}
@@ -155,10 +179,10 @@ def _match(written: list[dict], elements: list[dict]) -> dict[int, int]:
     return {element["ref"]: positions[element["type"], element["name"]].pop(0) for element in written}
 
 
-def _theme_file(folder: Path) -> Path:
-    target = _inside(folder, THEME_FILE)
+def _theme_file(folder: Path, name: str = THEME_FILE) -> Path:
+    target = _inside(folder, name)
     if not target.is_file():
-        raise FolderError(f"a pasta não tem um arquivo {THEME_FILE}: {folder}")
+        raise FolderError(f"a pasta não tem um arquivo {name}: {folder}")
     return target
 
 
@@ -187,48 +211,79 @@ def _revision(content: bytes) -> str:
 # ── Gravar ───────────────────────────────────────────────────────────────
 
 
-def save_theme(model: dict, revision: str, force: bool = False) -> dict:
+def save_theme(model: dict, revisions: dict[str, str], force: bool = False) -> dict:
     """
-    Grava o tema na pasta de onde ele veio.
+    Grava o tema na pasta de onde ele veio: o theme.xml e os includes editados.
 
-    *revision* identifica o arquivo que o editor abriu ou gravou por último.
-    Se o disco tem outra versão, recusa, a não ser com *force*.
+    *revisions* (caminho -> versão) identifica os arquivos que o editor abriu
+    ou gravou por último; um include que ele nunca gravou é conferido com o
+    texto original que está no modelo. Se o disco tem outra versão, nada é
+    gravado, a não ser com *force*.
     """
     folder = _folder(model.get("folder") or "")
-    target = _theme_file(folder)
-    result = serialize_theme(model)
-    current = _read(target)
+    results = {THEME_FILE: serialize_theme(model)}
+    expected = {THEME_FILE: revisions.get(THEME_FILE, "")}
+    for name, (original, content) in _edited_files(folder, model).items():
+        results[name] = content
+        expected[name] = revisions.get(name) or _revision(original)
 
-    if current != result:
-        if _revision(current) != revision and not force:
-            raise FileChangedError(f"outro programa mudou o arquivo {target} depois que você o abriu")
+    # Primeiro confere tudo: ou todos os arquivos são gravados, ou nenhum.
+    pending: list[tuple[str, Path, bytes]] = []
+    changed = []
+    for name, result in results.items():
+        target = _theme_file(folder, name)
+        current = _read(target)
+        if current == result:
+            continue
+        if _revision(current) != expected[name]:
+            changed.append(str(target))
         # A troca atômica passaria por cima de um arquivo só de leitura.
         if not os.access(target, os.W_OK):
             raise FolderError(f"o arquivo é só de leitura: {target}")
-        try:
-            backup = _back_up(folder, current)
-            _replace(target, result)
-        except OSError as exc:
+        pending.append((name, target, current))
+    if changed and not force:
+        raise FileChangedError(f"outro programa mudou o arquivo {', '.join(changed)} depois que você o abriu")
+
+    replaced: list[tuple[Path, bytes]] = []
+    try:
+        backups = [str(_back_up(folder, name, current)) for name, _, current in pending]
+        for name, target, current in pending:
+            _replace(target, results[name])
+            replaced.append((target, current))
+    except OSError as exc:
+        cause = f"não foi possível gravar em {folder}: {exc.strerror or exc}"
+        if lost := [str(target) for target, content in replaced if not _restore(target, content)]:
             raise FolderError(
-                f"não foi possível gravar em {folder}: {exc.strerror or exc}. O {THEME_FILE} não mudou"
+                f"{cause}. Estes arquivos ficaram com a versão nova: {', '.join(lost)}. "
+                f"A versão anterior está em {BACKUP_FOLDER}"
             ) from exc
-    else:
-        backup = None
-    return {"revision": _revision(result), "backup": str(backup) if backup else None}
+        raise FolderError(f"{cause}. O tema não mudou") from exc
+    return {"revisions": {name: _revision(result) for name, result in results.items()}, "backups": backups}
 
 
-def _back_up(folder: Path, content: bytes) -> Path:
-    """Guarda *content*; a mesma versão não é guardada duas vezes."""
-    backups = _inside(folder, BACKUP_FOLDER)
-    backups.mkdir(exist_ok=True)
-    for existing in sorted(backups.glob("theme-*.xml")):
-        if existing.read_bytes() == content:
+def _restore(target: Path, content: bytes) -> bool:
+    try:
+        _replace(target, content)
+        return True
+    except OSError:
+        return False
+
+
+def _back_up(folder: Path, name: str, content: bytes) -> Path:
+    """Guarda *content* no mesmo caminho dentro de `.esth-backup`; a mesma versão, uma vez só."""
+    file = Path(_relative(folder, name)) if name != THEME_FILE else Path(name)
+    backups = _inside(folder, f"{BACKUP_FOLDER}/{file.parent.as_posix()}")
+    backups.mkdir(parents=True, exist_ok=True)
+    # "theme" não pode achar as cópias de "theme-simple".
+    of_this_file = re.compile(re.escape(file.stem) + r"-\d{8}-\d{6}(-\d+)?" + re.escape(file.suffix))
+    for existing in sorted(backups.iterdir()):
+        if of_this_file.fullmatch(existing.name) and existing.read_bytes() == content:
             return existing
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    number, target = 1, backups / f"theme-{stamp}.xml"
+    number, target = 1, backups / f"{file.stem}-{stamp}{file.suffix}"
     while target.exists():
         number += 1
-        target = backups / f"theme-{stamp}-{number}.xml"
+        target = backups / f"{file.stem}-{stamp}-{number}{file.suffix}"
     _replace(target, content)
     return target
 
