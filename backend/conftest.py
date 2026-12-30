@@ -1,3 +1,2 @@
-# Vazio de propósito: só para o pytest inserir backend/ no sys.path
-# (rootdir) e "app" ser importável nos testes sem precisar instalar o
-# pacote ou mexer em PYTHONPATH manualmente.
+# Empty on purpose: with it, pytest puts backend/ in sys.path and the tests can
+# import "app" without an installation.

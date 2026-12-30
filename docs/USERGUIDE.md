@@ -1,0 +1,215 @@
+# ESTh user guide
+
+This guide shows how to make a theme for ES-DE with ESTh, from the download to the
+theme on your screen. You do not need to know XML.
+
+[![Watch the video tutorial](images/tutorial.jpg)](tutorial.mp4)
+
+**[Watch the video](tutorial.mp4)**. It has no sound: the text at the bottom explains
+each step. It makes the same theme as this guide.
+
+- [1. Install](#1-install)
+- [2. The window](#2-the-window)
+- [3. Make a theme](#3-make-a-theme)
+- [4. Change the colors](#4-change-the-colors)
+- [5. Add your images](#5-add-your-images)
+- [6. Move and resize](#6-move-and-resize)
+- [7. Edit the screen of the games](#7-edit-the-screen-of-the-games)
+- [8. Add, rename and remove elements](#8-add-rename-and-remove-elements)
+- [9. Save](#9-save)
+- [10. See the theme in ES-DE](#10-see-the-theme-in-es-de)
+- [Edit a theme of another person](#edit-a-theme-of-another-person)
+- [If there is a problem](#if-there-is-a-problem)
+
+## 1. Install
+
+Go to the [page of the releases](https://github.com/RtaSistemas/ESTh/releases) and
+download the file for your computer. You do not need Python or Node.js.
+
+| Computer | File | Start |
+|---|---|---|
+| Windows 10 or 11 | `ESTh-windows-x64.zip` | Extract the file. Double-click `esth.exe`. |
+| Linux | `ESTh-linux-x64.tar.gz` | Extract the file. In a terminal, start `./esth`. |
+
+On macOS, or if you want to change the program, use the
+[installation from the source](../README.md#install-and-start).
+
+**Windows can show "Windows protected your PC".** The program has no paid digital
+signature. If you downloaded it from the page above, click **More info** and then
+**Run anyway**. The page has the file `SHA256SUMS.txt`, with which you can check the
+download.
+
+Two windows open:
+
+- a dark window with text. This is the program. **Keep it open.**
+- a page in your browser. This is the editor.
+
+ESTh operates only on your computer. It does not send your files to the internet.
+To stop it, close the dark window.
+
+## 2. The window
+
+![The ESTh window with a theme open](images/editor.png)
+
+| Area | What it does |
+|---|---|
+| Top | Make or open a theme, undo, redo and save. |
+| Left | The elements of the screen. The ones at the top of the list are in front. |
+| Center | The preview. Click an element to select it. |
+| Above the preview | The two screens, and the system that the preview shows. |
+| Right | The properties of the selected element, and the variables. |
+
+ES-DE has two screens. In ESTh, their names are:
+
+- **system**: you select a console.
+- **gamelist**: you select a game.
+
+The preview shows sample games. ESTh does not read your games.
+
+## 3. Make a theme
+
+1. Click **New theme**.
+2. Write a name, for example `buttons`.
+3. Select how the theme shows the games: **List**, **Carousel** or **Grid**.
+4. Examine the folder. If ESTh finds the themes folder of ES-DE, it is already selected.
+5. Click **Create theme**.
+
+![The window New theme](images/new-theme.png)
+
+The theme operates in ES-DE immediately. All the next steps are changes to it.
+
+## 4. Change the colors
+
+A **variable** is a name for a value. A new theme has five colors, and each one is a variable.
+
+1. On the right, click **Variables**.
+2. Change `accentColor`, for example to `D9480F`.
+
+![The tab Variables](images/variables.png)
+
+All the elements that use the color change at the same time: here, the selected game and the stars.
+
+## 5. Add your images
+
+The images stay in the folder of the theme. Copy them with the file manager of your computer.
+
+```text
+buttons/
+└── images/
+    ├── art/        one large image for each system: snes.jpg, gb.jpg, arcade.jpg...
+    └── logos/      one logo for each system: snes.png, gb.png, arcade.png...
+```
+
+The name of each file must be the name that ES-DE uses for the system. For most
+systems, it is the name of the folder of the games.
+
+**Logos.** The new theme already looks for PNG files in `images/logos`. When you go back to
+ESTh, they appear. A system without a logo shows its name as text.
+
+**A background for each system:**
+
+1. Click **system** above the preview.
+2. In the list on the left, select `background`.
+3. On the right, in `path`, write `./images/art/${system.theme}.jpg`. ES-DE replaces
+   `${system.theme}` with the name of each system.
+4. The image is dark because `background` has a dark color, and ES-DE mixes the two. Put the
+   pointer on `color` and click the cross, **Remove this value**.
+5. Use the **System** list above the preview to see other systems.
+
+![The screen of the systems with a background image](images/system.png)
+
+Use images that you made or that you have permission to use, mainly if you will publish the theme.
+
+## 6. Move and resize
+
+| To do this | Do this |
+|---|---|
+| Move | Drag the element. |
+| Move a small distance | Push an arrow key. With `Shift`, the distance is larger. |
+| Resize | Drag a white square at a corner. |
+| Set an exact position | Write the numbers in `pos` and `size`, on the right. |
+
+The numbers go from `0` to `1`: they are parts of the screen. `0.5 0.5` is the center, on all screens.
+
+If an element does not appear, it can be behind a different one. A larger `zIndex` moves it to the front.
+
+## 7. Edit the screen of the games
+
+1. Click **gamelist** above the preview.
+2. Select `background` and write the same `path` as before.
+3. Click `color` and select a dark gray. The text continues to be easy to read.
+
+The color of `background` comes from a variable. Thus ESTh asks where to make the change:
+
+![The question about a variable](images/question.png)
+
+- **Change backgroundColor** changes all the places that use the variable.
+- **Change only here** changes only this element.
+
+Here, click **Change only here**.
+
+![The screen of the games](images/editor.png)
+
+The gray box is the place of the image of the game. ES-DE shows your images there.
+
+## 8. Add, rename and remove elements
+
+- **Add:** click **+** above the list and select a type. Then set its properties on the right.
+  A new `text` is black: on a dark background, change its `color`.
+- **Rename:** select the element and push `F2`. The name is only for you. The two screens can use the same name.
+- **Remove:** select the element and push `Delete`.
+- **A mistake:** push `Ctrl+Z`. ESTh keeps many steps.
+
+![The types of elements](images/add.png)
+
+| Type | Shows |
+|---|---|
+| `image` | A picture, or a color area. |
+| `text` | A fixed text, or data of the game such as its name. |
+| `video` | The video of the game. |
+| `rating` | The stars. |
+| `datetime` | A date, for example the release date. |
+| `badges` | Small icons, for example for a favorite game. |
+| `helpsystem` | The buttons that you can push. |
+
+## 9. Save
+
+Click **Save**. ESTh writes only the files that you changed. Before that, it copies the previous
+files to the folder `.esth-backup`, in the folder of the theme.
+
+## 10. See the theme in ES-DE
+
+1. If the theme is not in the themes folder of ES-DE, copy it there. Usually, this is the folder
+   `ES-DE/themes` in your user folder.
+2. Start ES-DE again.
+3. Open the main menu, then **UI settings**, and select the theme.
+
+The preview is near the real result, but not equal. Look at the theme in ES-DE before you
+publish it. If the clock does not appear, activate it in the menu of ES-DE.
+
+## Edit a theme of another person
+
+1. Make a copy of the folder of the theme.
+2. In ESTh, click **Open theme folder** and select the copy.
+3. Select the variant, the colors and the screen shape above the preview.
+
+ESTh keeps all the parts of the files that you do not change. Read the license of the theme
+before you publish your version.
+
+Read [Edit a theme that exists](../README.md#edit-a-theme-that-exists) for the details.
+
+## If there is a problem
+
+| Problem | Solution |
+|---|---|
+| The browser does not open. | Read the address in the dark window, for example `http://localhost:8000`, and open it. |
+| "The backend does not respond." | The dark window is closed. Start ESTh again. |
+| An image does not appear. | Examine the name of the file. On Linux, `SNES.png` and `snes.png` are different. |
+| `maxSize` has no effect. | Remove the value of `size`. ES-DE uses `size` first. |
+| ES-DE does not show the theme. | Make sure that `theme.xml` is directly in the folder of the theme, not in one more folder. |
+
+To tell us about a different problem, [write an issue](https://github.com/RtaSistemas/ESTh/issues).
+Include the version of ESTh, your system, and what you did.
+
+The [README](../README.md) has the full reference: all the elements, the variants, the
+[limits](../README.md#limits) and [more solutions](../README.md#problems-and-solutions).

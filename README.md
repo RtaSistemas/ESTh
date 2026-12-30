@@ -11,6 +11,9 @@ You do not need ES-DE on your computer to use ESTh.
 > ESTh changes only the values that you edit, in the file that contains them.
 > Read [Limits](#limits) before you edit a complex theme.
 
+**New here?** [Download ESTh](https://github.com/RtaSistemas/ESTh/releases) and read the
+[user guide](docs/USERGUIDE.md). It has a [video](docs/tutorial.mp4). This README is the full reference.
+
 ## Contents
 
 - [What problem ESTh solves](#what-problem-esth-solves)
@@ -69,6 +72,13 @@ folder, it changes only the XML files that you edited, and only when you click
 | **Inspector** | The panel on the right that shows the properties of the selected element. |
 
 ## Install and start
+
+**To use ESTh,** download it from the
+[page of the releases](https://github.com/RtaSistemas/ESTh/releases), for Windows or Linux.
+You do not need Python or Node.js. The [user guide](docs/USERGUIDE.md#1-install) shows the steps.
+
+**To change ESTh, or to use it on macOS,** start it from the source. The rest of this section
+shows how.
 
 ESTh has two programs. The **backend** reads and writes the XML files. The
 **frontend** is the page that you see in the browser. The two programs must
@@ -955,6 +965,7 @@ backend/
 │   ├── geometry.py                fractions to pixels, and back
 │   └── schema/es_de_elements.py   definition of the elements
 ├── esth.py                        ESTh as one program
+├── package.py                     puts the executable and the licenses in one download
 └── tests/
 frontend/
 ├── src/
@@ -1065,12 +1076,29 @@ python tests/smoke_executable.py dist/esth
 ```
 
 The last command opens and saves a small theme with the executable. GitHub does
-this on Linux and Windows after each push. There is no download of the
-executable at this time.
+this on Linux and Windows after each push.
+
+If no port is given, `esth` uses the first free port from 8000. With a second ESTh open, it is 8001.
+
+### Publish a version
+
+Change the version in `backend/app/main.py` and `frontend/package.json`, and the text in
+`docs/release-notes.md`. Then push a tag with the same version:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+`.github/workflows/release.yml` makes the executables, tests them, adds the licenses
+(`backend/package.py`) and publishes them as a test version.
 
 `CLAUDE.md` contains the code rules and the commit message format, in
 Portuguese.
 
 ## License
 
-This repository does not have a license file.
+ESTh has the [MIT license](LICENSE). The executable contains programs of other persons, with their
+own licenses: the download has them in `THIRD-PARTY-LICENSES.txt`.
+
+ESTh is not part of ES-DE. The names of the systems belong to their owners.

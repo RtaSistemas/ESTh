@@ -15,6 +15,7 @@ from app.serializer import serialize_theme
 
 ROOT = Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
+GUIDE = (ROOT / "docs/USERGUIDE.md").read_text(encoding="utf-8")
 CLAUDE = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
 # Inside a code block, `# text` is a comment and not a title.
 PROSE = re.sub(r"```.*?```", "", README, flags=re.S)
@@ -84,6 +85,34 @@ def test_each_local_file_that_is_linked_exists():
     links = re.findall(r"\]\((?!https?:|#)([^)]+)\)", README)
     assert links
     assert [link for link in links if not (ROOT / link).exists()] == []
+
+
+def _anchors(text: str) -> set[str]:
+    titles = re.findall(r"^#+ (.+)$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)
+    return {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
+
+
+def test_the_links_of_the_user_guide_exist():
+    links = re.findall(r"\]\((?!https?:)([^)#]*)#?([^)]*)\)", GUIDE)
+    assert len(links) > 10
+    for path, anchor in links:
+        file = ROOT / "docs" / path if path else ROOT / "docs/USERGUIDE.md"
+        assert file.exists(), path
+        assert not anchor or anchor in _anchors(file.read_text(encoding="utf-8")), f"{path}#{anchor}"
+
+
+@pytest.mark.parametrize("name", [
+    "New theme", "Create theme", "List", "Carousel", "Grid", "Variables", "Open theme folder", "Save", "Remove this value",
+    "System", "Change only here",
+])
+def test_the_user_guide_uses_the_names_of_the_screen(name):
+    assert f"**{name}**" in GUIDE
+    assert any(name in file.read_text(encoding="utf-8") for file in (ROOT / "frontend/src").rglob("*.tsx"))
+
+
+def test_the_version_is_the_same_in_all_places():
+    page = json.loads((ROOT / "frontend/package.json").read_text(encoding="utf-8"))["version"]
+    assert page == app.version
 
 
 def test_the_list_of_files_in_the_readme_is_complete():

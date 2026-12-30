@@ -1,0 +1,70 @@
+name: Release
+
+# A tag such as v0.1.0 makes the executables and publishes them as a test version.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.file }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          # The older Ubuntu: an executable does not start on a Linux older than the one that made it.
+          - os: ubuntu-22.04
+            program: esth
+            file: ESTh-linux-x64.tar.gz
+          - os: windows-latest
+            program: esth.exe
+            file: ESTh-windows-x64.zip
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22.22.2"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: pip install -r requirements.txt -r requirements-build.txt
+        working-directory: backend
+      - run: pyinstaller --onefile --name esth --add-data "../frontend/dist:frontend" esth.py
+        working-directory: backend
+      - run: python tests/smoke_executable.py dist/${{ matrix.program }}
+        working-directory: backend
+      - run: python package.py dist/${{ matrix.program }} ${{ matrix.file }}
+        working-directory: backend
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: backend/${{ matrix.file }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          path: files
+          merge-multiple: true
+      - run: sha256sum ESTh-* > SHA256SUMS.txt
+        working-directory: files
+      - run: gh release create "$TAG" files/* docs/tutorial.mp4 --prerelease --title "ESTh $TAG" --notes-file docs/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
