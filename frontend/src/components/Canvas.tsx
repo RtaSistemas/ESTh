@@ -624,7 +624,7 @@ function ElementVisual({
     const rawColor = (element.properties.color as string) ?? "000000FF";
     const resolvedColor = resolveVariable(rawColor, variables);
     const [, refH] = reference;
-    const fontSizeNorm = (element.properties.fontSize as number) ?? 0.035;
+    const fontSizeNorm = (element.properties.fontSize as number) ?? 0.045;
     const fontSizePx = fontSizeNorm * refH;
     const defaultAlign = element.type === "gamelistinfo" ? "right" : "left";
     const align = (element.properties.horizontalAlignment as string) ?? defaultAlign;
@@ -908,7 +908,8 @@ export function Canvas({
             composição completa com o Iconic: sem isso, vários elementos
             empilhados na mesma caixa pareciam "um só", indistinguíveis). */}
         {drawOrder.map(({ el, index }) => {
-          if (el.properties.pos !== undefined) return null;
+          // null: elemento criado no editor; undefined: tema importado.
+          if (el.properties.pos != null) return null;
           const size = (el.properties.size as [number, number]) ?? [0.2, 0.1];
           const origin = (el.properties.origin as [number, number]) ?? [0, 0];
           const box = effectiveBox(index, resolveElementBox(fallbackPos(index), size, origin, reference));
@@ -932,7 +933,7 @@ export function Canvas({
           const size = (el.properties.size as [number, number]) ?? [0.2, 0.1];
           const box = effectiveBox(index, resolveElementBox(pos, size, origin, reference));
           const isSelected = selectedIndices.includes(index);
-          const isUnpositioned = el.properties.pos === undefined;
+          const isUnpositioned = el.properties.pos == null;
           const fontSize = 11 / displayScale;
           const gap = 5 / displayScale;
           const tagHeight = fontSize + 8 / displayScale;
