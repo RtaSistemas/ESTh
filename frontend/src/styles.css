@@ -585,8 +585,10 @@ select option {
 .viewport-loading {
   color: var(--text-muted);
 }
-.canvas-frame {
+.canvas-stretch {
   flex-shrink: 0; /* with zoom, it goes beyond the area and the scroll bar appears */
+}
+.canvas-frame {
   background: #171a21;
   box-shadow: 0 0 0 1px var(--border-strong), 0 20px 50px rgba(0, 0, 0, 0.55);
 }

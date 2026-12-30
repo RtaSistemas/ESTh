@@ -141,6 +141,27 @@ test("the zoom fits in the window, enlarges at the pointer and keeps the positio
   await expect.poll(width).toBeCloseTo(fitted * 1.25, 0);
 });
 
+test("a zoom gesture draws the theme again only when it stops", async ({ editor }) => {
+  await load(editor, ONE);
+  const { page } = editor;
+  await editor.canvas.evaluate((canvas) => {
+    // Each new width of the canvas is one more drawing.
+    new MutationObserver((changes) => {
+      canvas.dataset.draws = String(Number(canvas.dataset.draws ?? 0) + changes.length);
+    }).observe(canvas, { attributeFilter: ["width"] });
+  });
+  const width = (await editor.canvas.boundingBox())!.width;
+  await editor.canvas.hover();
+  await page.keyboard.down("Control");
+  for (let turn = 0; turn < 20; turn++) await page.mouse.wheel(0, -20);
+  await page.keyboard.up("Control");
+  // The canvas becomes sharp again: one pixel of the drawing for each one on the page.
+  await expect.poll(() => editor.canvas.evaluate((canvas: HTMLCanvasElement) =>
+    Math.round(canvas.width / devicePixelRatio - canvas.getBoundingClientRect().width))).toBe(0);
+  expect((await editor.canvas.boundingBox())!.width).toBeGreaterThan(width * 2);
+  expect(Number(await editor.canvas.getAttribute("data-draws"))).toBeLessThan(8);
+});
+
 test("Ctrl+S ends the field, saves, and the status follows the disk", async ({ editor }) => {
   const folder = await openFolder(editor, { "theme.xml": ONE });
   const { page } = editor;

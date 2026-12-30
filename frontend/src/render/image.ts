@@ -37,8 +37,22 @@ export function fitInside([maxWidth, maxHeight]: Pair, [w, h]: Pair): Pair {
   return [w * scale, h * scale];
 }
 
-const MAX_CACHE = 200;
-const cache = new Map<string, HTMLCanvasElement>();
+// A full screen at 200% has 8 million pixels, of 4 bytes each: the limit is the
+// total size and not the number of images.
+const MAX_CACHE_PIXELS = 64_000_000;
+const cache = new Map<string, HTMLCanvasElement>(); // the last one used is at the end
+let cachedPixels = 0;
+
+function keep(key: string, result: HTMLCanvasElement) {
+  cache.set(key, result);
+  cachedPixels += result.width * result.height;
+  for (const [oldest, { width, height }] of cache) {
+    if (cachedPixels <= MAX_CACHE_PIXELS || oldest === key) break;
+    cache.delete(oldest);
+    cachedPixels -= width * height;
+  }
+}
+
 const ids = new WeakMap<HTMLImageElement, number>();
 let nextId = 1;
 
@@ -77,10 +91,12 @@ export function drawImage(
   const scale = Math.min(4, Math.hypot(a, b) || 1);
   const key = JSON.stringify([idOf(image), width, height, scale, style]);
   let result = cache.get(key);
-  if (!result) {
-    result = render(image, width, height, scale, style);
+  if (result) {
+    cache.delete(key);
     cache.set(key, result);
-    if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value!);
+  } else {
+    result = render(image, width, height, scale, style);
+    keep(key, result);
   }
   ctx.drawImage(result, x, y, width, height);
 }

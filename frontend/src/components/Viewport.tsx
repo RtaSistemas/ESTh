@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { isAsking, isTyping, shortcutOf } from "../keys";
 
@@ -7,6 +7,8 @@ const GRIDS = [0.01, 0.025, 0.05, 0.1];
 // More than 200% would make a canvas too large for the memory of the browser.
 const [MIN_ZOOM, MAX_ZOOM] = [0.1, 2];
 const STEP = 1.25;
+// Without another zoom step in this time, the gesture ended.
+const REDRAW_AFTER_MS = 120;
 const limit = (zoom: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 
 interface ViewportProps {
@@ -35,6 +37,27 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
   const border = 2;
   const fit = area && limit(Math.min((area[0] - border) / reference[0], (area[1] - border) / reference[1]));
   const scale = zoom ?? fit;
+
+  // A drawing of a full theme takes longer than one zoom step: during the gesture the
+  // browser stretches the last drawing, and the canvas draws again at the end.
+  const [lastDrawn, setLastDrawn] = useState<number | null>(null);
+  const drawn = lastDrawn ?? scale;
+  // A drag keeps the drawing that it started with: Konva finds the elements in it.
+  const [isPressed, setIsPressed] = useState(false);
+  useEffect(() => {
+    if (!isPressed) return;
+    const release = () => setIsPressed(false);
+    const events = ["pointerup", "pointercancel", "blur"];
+    events.forEach((event) => window.addEventListener(event, release));
+    return () => events.forEach((event) => window.removeEventListener(event, release));
+  }, [isPressed]);
+  useEffect(() => {
+    if (isPressed || scale === lastDrawn) return;
+    const timer = setTimeout(() => setLastDrawn(scale), REDRAW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [scale, lastDrawn, isPressed]);
+  const drawing = useMemo(() => drawn !== null && children(drawn), [children, drawn]);
+  const isStretched = scale !== null && scale !== drawn;
 
   const canvasBox = () => frame.current!.querySelector(".canvas-frame")?.getBoundingClientRect();
 
@@ -88,7 +111,15 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
   return (
     <div className="viewport-area">
       <div className="viewport" ref={frame}>
-        {scale !== null && children(scale)}
+        <div
+          className="canvas-stretch"
+          style={isStretched ? { width: reference[0] * scale, height: reference[1] * scale } : undefined}
+          onPointerDownCapture={() => setIsPressed(true)}
+        >
+          <div style={isStretched ? { width: reference[0] * drawn!, transform: `scale(${scale / drawn!})`, transformOrigin: "0 0" } : undefined}>
+            {drawing}
+          </div>
+        </div>
       </div>
       <div className="view-bar">
         <label className="view-grid" title="Shows lines, and what you drag snaps to them">
