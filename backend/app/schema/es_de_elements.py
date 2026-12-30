@@ -53,6 +53,13 @@ class PropType(str, Enum):
 
 
 @dataclass(frozen=True)
+class Suggestion:
+    value: str
+    help: str
+    alone: bool = False         # does not go in a list with other values
+
+
+@dataclass(frozen=True)
 class PropertyDef:
     name: str
     type: PropType
@@ -61,6 +68,8 @@ class PropertyDef:
     max_value: float | None = None
     valid_values: tuple[str, ...] | None = None  # for a STRING with a closed set of values
     only_when: str | None = None  # note about a condition (example: "type == horizontalWheel")
+    suggestions: tuple[Suggestion, ...] = ()    # known values of a STRING that also takes a list of them
+    max_suggestions: int | None = None          # ES-DE ignores the values after these
     asset: str = "image"        # for a PATH, the files that it takes: "image", "font" or "video"
 
 
@@ -117,6 +126,23 @@ SCOPE = _choice("scope", "shared", "shared", "view", "menu", "none")
 # No default value: it is `nearest`, or `linear` with a rotation that is not a multiple of 90.
 INTERPOLATION = _choice("interpolation", None, "nearest", "linear")
 IMAGE_INTERPOLATION = _choice("imageInterpolation", "linear", "nearest", "linear")
+
+_MEDIA = tuple(Suggestion(value, text) for value, text in (
+    ("cover", "front of the box"),
+    ("backcover", "back of the box"),
+    ("3dbox", "box in 3D"),
+    ("marquee", "logo of the game"),
+    ("screenshot", "the game"),
+    ("titlescreen", "title of the game"),
+    ("miximage", "a mix of images"),
+    ("fanart", "art"),
+    ("physicalmedia", "disc or cartridge"),
+))
+_ANY_IMAGE = Suggestion("image", "the first that exists", alone=True)
+_NO_MEDIA = Suggestion("none", "no image", alone=True)
+# The items of a carousel or grid: ES-DE reads two values at most.
+ITEM_IMAGE_TYPE = PropertyDef("imageType", PropType.STRING, default="marquee",
+                              suggestions=(*_MEDIA, _NO_MEDIA), max_suggestions=2)
 
 # Groups that repeat with the same names, ranges and defaults in THEMES.md.
 OPACITY = _fraction("opacity", 1.0)
@@ -193,7 +219,7 @@ CAROUSEL = ElementDef(
         PropertyDef("horizontalOffset", PropType.FLOAT, default=0.0, min_value=-1.0, max_value=1.0),
         PropertyDef("verticalOffset", PropType.FLOAT, default=0.0, min_value=-1.0, max_value=1.0),
         PropertyDef("staticImage", PropType.PATH, default=None),
-        PropertyDef("imageType", PropType.STRING, default="marquee"),
+        ITEM_IMAGE_TYPE,
         PropertyDef("defaultImage", PropType.PATH, default=None),
         PropertyDef("itemsBeforeCenter", PropType.UNSIGNED_INTEGER, default=8, min_value=0, max_value=20,
                     only_when="type in (horizontalWheel, verticalWheel)"),
@@ -244,7 +270,7 @@ IMAGE = ElementDef(
         PropertyDef("cornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
         *_image_box_props(0.0, 3.0),
         PropertyDef("default", PropType.PATH, default=None),
-        PropertyDef("imageType", PropType.STRING, default=None),
+        PropertyDef("imageType", PropType.STRING, default=None, suggestions=(*_MEDIA, _ANY_IMAGE)),
         PropertyDef("tileSize", PropType.NORMALIZED_PAIR, default=None, min_value=0.0, max_value=1.0),
         _choice("tileHorizontalAlignment", "left", "left", "right"),
         _choice("tileVerticalAlignment", "bottom", "top", "bottom"),
@@ -317,7 +343,7 @@ GRID = ElementDef(
         PropertyDef("itemSpacing", PropType.NORMALIZED_PAIR, default=None,
                     min_value=-1.0, max_value=0.1),
         PropertyDef("staticImage", PropType.PATH, default=None),
-        PropertyDef("imageType", PropType.STRING, default="marquee"),
+        ITEM_IMAGE_TYPE,
         PropertyDef("defaultImage", PropType.PATH, default=None),
         PropertyDef("fractionalRows", PropType.BOOLEAN, default=False),
         PropertyDef("scaleInwards", PropType.BOOLEAN, default=False),
@@ -398,7 +424,7 @@ VIDEO = ElementDef(
         PropertyDef("imageCornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
         *_image_box_props(0.0, 2.0),
         PropertyDef("default", PropType.PATH, default=None, asset="video"),
-        PropertyDef("imageType", PropType.STRING, default=None),
+        PropertyDef("imageType", PropType.STRING, default=None, suggestions=(*_MEDIA, _ANY_IMAGE, _NO_MEDIA)),
         SATURATION,
         *ROTATION_PROPS,
         OPACITY,

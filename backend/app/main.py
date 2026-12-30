@@ -98,6 +98,8 @@ def get_schema():
                         "minValue": p.min_value,
                         "maxValue": p.max_value,
                         "validValues": p.valid_values,
+                        "suggestions": p.suggestions,
+                        "maxSuggestions": p.max_suggestions,
                         "onlyWhen": p.only_when,
                         "asset": p.asset if p.type == PropType.PATH else None,
                     }

@@ -93,11 +93,30 @@ export interface Item {
   homes: Home[];
 }
 
+const zIndexIn = (schema: Schema) => ({ element }: Item) =>
+  (element.properties.zIndex as number) ?? schema.elements[element.type]?.defaultZIndex ?? 0;
+
 /** The elements from back to front. A tie keeps the order of the theme. */
 export function drawOrder(items: Item[], schema: Schema): Item[] {
-  const zIndexOf = ({ element }: Item) =>
-    (element.properties.zIndex as number) ?? schema.elements[element.type]?.defaultZIndex ?? 0;
+  const zIndexOf = zIndexIn(schema);
   return [...items].sort((a, b) => zIndexOf(a) - zIndexOf(b));
+}
+
+/**
+ * The values of `zIndex` that put *item* in front of or behind all the others; null
+ * if it is already there. An element without this property is always on top in ES-DE.
+ */
+export function layerOf(item: Item, items: Item[], schema: Schema): { front: number | null; back: number | null } {
+  const zIndexOf = zIndexIn(schema);
+  const others = items
+    .filter(({ id, element }) => id !== item.id && schema.elements[element.type]?.properties.some(({ name }) => name === "zIndex"))
+    .map(zIndexOf);
+  if (!others.length) return { front: null, back: null };
+  const [own, highest, lowest] = [zIndexOf(item), Math.max(...others), Math.min(...others)];
+  return {
+    front: own > highest ? null : Math.floor(highest) + 1,
+    back: own < lowest ? null : Math.ceil(lowest) - 1,
+  };
 }
 
 const targetOf = ({ index, file, place }: Source): Target | null =>

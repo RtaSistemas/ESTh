@@ -5,7 +5,7 @@ import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { alsoRemoved, composedItems, editTarget, fileItems, fileOf, lockReason, isMain, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
+import { alsoRemoved, composedItems, editTarget, fileItems, fileOf, lockReason, isMain, layerOf, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
@@ -308,6 +308,8 @@ export default function App() {
   const selectedItems = items.filter(({ id }) => selected.includes(id));
   const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null;
   const selectedElementDef = selectedItem && schema ? schema.elements[selectedItem.element.type] : null;
+
+  const layer = selectedItem && schema ? layerOf(selectedItem, items, schema) : undefined;
 
   function handleSelect(id: string, additive: boolean) {
     setTab("element");
@@ -1155,6 +1157,13 @@ export default function App() {
               }}
               onForgetVariable={(name) => setAnswers(({ [name]: _forgotten, ...rest }) => rest)}
               onUseVariable={isFull ? setLinking : undefined}
+              layer={
+                layer && {
+                  canRaise: layer.front !== null,
+                  canLower: layer.back !== null,
+                  onMove: (to) => edit([{ id: selectedItem!.id, property: "zIndex", value: layer[to] }]),
+                }
+              }
               onChoosePath={model.folder ? setChoosingPath : undefined}
               onChange={updateProperty}
             />

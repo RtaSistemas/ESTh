@@ -129,6 +129,19 @@ def test_interpolation_is_in_each_element_that_draws_images():
     assert [tag for tag in props if "mipmap" in props[tag]] == ["image"]
 
 
+def test_image_type_suggests_the_names_of_es_de_and_accepts_a_list():
+    props = {tag: {p.name: p for p in element.properties} for tag, element in ELEMENTS.items()}
+    names = {tag: {s.value for s in props[tag]["imageType"].suggestions} for tag in ("image", "video", "carousel", "grid")}
+    media = {"marquee", "cover", "backcover", "3dbox", "physicalmedia", "screenshot", "titlescreen", "miximage", "fanart"}
+    assert names == {"image": media | {"image"}, "video": media | {"image", "none"},
+                     "carousel": media | {"none"}, "grid": media | {"none"}}
+    assert {tag: props[tag]["imageType"].max_suggestions for tag in names} == {
+        "image": None, "video": None, "carousel": 2, "grid": 2}
+    # A suggestion is not a limit: a theme can write two names, or a variable.
+    for text in ("cover,screenshot", "${mediaType}"):
+        assert value_problem(text, props["video"]["imageType"]) is None
+
+
 def test_no_property_that_es_de_does_not_have():
     # Names that this schema had and that do not exist in THEMES.md. ES-DE is
     # strict: an error in the structure stops the theme from loading.

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { isColor, pickColor } from "../variables";
 import { DraftInput } from "./DraftInput";
 import { Icon, TypeIcon } from "./Icon";
+import { SuggestionField } from "./SuggestionField";
 import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
 
 interface InspectorProps {
@@ -30,6 +31,8 @@ interface InspectorProps {
   onUseVariable?: (propName: string) => void;
   /** Absent when the theme is not in a folder. */
   onChoosePath?: (propName: string) => void;
+  /** To put the element in front of or behind the others. */
+  layer?: { canRaise: boolean; canLower: boolean; onMove: (to: "front" | "back") => void };
   onChange: (propName: string, value: unknown) => void;
 }
 
@@ -51,6 +54,7 @@ export function Inspector({
   onForgetVariable,
   onUseVariable,
   onChoosePath,
+  layer,
   onChange,
 }: InspectorProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(closedSections);
@@ -132,6 +136,7 @@ export function Inspector({
             min={propDef.minValue ?? undefined}
             max={propDef.maxValue ?? undefined}
             value={String(value ?? "")}
+            placeholder={propDef.name === "zIndex" ? `${elementDef!.defaultZIndex} (default)` : undefined}
             atEnd={atEnd}
             onCommit={(text) => onChange(propDef.name, Number(text))}
           />
@@ -224,6 +229,17 @@ export function Inspector({
               <Icon name="folder" size={14} />
             </button>
           </div>
+        ) : propDef.suggestions?.length ? (
+          <SuggestionField
+            key={`${element!.type} ${element!.name}`}
+            name={propDef.name}
+            value={(value as string) ?? ""}
+            suggestions={propDef.suggestions}
+            max={propDef.maxSuggestions}
+            onChoose={(chosen) => onChange(propDef.name, chosen)}
+          >
+            {input}
+          </SuggestionField>
         ) : (
           input
         )}
@@ -262,6 +278,16 @@ export function Inspector({
           </span>
         )}
         {renderProperty(propDef)}
+        {propDef.name === "zIndex" && layer && (
+          <div className="layer-buttons">
+            <button type="button" className="btn" disabled={!layer.canRaise} title="In front of all the others" onClick={() => layer.onMove("front")}>
+              To front
+            </button>
+            <button type="button" className="btn" disabled={!layer.canLower} title="Behind all the others" onClick={() => layer.onMove("back")}>
+              To back
+            </button>
+          </div>
+        )}
         {isSet && !reason && (
           <button
             type="button"

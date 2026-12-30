@@ -46,6 +46,63 @@ const ELEMENT: ThemeElement = {
   },
 };
 
+describe("Inspector: the layer of the element", () => {
+  const def = (properties: ElementDef["properties"]): ElementDef => ({ ...ELEMENT_DEF, properties });
+  const zIndex = { ...ELEMENT_DEF.properties[1], default: null };
+
+  it("shows the default of zIndex, and moves to the front or the back", () => {
+    const onLayer = vi.fn();
+    render(<Inspector element={{ ...ELEMENT, properties: {} }} elementDef={def([zIndex])} layer={{ canRaise: true, canLower: false, onMove: onLayer }} onChange={vi.fn()} />);
+    expect(screen.getByPlaceholderText("30 (default)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "To front" }));
+    expect(onLayer).toHaveBeenCalledWith("front");
+    expect(screen.getByRole("button", { name: "To back" })).toBeDisabled();
+  });
+
+  it("has no buttons for an element without zIndex", () => {
+    render(<Inspector element={ELEMENT} elementDef={def([ELEMENT_DEF.properties[0]])} layer={{ canRaise: true, canLower: true, onMove: vi.fn() }} onChange={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "To front" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Inspector: a property with suggestions", () => {
+  const media: ElementDef["properties"][0] = {
+    ...ELEMENT_DEF.properties[5], name: "imageType", type: "STRING", maxSuggestions: 2,
+    suggestions: [
+      { value: "cover", help: "front of the box", alone: false },
+      { value: "fanart", help: "art", alone: false },
+      { value: "marquee", help: "logo", alone: false },
+      { value: "none", help: "no image", alone: true },
+    ],
+  };
+  const show = (value: string | undefined, onChange = vi.fn()) => {
+    render(<Inspector element={{ ...ELEMENT, properties: { imageType: value } }} elementDef={{ ...ELEMENT_DEF, properties: [media] }} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show the values of imageType" }));
+    return onChange;
+  };
+
+  it("a click replaces the value and closes the list; the text field stays free", () => {
+    const onChange = show("${media}");
+    fireEvent.click(screen.getByRole("button", { name: /^fanart/ }));
+    expect(onChange).toHaveBeenCalledWith("imageType", "fanart");
+    expect(screen.queryByText("front of the box")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "cover fanart" } });
+    expect(onChange).toHaveBeenLastCalledWith("imageType", "cover fanart");
+  });
+
+  it("adds a second choice, for a game without the first one", () => {
+    const onChange = show("cover");
+    expect(screen.queryByRole("button", { name: "Use none if the others do not exist" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use fanart if the others do not exist" }));
+    expect(onChange).toHaveBeenCalledWith("imageType", "cover,fanart");
+  });
+
+  it.each([["cover, fanart"], ["none"], [undefined], ["${media}"]])("does not offer one more with %s", (value) => {
+    show(value);
+    expect(screen.queryByRole("button", { name: /if the others/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("Inspector: states without an element", () => {
   it("shows 'Select an element' when nothing is selected", () => {
     render(<Inspector element={null} elementDef={null} onChange={vi.fn()} />);

@@ -109,6 +109,7 @@ frontend/src/
 ├── components/RenameDialog.tsx nome novo
 ├── components/MoveDialog.tsx   mover ou copiar para outro lugar do tema
 ├── components/UseVariableDialog.tsx  ligar uma propriedade a uma variável
+├── components/SuggestionField.tsx  texto com os valores que o ES-DE conhece (`suggestions`)
 ├── components/PathDialog.tsx   escolher um arquivo do tema para um caminho
 ├── paths.ts                     caminho a partir do arquivo que o usa, e modelos prontos
 ├── components/CreateDialog.tsx  variante, outra opção ou arquivo novo

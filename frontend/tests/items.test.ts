@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alsoRemoved, composedItems, editTarget, fileItems, lockReason, originOf, type Item, type Preview } from "../src/items";
+import { alsoRemoved, composedItems, editTarget, fileItems, layerOf, lockReason, originOf, type Item, type Preview } from "../src/items";
 import { cloneModel, outgoing, withFile } from "../src/model";
 import type { PropertyDef, Schema, ThemeModel } from "../src/schema/types";
 
@@ -178,4 +178,29 @@ it("alsoRemoved counts only those in the same piece", () => {
   expect(alsoRemoved(preview, "gamelist", [a], [{ file: "more.xml", place: 1 }])).toEqual(["b", "a (system)"]);
   // Index 0 of the gamelist is not index 0 of the system view.
   expect(alsoRemoved(preview, "gamelist", [d], [{ index: 0 }])).toEqual([]);
+});
+
+describe("layerOf", () => {
+  const schema = {
+    elements: {
+      image: { defaultZIndex: 30, properties: [{ name: "zIndex" }] },
+      carousel: { defaultZIndex: 50, properties: [{ name: "zIndex" }] },
+      helpsystem: { defaultZIndex: 900, properties: [] },
+    },
+  } as unknown as Schema;
+  const item = (id: string, type: string, zIndex?: number) => ({ id, element: { type, name: id, properties: { zIndex } } }) as unknown as Item;
+  const all = [item("a", "image"), item("b", "carousel"), item("c", "image", -2), item("help", "helpsystem")];
+
+  it("goes past all the others, except those that ES-DE always draws on top", () => {
+    expect(layerOf(all[0], all, schema)).toEqual({ front: 51, back: -3 });
+  });
+  it("stays when it is already there, and moves out of a tie", () => {
+    expect(layerOf(all[1], all, schema).front).toBeNull();
+    expect(layerOf(all[2], all, schema).back).toBeNull();
+    expect(layerOf(all[0], [all[0], item("d", "image")], schema)).toEqual({ front: 31, back: 29 });
+    expect(layerOf(all[0], [all[0]], schema)).toEqual({ front: null, back: null });
+  });
+  it("a fraction goes to the next integer", () => {
+    expect(layerOf(all[0], [all[0], item("d", "image", 40.5)], schema)).toEqual({ front: 41, back: null });
+  });
 });

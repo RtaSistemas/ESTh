@@ -166,3 +166,18 @@ test("the color of a variable applies only to the preview", async ({ editor }) =
   await expect.poll(found).toBeGreaterThan(500);
   expect(await editor.exportTheme()).toBe(xml);
 });
+
+test("To front puts an element over the others, and one Undo takes it back", async ({ editor }) => {
+  await editor.importTheme(
+    '<theme><view name="gamelist"><text name="over"><pos>0 0</pos><size>1 1</size><text> </text><backgroundColor>FF0000</backgroundColor><zIndex>70</zIndex></text>' +
+      '<text name="under"><pos>0 0</pos><size>1 1</size><text> </text><backgroundColor>0000FF</backgroundColor></text></view></theme>'
+  );
+  await editor.expectPixel(0.5, 0.5, RED);
+  await editor.row("under").click();
+  await editor.page.getByRole("button", { name: "To front" }).click();
+  await editor.expectPixel(0.5, 0.5, BLUE);
+  await expect(editor.property("zIndex")).toHaveValue("71");
+  await expect(editor.page.getByRole("button", { name: "To front" })).toBeDisabled();
+  await editor.undo.click();
+  await editor.expectPixel(0.5, 0.5, RED);
+});

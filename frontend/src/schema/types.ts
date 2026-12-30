@@ -13,6 +13,14 @@ export type PropType =
 
 export type AssetKind = "image" | "font" | "video";
 
+/** A known value of a text property. */
+export interface Suggestion {
+  value: string;
+  help: string;
+  /** It does not go in a list with other values. */
+  alone: boolean;
+}
+
 export interface PropertyDef {
   name: string;
   type: PropType;
@@ -20,6 +28,9 @@ export interface PropertyDef {
   minValue: number | null;
   maxValue: number | null;
   validValues: string[] | null;
+  suggestions?: Suggestion[];
+  /** ES-DE ignores the values after these. */
+  maxSuggestions?: number | null;
   onlyWhen: string | null;
   /** The files that a PATH takes. */
   asset?: AssetKind | null;

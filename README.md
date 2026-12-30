@@ -988,6 +988,7 @@ frontend/
 │   ├── components/MoveDialog.tsx  move or copy an element
 │   ├── components/UseVariableDialog.tsx  connects a property to a variable
 │   ├── components/PathDialog.tsx  selection of a file for a path
+│   ├── components/SuggestionField.tsx  text field with the values that ES-DE knows
 │   ├── paths.ts                   paths that a property can use
 │   ├── components/CreateDialog.tsx  makes a variant, another option or a file
 │   ├── components/NewVariableForm.tsx  name, value and scope of a new variable
