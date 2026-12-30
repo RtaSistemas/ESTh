@@ -158,3 +158,16 @@ def test_every_default_is_a_valid_value():
         for prop_def in element_def.properties:
             if prop_def.default is not None and prop_def.default != "":
                 assert value_problem(prop_def.default, prop_def) is None, (tag, prop_def.name)
+
+
+def test_video_and_transition_properties_have_the_limits_of_es_de():
+    # Compared with THEMES.md and VideoComponent.cpp of ES-DE 3.5.0.
+    video = {p.name: p for p in ELEMENTS["video"].properties}
+    assert ELEMENTS["video"].views == ("system", "gamelist")
+    limits = {"delay": (1.5, 0, 15), "fadeInTime": (1.0, 0, 8), "iterationCount": (0, 0, 10),
+              "pillarboxThreshold": ((0.85, 0.9), 0.2, 1), "videoCornerRadius": (0.0, 0, 0.5)}
+    assert {name: (video[name].default, video[name].min_value, video[name].max_value) for name in limits} == limits
+    assert (video["pillarboxes"].default, video["scanlines"].default) == (True, False)
+    assert {"imageSize", "imageMaxSize", "imageCropSize", "imageCropPos", "color", "brightness"} <= set(video)
+    stays = {tag for tag, element in ELEMENTS.items() if any(p.name == "stationary" for p in element.properties)}
+    assert stays == {"image", "video", "animation", "badges", "text", "datetime", "gamelistinfo", "rating"}

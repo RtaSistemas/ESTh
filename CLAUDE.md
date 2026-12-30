@@ -280,7 +280,7 @@ frontend/src/
   imagens e sons e inclui o quadro `op`, que o ES-DE mostra. O ES-DE estica o Lottie até a caixa e usa o tempo do primeiro quadro
   no GIF inteiro. Com mais de um `.json` no tema, o ES-DE 3.5.0 mostra o primeiro em
   todos (chave de cache vazia; visto na tela): o painel avisa. Ao comparar com o ES-DE,
-  um Lottie por execução, e com `ddd` antes de `ks`. `stationary` e `metadataElement` ficam no arquivo, fora do painel.
+  um Lottie por execução, e com `ddd` antes de `ks`.
 - **`<transitions>`**: o ES-DE usa o primeiro perfil do `capabilities.xml`, a não ser que uma
   variante (ou a raiz de um arquivo incluído, nunca a do theme.xml) escolha outro. Nome
   que não existe derruba o tema. Um só perfil, selecionável e sem `<label>`, usa uma lista

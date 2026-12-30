@@ -689,7 +689,7 @@ Import the variables again for each color scheme that you want to see.
 | `textlist` | both | 1 | The systems, or sample game names |
 | `image` | both | no limit | The real image. For the image of a game, a gray box with the type of the image |
 | `text` | both | no limit | The real text, or data of a sample game |
-| `video` | `gamelist` | no limit | A gray box, or the image in `defaultImage` |
+| `video` | both | no limit | A gray box, or the image in `defaultImage`. It does not play the video |
 | `animation` | both | no limit | The real GIF or Lottie animation. It is still until you click **Play** below the canvas |
 | `badges` | `gamelist` | no limit | Four sample badges, with the icons of the theme |
 | `rating` | `gamelist` | no limit | A sample rating of 4.5 stars |

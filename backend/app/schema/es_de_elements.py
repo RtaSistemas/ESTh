@@ -36,8 +36,8 @@ and global sounds), which the internal model does not represent (only
 "system"/"gamelist"), and it has no position on the screen (only `path`).
 
 The appearance properties (colors, fonts, crop, opacity...) are here when the
-preview uses them. Those that count only when ES-DE is in motion (scroll,
-transitions, video) are left out. The exception is `animation`: the editor plays it.
+preview uses them. Those that count only when text or lists move are left out. Those of
+`video`, `animation` and the transitions are here, but the preview plays only `animation`.
 """
 
 from dataclasses import dataclass, replace
@@ -162,6 +162,11 @@ GRADIENT_PROPS = (
     PropertyDef("colorEnd", PropType.COLOR, default=None),      # without it, the same as `color`
     _choice("gradientType", "horizontal", "horizontal", "vertical"),
 )
+# What counts when the screen changes, or the user goes through the games.
+STATIONARY = replace(_choice("stationary", "never", "never", "withinView", "betweenViews", "always"),
+                     only_when="the transition is slide")
+METADATA_ELEMENT = PropertyDef("metadataElement", PropType.BOOLEAN, default=False)
+SCROLL_FADE_IN = PropertyDef("scrollFadeIn", PropType.BOOLEAN, default=False)
 BACKGROUND_PROPS = (
     PropertyDef("backgroundColor", PropType.COLOR, default="00000000"),
     PropertyDef("backgroundMargins", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
@@ -283,6 +288,10 @@ IMAGE = ElementDef(
         PropertyDef("flipVertical", PropType.BOOLEAN, default=False),
         *ROTATION_PROPS,
         OPACITY,
+        SCROLL_FADE_IN,
+        STATIONARY,
+        PropertyDef("renderDuringTransitions", PropType.BOOLEAN, default=True, only_when="the transition is slide"),
+        METADATA_ELEMENT,
         VISIBLE,
     ),
 )
@@ -316,6 +325,8 @@ TEXT = ElementDef(
         _choice("containerType", "vertical", "vertical", "horizontal"),
         *ROTATION_PROPS,
         OPACITY,
+        STATIONARY,
+        METADATA_ELEMENT,
         VISIBLE,
     ),
 )
@@ -415,7 +426,7 @@ TEXTLIST = ElementDef(
 VIDEO = ElementDef(
     tag="video",
     group="secondary",
-    views=("gamelist",),
+    views=("system", "gamelist"),
     instances_per_view="multiple",
     default_z_index=30,
     properties=_transform_props(size_min=0.0, size_max=2.0) + (
@@ -430,6 +441,27 @@ VIDEO = ElementDef(
         SATURATION,
         *ROTATION_PROPS,
         OPACITY,
+        _fraction("delay", 1.5, 0.0, 15.0),
+        _choice("fadeInType", "black", "black", "transparent"),
+        _fraction("fadeInTime", 1.0, 0.0, 8.0),
+        PropertyDef("iterationCount", PropType.UNSIGNED_INTEGER, default=0,     # 0 = without end
+                    min_value=0, max_value=10),
+        _choice("onIterationsDone", "nothing", "nothing", "image"),
+        PropertyDef("pillarboxes", PropType.BOOLEAN, default=True),
+        PropertyDef("pillarboxThreshold", PropType.NORMALIZED_PAIR, default=(0.85, 0.9), min_value=0.2, max_value=1.0),
+        PropertyDef("scanlines", PropType.BOOLEAN, default=False),
+        _fraction("videoCornerRadius", 0.0, 0.0, 0.5),
+        # The image that shows before the video. Without them, it has the size of the video.
+        PropertyDef("imageSize", PropType.NORMALIZED_PAIR, default=None, min_value=0.0, max_value=2.0),
+        PropertyDef("imageMaxSize", PropType.NORMALIZED_PAIR, default=None, min_value=0.01, max_value=2.0),
+        PropertyDef("imageCropSize", PropType.NORMALIZED_PAIR, default=None, min_value=0.01, max_value=2.0),
+        PropertyDef("imageCropPos", PropType.NORMALIZED_PAIR, default=(0.5, 0.5), min_value=0.0, max_value=1.0),
+        PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
+        *GRADIENT_PROPS,
+        _fraction("brightness", 0.0, -2.0, 2.0),
+        SCROLL_FADE_IN,
+        STATIONARY,
+        METADATA_ELEMENT,
         VISIBLE,
     ),
 )
@@ -464,6 +496,8 @@ ANIMATION = ElementDef(
         SATURATION,
         *ROTATION_PROPS,
         OPACITY,
+        STATIONARY,
+        METADATA_ELEMENT,
         VISIBLE,
     ),
 )
@@ -496,6 +530,7 @@ BADGES = ElementDef(
         INTERPOLATION,
         PropertyDef("badgeIconColor", PropType.COLOR, default="FFFFFFFF"),
         OPACITY,
+        STATIONARY,
         VISIBLE,
     ),
 )
@@ -521,6 +556,7 @@ RATING = ElementDef(
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
         *ROTATION_PROPS,
         OPACITY,
+        STATIONARY,
         VISIBLE,
     ),
 )
@@ -551,6 +587,7 @@ DATETIME = ElementDef(
         *BACKGROUND_PROPS,
         *ROTATION_PROPS,
         OPACITY,
+        STATIONARY,
         VISIBLE,
     ),
 )
@@ -573,6 +610,7 @@ GAMELISTINFO = ElementDef(
         FONT_PATH,
         PropertyDef("backgroundColor", PropType.COLOR, default="00000000"),
         OPACITY,
+        STATIONARY,
         VISIBLE,
     ),
 )
