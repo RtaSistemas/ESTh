@@ -2,7 +2,8 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { Canvas } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
 import { WarningsPanel } from "./components/WarningsPanel";
-import { request, upload } from "./api";
+import { FolderDialog } from "./components/FolderDialog";
+import { ApiError, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
 import { boxTopLeftToPos, resolveElementBox } from "./geometry";
 import { cloneModel, unusedName } from "./model";
@@ -120,6 +121,18 @@ export default function App() {
   // no IndexedDB (assetStorage.ts) e recarregado no useEffect abaixo.
   const [assetMap, setAssetMap] = useState<Record<string, string>>({});
 
+  const [revisions, setRevisions] = useState<Record<string, string>>(persisted?.revisions ?? {});
+  const [choosingFolder, setChoosingFolder] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // O modelo que está igual ao disco: qualquer edição cria outro objeto.
+  const [savedModel, setSavedModel] = useState<ThemeModel | null>(null);
+
+  // Tema aberto por pasta lê as imagens dela; os demais, as importadas.
+  function resolveAsset(path: string): string | undefined {
+    if (!model.folder) return assetMap[path];
+    return path && !path.includes("${") ? folderImageUrl(model.folder, path) : undefined;
+  }
+
   // Restaura assets salvos de uma sessão anterior — só uma vez, ao montar.
   useEffect(() => {
     loadAllAssetFiles().then((files) => {
@@ -137,10 +150,10 @@ export default function App() {
   // curto pra não escrever a cada tecla ao digitar um número no Inspector).
   useEffect(() => {
     const timeout = setTimeout(() => {
-      savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme });
+      savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions });
     }, 400);
     return () => clearTimeout(timeout);
-  }, [model, view, selectedScheme, colorSchemes, variablesByScheme]);
+  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions]);
 
   function handleNewTheme() {
     const ok = window.confirm(
@@ -157,6 +170,7 @@ export default function App() {
     setSelectedScheme("");
     setVariablesByScheme({});
     setAssetMap({});
+    setSavedModel(null);
   }
 
   useEffect(() => {
@@ -336,11 +350,7 @@ export default function App() {
 
   function handleExport() {
     return attempt("O tema não foi exportado.", async () => {
-      const res = await request("/theme/serialize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(model),
-      });
+      const res = await postJson("/theme/serialize", model);
       // Os bytes exatos: ler como texto perderia o BOM e a codificação.
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
@@ -349,6 +359,43 @@ export default function App() {
       a.click();
       URL.revokeObjectURL(url);
     });
+  }
+
+  function handleOpenFolder(path: string) {
+    setChoosingFolder(false);
+    return attempt("O tema não foi aberto.", async () => {
+      const res = await postJson("/folder/open", { path });
+      const opened: { model: ThemeModel; revision: string; colorSchemes: ColorSchemeInfo[] } =
+        await res.json();
+      applyModelChange(() => opened.model);
+      setSavedModel(opened.model);
+      setRevisions((prev) => ({ ...prev, [opened.model.folder!]: opened.revision }));
+      setSelectedIndices([]);
+      setColorSchemes(opened.colorSchemes);
+      setSelectedScheme(opened.colorSchemes[0]?.name ?? "");
+      setVariablesByScheme({});
+    });
+  }
+
+  async function handleSave() {
+    const folder = model.folder!;
+    const save = (force: boolean) =>
+      postJson("/folder/save", { model, revision: revisions[folder] ?? "", force });
+    setSaving(true);
+    await attempt("O tema não foi salvo.", async () => {
+      const res = await save(false).catch((err) => {
+        if (!(err instanceof ApiError) || err.status !== 409) throw err;
+        const replace = window.confirm(
+          `${err.message}.\n\nGravar mesmo assim? A versão que está no disco vai para a cópia de segurança.`
+        );
+        return replace ? save(true) : null;
+      });
+      if (!res) return;
+      const { revision }: { revision: string } = await res.json();
+      setRevisions((prev) => ({ ...prev, [folder]: revision }));
+      setSavedModel(model);
+    });
+    setSaving(false);
   }
 
   function handleImportCapabilities(file: File) {
@@ -411,6 +458,12 @@ export default function App() {
             <span className="brand-mark">ES</span>
             <span className="brand-title">Theme Editor</span>
           </div>
+          {model.folder && (
+            <span className="folder-status" role="status" title={model.folder}>
+              {savedModel === model && "✓ Salvo · "}
+              {model.folder}
+            </span>
+          )}
         </div>
 
         <header className="topbar">
@@ -505,6 +558,26 @@ export default function App() {
           <span className="toolbar-divider" />
 
           <div className="toolbar-group">
+            <button className="btn btn-primary" onClick={() => setChoosingFolder(true)}>
+              Abrir pasta do tema
+            </button>
+            <button
+              className="btn btn-primary"
+              onClick={handleSave}
+              disabled={!model.folder || saving}
+              title={
+                model.folder
+                  ? "Grava no theme.xml da pasta e guarda a versão anterior em .esth-backup"
+                  : "Abra o tema pela pasta para poder salvar nela"
+              }
+            >
+              Salvar
+            </button>
+          </div>
+
+          <span className="toolbar-divider" />
+
+          <div className="toolbar-group">
             <label className="file-btn">
               Importar theme.xml
               <input
@@ -513,7 +586,7 @@ export default function App() {
                 onChange={(e) => pickFile(e, handleImport)}
               />
             </label>
-            <button className="btn btn-primary" onClick={handleExport}>
+            <button className="btn" onClick={handleExport}>
               Exportar theme.xml
             </button>
           </div>
@@ -576,7 +649,7 @@ export default function App() {
               onMove={moveElement}
               onMoveMany={moveManyElements}
               onResizeMany={resizeManyElements}
-              assetMap={assetMap}
+              resolveAsset={resolveAsset}
               // Variáveis globais do tema (theme.xml, ex: fontes/spacerImage)
               // mescladas com as da colorScheme selecionada — estas últimas
               // têm precedência em caso de mesmo nome (mais específicas).
@@ -588,6 +661,13 @@ export default function App() {
         </div>
 
         <WarningsPanel warnings={model.warnings ?? []} />
+        {choosingFolder && (
+          <FolderDialog
+            start={model.folder}
+            onOpen={handleOpenFolder}
+            onClose={() => setChoosingFolder(false)}
+          />
+        )}
       </div>
 
       <Inspector

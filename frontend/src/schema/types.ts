@@ -56,6 +56,9 @@ export interface ThemeModel {
   // Texto do theme.xml importado; ausente em tema criado no editor. O export
   // altera só o que foi editado neste texto, então nada mais se perde.
   source?: string;
+  // Pasta de onde o tema veio. Fica no modelo, e não ao lado, para o Desfazer
+  // nunca juntar o conteúdo de um tema com a pasta de outro.
+  folder?: string;
 }
 
 export interface ColorSchemeInfo {

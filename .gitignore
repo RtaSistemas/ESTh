@@ -24,3 +24,8 @@ dist/
 # Playwright
 frontend/test-results/
 frontend/playwright-report/
+
+# PyInstaller
+backend/build/
+backend/dist/
+backend/*.spec

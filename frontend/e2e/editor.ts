@@ -35,7 +35,7 @@ export function png([r, g, b, a]: Rgba): Buffer {
 export class Editor {
   readonly dialogs: string[] = [];
 
-  constructor(readonly page: Page, private readonly folder: string) {
+  constructor(readonly page: Page, readonly folder: string) {
     page.on("dialog", (dialog) => {
       this.dialogs.push(dialog.message());
       void dialog.accept();

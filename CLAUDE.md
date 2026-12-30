@@ -47,6 +47,9 @@ A CI (`.github/workflows/ci.yml`) roda tudo isto a cada push:
   pontos do canvas; não comparam a tela com uma foto, porque a letra muda de
   um computador para outro. As portas 8000 e 5173 precisam estar livres.
 
+- **Executável** (`backend/tests/smoke_executable.py`, Linux e Windows): gera com
+  o PyInstaller, abre e salva um tema.
+
 Teste novo: veja falhar antes da correção. Nada aqui compara o preview com o
 ES-DE real.
 
@@ -62,6 +65,7 @@ backend/app/
 ├── parser.py                  theme.xml -> modelo interno (JSON)
 ├── serializer.py               modelo interno -> theme.xml (confere antes de devolver)
 ├── source_patch.py              altera só o que foi editado no texto original
+├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
 ├── values.py                    ler/conferir/escrever valores (faixa e enum do schema)
 ├── xml_input.py                 única entrada de XML (recusa DOCTYPE, codificação sem perda)
 ├── geometry.py                  conversão normalizado (0..1) <-> pixel
@@ -73,6 +77,7 @@ frontend/src/
 ├── schema/types.ts             tipos espelhando o schema do backend (sincronia manual)
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, renderização real
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
+├── components/FolderDialog.tsx  escolha da pasta do tema
 ├── components/WarningsPanel.tsx avisos da importação
 ├── api.ts                       chamadas ao backend; erro vira mensagem
 ├── model.ts                     cloneModel (mantém `source`/`ref`), nomes sem repetição
@@ -92,6 +97,14 @@ frontend/src/
   o arquivo volta idêntico byte a byte (`tests/test_source_patch.py`). Nunca
   gerar de novo o XML de um tema importado, nem copiar `ref` para um elemento
   novo. Clonar o modelo só com `cloneModel`.
+- **Só `theme_folder.py` escreve em arquivo do usuário, e só no theme.xml.**
+  Sempre nesta ordem: conferir se o disco mudou (409), copiar a versão atual
+  para `.esth-backup/`, gravar ao lado e trocar com `os.replace`. Caminho vindo
+  de fora passa por `_folder`/`_inside`.
+- **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo
+  de um tema na pasta de outro.
+- **O backend recusa pedido de outro site** (Origin e Host, em `main.py`).
+  CORS sozinho não basta: ele esconde a resposta, mas o pedido é executado.
 - **Nome de propriedade só depois de conferir no THEMES.md.** O ES-DE é
   estrito: erro de estrutura ou propriedade vazia faz o tema não carregar. O
   schema já ofereceu 6 propriedades que não existem (`rows`, `columns`,
@@ -144,7 +157,10 @@ frontend/src/
   valor explícito ali, tipicamente vindo de um `<include>`/`<aspectRatio>`
   que este editor ainda não processa.
 - **CORS no backend** está liberado só para `http://localhost:5173`
-  (`main.py`) — ajustar antes de qualquer deploy além de uso local.
+  (`main.py`). O programa é só para uso local: ele lê e grava pastas do
+  usuário, então nunca escutar em outro endereço além de 127.0.0.1.
+- **`backend/esth.py`** serve a página de `frontend/dist`; mudou o frontend,
+  rode `npm run build` antes de testar por ele.
 - **`ProcessPoolExecutor`/paralelismo**: não se aplica aqui (não há
   paralelismo no backend hoje) — não confundir com padrões de outros
   projetos do usuário.

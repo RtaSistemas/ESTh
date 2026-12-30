@@ -107,7 +107,7 @@ def test_the_example_of_the_internal_model_is_valid():
 
 
 @pytest.mark.parametrize("button", [
-    "Desfazer", "Refazer", "Novo tema", "Adicionar elemento", "Remover selecionado", "Esq.", "Topo",
+    "Abrir pasta do tema", "Salvar", "Desfazer", "Refazer", "Novo tema", "Adicionar elemento", "Remover selecionado", "Esq.", "Topo",
     "Centro H", "Centro V", "Importar theme.xml", "Exportar theme.xml", "Importar capabilities.xml",
     "Importar variáveis", "Importar pasta de assets",
 ])

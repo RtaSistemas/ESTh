@@ -19,6 +19,8 @@ export interface PersistedProject {
   selectedScheme: string;
   colorSchemes: ColorSchemeInfo[];
   variablesByScheme: Record<string, Record<string, string>>;
+  // pasta -> versão do theme.xml que o editor abriu ou gravou por último
+  revisions?: Record<string, string>;
 }
 
 function isThemeModel(value: unknown): value is ThemeModel {

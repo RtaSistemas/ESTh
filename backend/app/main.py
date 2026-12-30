@@ -6,19 +6,30 @@ Endpoints (escopo item 1):
                           construir o inspetor de propriedades dinamicamente)
   POST /theme/parse    -> recebe theme.xml, devolve modelo interno (JSON)
   POST /theme/serialize -> recebe modelo interno (JSON), devolve theme.xml
+  /folders, /folder/... -> pasta do tema no disco (theme_folder.py)
+
+Se o frontend já foi construído (npm run build), entrega também a página.
 """
 
 import logging
+import sys
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .capabilities import CapabilitiesParseError, parse_capabilities_xml
 from .parser import ThemeParseError, parse_theme_xml
 from .schema.es_de_elements import ELEMENTS, REFERENCE_RESOLUTION
 from .serializer import ThemeSerializeError, serialize_theme
+from .theme_folder import FileChangedError, FolderError, find_image, list_folders, open_theme, save_theme
 from .variables import VariablesParseError, parse_variables_xml
+
+DEV_SERVER = "http://localhost:5173"
 
 app = FastAPI(title="ES-DE Theme Editor API", version="0.1.0")
 
@@ -26,7 +37,12 @@ app = FastAPI(title="ES-DE Theme Editor API", version="0.1.0")
 # Registrado antes do CORS para ficar por dentro dele: o tratamento padrão de
 # erro responde sem os cabeçalhos, e o navegador esconde a resposta da página.
 @app.middleware("http")
-async def report_internal_error(request: Request, call_next):
+async def guard_request(request: Request, call_next):
+    # O CORS só impede um site de LER a resposta; o pedido seria executado, e
+    # este programa grava arquivos. Por isso, pedido de outro site é recusado.
+    origin = request.headers.get("origin")
+    if origin and origin not in (DEV_SERVER, f"http://{request.headers.get('host')}"):
+        return JSONResponse({"detail": "Pedido de outro site recusado."}, status_code=403)
     try:
         return await call_next(request)
     except Exception:
@@ -40,10 +56,12 @@ async def report_internal_error(request: Request, call_next):
 # Restringir antes de qualquer deploy além de uso local.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[DEV_SERVER],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Um site pode apontar o próprio nome para 127.0.0.1; o Host denuncia.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 
 @app.get("/schema")
@@ -109,3 +127,60 @@ async def parse_variables(file: UploadFile, scheme_name: str = ""):
     except VariablesParseError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"schemeName": scheme_name, "variables": variables}
+
+
+class OpenRequest(BaseModel):
+    path: str
+
+
+class SaveRequest(BaseModel):
+    model: dict
+    revision: str
+    force: bool = False
+
+
+@app.get("/folders")
+def get_folders(path: str | None = None):
+    try:
+        return list_folders(path)
+    except FolderError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/folder/open")
+def open_folder(request: OpenRequest):
+    try:
+        return open_theme(request.path)
+    except (FolderError, ThemeParseError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/folder/save")
+def save_folder(request: SaveRequest):
+    try:
+        return save_theme(request.model, request.revision, request.force)
+    except FileChangedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (FolderError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/folder/image")
+def get_image(folder: str, path: str):
+    try:
+        image = find_image(folder, path)
+    except FolderError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FileResponse(image, headers={
+        "Cache-Control": "no-cache",            # a imagem pode mudar no disco
+        "X-Content-Type-Options": "nosniff",
+        # Um SVG de terceiros pode conter script; aberto direto, ele não roda.
+        "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    })
+
+
+# Por último: a página ocupa "/", e as rotas acima têm precedência.
+_bundle = getattr(sys, "_MEIPASS", None)        # pasta interna do executável
+PAGE = Path(_bundle) / "frontend" if _bundle else Path(__file__).parents[2] / "frontend" / "dist"
+if PAGE.is_dir():
+    app.mount("/", StaticFiles(directory=PAGE, html=True), name="page")

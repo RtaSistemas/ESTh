@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost:8000")
 
 
 def test_get_schema_returns_reference_resolution_and_elements():
@@ -94,9 +94,22 @@ def test_an_internal_error_can_be_read_by_the_page(monkeypatch):
 
     monkeypatch.setattr("app.main.serialize_theme", broken)
     origin = "http://localhost:5173"
-    res = TestClient(app, raise_server_exceptions=False).post(
+    res = TestClient(app, base_url="http://localhost:8000", raise_server_exceptions=False).post(
         "/theme/serialize", json={}, headers={"Origin": origin}
     )
 
     assert res.status_code == 500
     assert res.headers["access-control-allow-origin"] == origin
+
+
+def test_a_request_from_another_site_is_refused():
+    for origin in ("https://example.com", "null", "http://localhost:9999"):
+        assert client.post("/theme/serialize", json={}, headers={"Origin": origin}).status_code == 403
+
+
+def test_a_request_from_the_page_of_the_program_is_accepted():
+    assert client.get("/schema", headers={"Origin": "http://localhost:8000"}).status_code == 200
+
+
+def test_another_host_name_is_refused():
+    assert client.get("/schema", headers={"Host": "example.com"}).status_code == 400

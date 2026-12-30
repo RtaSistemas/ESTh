@@ -38,16 +38,15 @@ replaces that cycle with a picture that you can edit directly.
 
 ```mermaid
 flowchart LR
-    A[theme.xml] -->|Import| B[ESTh]
-    I[Theme images] -->|Import| B
+    A[Theme folder] -->|Open| B[ESTh]
     B --> C[Move, resize, change properties]
     C --> B
-    B -->|Export| D[New theme.xml]
-    D -->|You copy it to the theme folder| E[ES-DE]
+    B -->|Save, with a backup| A
+    A --> E[ES-DE]
 ```
 
-ESTh does not run games, does not read your game collection, and does not
-write to your theme folder. The export is a file that your browser downloads.
+ESTh does not run games and does not read your game collection. In the theme
+folder, it changes only `theme.xml`, and only when you click **Salvar** (Save).
 
 ## Words that you must know
 
@@ -123,12 +122,27 @@ npm run dev
 
 Open <http://localhost:5173>. The editor shows a small example theme.
 
-Use this address exactly. The backend accepts requests only from
-`http://localhost:5173`, and the frontend looks for the backend only at
-`http://localhost:8000`.
+Use this address exactly. The frontend looks for the backend only at
+`http://localhost:8000`, and the backend refuses requests from other sites.
 
 To stop ESTh, push `Ctrl+C` in each terminal. The next time, do not install
 again. Activate the Python environment, then start `uvicorn` and `npm run dev`.
+
+### Alternative: only one terminal
+
+If you do not change the code of ESTh, build the page one time. Then one
+program does all the work:
+
+```bash
+cd frontend
+npm install
+npm run build
+cd ../backend
+python esth.py
+```
+
+This opens <http://localhost:8000> in your browser. Do Step 2 first, because
+this program uses the same Python environment.
 
 ## First theme in 10 minutes
 
@@ -218,6 +232,8 @@ downloads the file. It contains the new element:
 | **Remover selecionado** | Removes the selected elements. |
 | **Esq.** / **Topo** | Aligns the selected elements to the left edge / top edge. |
 | **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
+| **Abrir pasta do tema** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
+| **Salvar** | Writes `theme.xml` in that folder. ESTh keeps the previous version. |
 | **Importar theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
 | **Exportar theme.xml** | Downloads the theme file. |
 | **Importar capabilities.xml** | Loads the list of color schemes. |
@@ -273,32 +289,54 @@ The canvas always has the 16:9 shape.
 
 ## Edit a theme that exists
 
-ESTh keeps your original file. An export changes only the values that you
+**1.** Click **Abrir pasta do tema** (Open theme folder). Go to the folder that
+contains `theme.xml`, or write its full path. Click **Abrir este tema** (Open
+this theme).
+
+**2.** Edit the theme.
+
+**3.** Click **Salvar** (Save). The blue bar at the top shows "✓ Salvo"
+("Saved") when the file and the canvas are the same.
+
+ESTh keeps your original file. It changes only the values that you
 edited. Comments, spaces, `<include>`, `<variant>` and all other data stay as
 they were. If you change nothing, the exported file is the same as the
 original, byte for byte.
 
-Before the download, ESTh reads the new file again and compares it with the
+Before it writes, ESTh reads the new file again and compares it with the
 canvas. If the two are different, or if a value is not correct, ESTh does not
-export. A message tells you the cause.
+write. A message tells you the cause.
+
+**Backups.** Before each change, ESTh puts the previous `theme.xml` in the
+folder `.esth-backup`, in the theme folder. The name contains the date and the
+time, for example `theme-20261230-101500.xml`. To go back, copy that file over
+`theme.xml` and open the folder again. ESTh does not delete backups.
+
+**Changes by other programs.** If another program changed `theme.xml` after you
+opened it, ESTh asks you before it replaces the file. The version of the other
+program goes to `.esth-backup`.
+
+You can also work without the folder. **Importar theme.xml** opens one file,
+and **Exportar theme.xml** downloads the result. Then you must import the
+images yourself, and copy the new file into the theme folder.
 
 > **Caution:** ESTh is under development. Make a copy of the theme first, and
 > test the new file in ES-DE.
 
 ```mermaid
 flowchart TD
-    A[Copy the theme folder] --> B[Import theme.xml]
-    B --> C[Import the assets folder]
-    C --> D{Does the theme have<br/>color schemes?}
-    D -->|Yes| E[Import capabilities.xml,<br/>select a scheme,<br/>import the variables file]
+    A[Copy the theme folder] --> B[Open the copy in ESTh]
+    B --> D{Does the theme have<br/>color schemes?}
+    D -->|Yes| E[Select a scheme and<br/>import its variables file]
     D -->|No| F[Edit system and gamelist]
     E --> F
-    F --> G[Export theme.xml]
-    G --> H[Put it in the theme folder]
-    H --> I[Test in ES-DE]
+    F --> G[Save]
+    G --> I[Test in ES-DE]
+    I --> F
 ```
 
-For the assets, select the folder that contains `theme.xml`. ESTh removes the
+If you import the assets yourself, select the folder that contains
+`theme.xml`. ESTh removes the
 name of the selected folder and compares the remaining path with the theme:
 
 | You select | File on the disk | Path that the theme must use |
@@ -378,9 +416,9 @@ ESTh saves the project automatically in your browser, on your computer. When
 you load the page again, the theme, the color schemes and the images return.
 The undo history does not return.
 
-The project is not in a file until you export it. If you clear the browser
-data, or use a different browser or computer, the project is not there.
-Export frequently.
+The project is not in a file until you save or export it. If you clear the
+browser data, or use a different browser or computer, the project is not
+there. Save frequently.
 
 ## Limits
 
@@ -429,6 +467,7 @@ layouts.
 | A new `rating` element is not visible. | Its default width is 0. ES-DE calculates the width, but ESTh does not. | Set the X value of `size`, for example to `0.2`. |
 | "O tema não foi importado." ("The theme was not imported.") | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
 | "Erro interno do backend." ("Internal error of the backend.") | A defect in ESTh. | Look at the terminal of the backend. The last lines give the cause. |
+| "O tema não foi salvo." ("The theme was not saved.") | A value is not correct, the disk is full, or you do not have permission to write. | Read the cause in the message. If the theme is in a system folder, copy it to your themes folder first. |
 | "O tema não foi exportado." ("The theme was not exported.") | A value is not correct, or the backend does not operate. | The message gives the element, the property and the permitted range. Correct the value in the Inspector. |
 | The export of a theme has less data than the original. | You imported it with an older version of ESTh, which did not keep the original file. | Import the original `theme.xml` again. |
 | "Só pode haver um elemento ..." ("There can be only one element ..."). | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
@@ -453,10 +492,15 @@ flowchart LR
         PAR[parser.py]
         SER[serializer.py]
         PAT[source_patch.py]
+        FOL[theme_folder.py]
         CFG[capabilities.py<br/>variables.py]
         SCH[es_de_elements.py<br/>schema]
         API --> PAR
         API --> SER
+        API --> FOL
+        FOL --> PAR
+        FOL --> SER
+        FOL --> CFG
         API --> CFG
         API --> SCH
         PAR --> SCH
@@ -464,6 +508,7 @@ flowchart LR
         SER --> PAT
     end
     APP <-->|HTTP + JSON| API
+    FOL <--> DISK[(Theme folder)]
 ```
 
 The most important rule: **the schema is the only definition of the
@@ -531,10 +576,16 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `GET /schema` | none | The elements, properties and reference resolution |
 | `POST /theme/parse` | `theme.xml` in the form field `file` | The internal model |
 | `POST /theme/serialize` | The internal model as JSON | `theme.xml` |
+| `GET /folders?path=` | A folder, or nothing for the home folder | Its subfolders |
+| `POST /folder/open` | JSON with `path` | The model, the `revision` of the file and the color schemes |
+| `POST /folder/save` | JSON with `model`, `revision` and `force` | The new `revision` and the path of the backup |
+| `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
 | `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
 | `POST /variables/parse?scheme_name=dark` | The variables file in the form field `file` | The variables of that scheme |
 
-A file that is not correct gives the status code 422 and a message. FastAPI
+A file that is not correct gives the status code 422 and a message. `POST
+/folder/save` gives 409 if the file on the disk is not the file that
+`revision` identifies. With `force`, it replaces the file. FastAPI
 also supplies interactive documentation at <http://localhost:8000/docs>.
 
 ### Files
@@ -546,18 +597,21 @@ backend/
 │   ├── parser.py                  theme.xml to internal model
 │   ├── serializer.py              internal model to theme.xml
 │   ├── source_patch.py            changes in the original text
+│   ├── theme_folder.py            opens and saves the theme folder
 │   ├── values.py                  reads, examines and writes values
 │   ├── xml_input.py               opens XML files safely
 │   ├── capabilities.py            color scheme list
 │   ├── variables.py               variables of a color scheme
 │   ├── geometry.py                fractions to pixels, and back
 │   └── schema/es_de_elements.py   definition of the elements
+├── esth.py                        ESTh as one program
 └── tests/
 frontend/
 ├── src/
 │   ├── App.tsx                    state and toolbar
 │   ├── components/Canvas.tsx      preview and mouse operations
 │   ├── components/Inspector.tsx   property panel
+│   ├── components/FolderDialog.tsx    selection of the theme folder
 │   ├── components/WarningsPanel.tsx   messages of the import
 │   ├── api.ts                     requests to the backend, and errors
 │   ├── model.ts                   copies of the model, element names
@@ -617,6 +671,24 @@ GitHub does all these tests after each push. The file
 `.github/workflows/ci.yml` contains the steps. One of the tests compares this
 README with the program: the tables of elements and requests, the list of
 files, the buttons and the links.
+
+### Make an executable
+
+PyInstaller puts Python, the backend and the page in one file. The user of
+that file does not need Python or Node.js.
+
+```bash
+cd frontend
+npm run build
+cd ../backend
+pip install -r requirements.txt -r requirements-build.txt
+pyinstaller --onefile --name esth --add-data "../frontend/dist:frontend" esth.py
+python tests/smoke_executable.py dist/esth
+```
+
+The last command opens and saves a small theme with the executable. GitHub does
+this on Linux and Windows after each push. There is no download of the
+executable at this time.
 
 `CLAUDE.md` contains the code rules and the commit message format, in
 Portuguese.

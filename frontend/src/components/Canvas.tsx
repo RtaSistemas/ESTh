@@ -32,8 +32,8 @@ interface CanvasProps {
   // Resize por handle: um único commit de modelo pra todos os elementos
   // afetados (1 quando é seleção única, N quando é grupo).
   onResizeMany: (updates: Array<{ index: number; size: [number, number]; pos: [number, number] }>) => void;
-  // path do asset (conforme referenciado no XML, ex "./core/frame.png") -> objectURL local
-  assetMap: Record<string, string>;
+  // path do asset (conforme referenciado no XML, ex "./core/frame.png") -> URL
+  resolveAsset: (path: string) => string | undefined;
   // variáveis resolvidas da colorScheme atualmente selecionada (pode ser undefined)
   variables?: Record<string, string>;
   displayScale?: number;
@@ -102,6 +102,9 @@ function useHtmlImage(src: string | undefined): HTMLImageElement | null {
       return;
     }
     const image = new window.Image();
+    // As imagens da pasta vêm de outra porta no desenvolvimento; sem isto, o
+    // navegador proíbe ler o canvas.
+    image.crossOrigin = "anonymous";
     image.onload = () => setImg(image);
     image.onerror = () => setImg(null);
     image.src = src;
@@ -418,7 +421,7 @@ interface ElementVisualProps {
   box: { x: number; y: number; width: number; height: number };
   isSelected: boolean;
   reference: [number, number];
-  assetMap: Record<string, string>;
+  resolveAsset: (path: string) => string | undefined;
   variables?: Record<string, string>;
   displayScale: number;
   onSelect: (index: number, additive: boolean) => void;
@@ -431,7 +434,7 @@ function ElementVisual({
   box,
   isSelected,
   reference,
-  assetMap,
+  resolveAsset,
   variables,
   displayScale,
   onSelect,
@@ -447,7 +450,7 @@ function ElementVisual({
 
   const rawPath = element.type === "image" ? (element.properties.path as string) ?? "" : "";
   const resolvedPath = resolveVariable(rawPath, variables);
-  const assetUrl = element.type === "image" ? assetMap[resolvedPath] : undefined;
+  const assetUrl = element.type === "image" ? resolveAsset(resolvedPath) : undefined;
   // Chamado incondicionalmente (Rules of Hooks) mesmo quando o elemento não
   // é "image" — nesse caso assetUrl é undefined e o hook não faz nada.
   const img = useHtmlImage(assetUrl);
@@ -456,7 +459,7 @@ function ElementVisual({
   // de "image" acima, reproduzido pro outro path que aponta pra asset.
   const rawPosterPath = element.type === "video" ? (element.properties.defaultImage as string) ?? "" : "";
   const resolvedPosterPath = resolveVariable(rawPosterPath, variables);
-  const posterAssetUrl = element.type === "video" ? assetMap[resolvedPosterPath] : undefined;
+  const posterAssetUrl = element.type === "video" ? resolveAsset(resolvedPosterPath) : undefined;
   const posterImg = useHtmlImage(posterAssetUrl);
 
   if (element.type === "image") {
@@ -773,7 +776,7 @@ export function Canvas({
   onMove,
   onMoveMany,
   onResizeMany,
-  assetMap,
+  resolveAsset,
   variables,
   displayScale = 0.5,
 }: CanvasProps) {
@@ -889,7 +892,7 @@ export function Canvas({
               box={box}
               isSelected={selectedIndices.includes(index)}
               reference={reference}
-              assetMap={assetMap}
+              resolveAsset={resolveAsset}
               variables={variables}
               displayScale={displayScale}
               onSelect={onSelect}
