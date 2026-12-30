@@ -279,3 +279,72 @@ def test_theme_level_variables_block_is_parsed():
 def test_theme_without_variables_block_has_empty_variables_dict():
     model = parse_theme_xml(b"<theme><view name=\"gamelist\"></view></theme>")
     assert model["variables"] == {}
+
+
+def _one(body: bytes, element: str = "image"):
+    xml = f'<theme><view name="system"><{element} name="a">'.encode() + body + f"</{element}></view></theme>".encode()
+    model = parse_theme_xml(xml)
+    return model["views"]["system"][0]["properties"], model["warnings"]
+
+
+def test_blocks_out_of_scope_generate_a_warning():
+    model = parse_theme_xml(b"<theme><include>./a.xml</include><variant name='x'/></theme>")
+    assert any("<include>" in w for w in model["warnings"])
+    assert any("<variant>" in w for w in model["warnings"])
+
+
+def test_comments_do_not_generate_warnings():
+    model = parse_theme_xml(
+        b"<theme><!-- a --><variables><!-- b --><x>1</x></variables>"
+        b"<view name='system'><!-- c --><image name='a'><!-- d --></image></view></theme>"
+    )
+    assert model["warnings"] == []
+    assert model["variables"] == {"x": "1"}
+
+
+def test_all_variables_blocks_are_read():
+    model = parse_theme_xml(
+        b"<theme><variables><x>1</x></variables><variables><y>2</y></variables></theme>"
+    )
+    assert model["variables"] == {"x": "1", "y": "2"}
+
+
+def test_view_names_can_be_separated_by_spaces():
+    model = parse_theme_xml(b"<theme><view name='system gamelist'><image name='a'/></view></theme>")
+    assert len(model["views"]["system"]) == len(model["views"]["gamelist"]) == 1
+
+
+@pytest.mark.parametrize("value", [b"nan 0", b"0 inf", b"1", b"a b"])
+def test_pair_that_is_not_two_finite_numbers_is_a_warning(value):
+    properties, warnings = _one(b"<pos>" + value + b"</pos>")
+    assert "pos" not in properties
+    assert len(warnings) == 1
+
+
+def test_number_out_of_range_is_limited_as_in_es_de():
+    properties, warnings = _one(b"<itemScale>99</itemScale>", "carousel")
+    assert properties["itemScale"] == 3
+    assert "0.2 a 3" in warnings[0]
+
+
+@pytest.mark.parametrize("body, name, default", [
+    (b"<type>nonsense</type>", "type", "horizontal"),
+])
+def test_invalid_choice_returns_to_the_default(body, name, default):
+    properties, warnings = _one(body, "carousel")
+    assert properties[name] == default
+    assert "nonsense" in warnings[0]
+
+
+def test_invalid_color_returns_to_the_default_but_a_variable_stays():
+    assert _one(b"<color>red</color>")[0]["color"] == "FFFFFFFF"
+    assert _one(b"<color>${main}</color>") [0]["color"] == "${main}"
+
+
+def test_zindex_can_have_a_fraction():
+    assert _one(b"<zIndex>49.5</zIndex>")[0]["zIndex"] == 49.5
+
+
+def test_doctype_is_refused():
+    with pytest.raises(ThemeParseError, match="DOCTYPE"):
+        parse_theme_xml(b'<!DOCTYPE t [<!ENTITY a "x">]><theme/>')

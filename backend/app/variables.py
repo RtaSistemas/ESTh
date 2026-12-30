@@ -15,7 +15,7 @@ Suporta os dois formatos reais encontrados em temas ES-DE:
    nesse formato).
 """
 
-from lxml import etree
+from .xml_input import XmlInputError, child_elements, parse_root, split_names
 
 
 class VariablesParseError(Exception):
@@ -23,7 +23,7 @@ class VariablesParseError(Exception):
 
 
 def _variables_from_node(variables_node) -> dict[str, str]:
-    return {child.tag: (child.text or "").strip() for child in variables_node}
+    return {child.tag: (child.text or "").strip() for child in child_elements(variables_node)}
 
 
 def parse_variables_xml(xml_bytes: bytes, scheme_name: str | None = None) -> dict[str, str]:
@@ -35,9 +35,9 @@ def parse_variables_xml(xml_bytes: bytes, scheme_name: str | None = None) -> dic
     ignorado.
     """
     try:
-        root = etree.fromstring(xml_bytes)
-    except etree.XMLSyntaxError as exc:
-        raise VariablesParseError(f"XML malformado: {exc}") from exc
+        root = parse_root(xml_bytes)
+    except XmlInputError as exc:
+        raise VariablesParseError(str(exc)) from exc
 
     color_scheme_nodes = root.findall("colorScheme")
     if color_scheme_nodes:
@@ -46,8 +46,7 @@ def parse_variables_xml(xml_bytes: bytes, scheme_name: str | None = None) -> dic
                 "Arquivo com múltiplos <colorScheme> — informe scheme_name"
             )
         for node in color_scheme_nodes:
-            names = [n.strip() for n in node.get("name", "").split(",")]
-            if scheme_name in names:
+            if scheme_name in split_names(node.get("name", "")):
                 variables_node = node.find("variables")
                 if variables_node is None:
                     raise VariablesParseError(

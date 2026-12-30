@@ -72,6 +72,8 @@ export function Inspector({ element, elementDef, multiSelectedCount, onChange }:
                     <input
                       type="number"
                       step={0.001}
+                      min={propDef.minValue ?? undefined}
+                      max={propDef.maxValue ?? undefined}
                       value={x}
                       onChange={(e) => onChange(propDef.name, [Number(e.target.value), y])}
                     />
@@ -81,6 +83,8 @@ export function Inspector({ element, elementDef, multiSelectedCount, onChange }:
                     <input
                       type="number"
                       step={0.001}
+                      min={propDef.minValue ?? undefined}
+                      max={propDef.maxValue ?? undefined}
                       value={y}
                       onChange={(e) => onChange(propDef.name, [x, Number(e.target.value)])}
                     />
@@ -100,7 +104,7 @@ export function Inspector({ element, elementDef, multiSelectedCount, onChange }:
                   step={propDef.type === "FLOAT" ? 0.01 : 1}
                   min={propDef.minValue ?? undefined}
                   max={propDef.maxValue ?? undefined}
-                  value={value as number}
+                  value={(value as number) ?? ""}
                   onChange={(e) => onChange(propDef.name, Number(e.target.value))}
                 />
               </div>

@@ -55,7 +55,10 @@ theme.xml ⇄ backend (parser.py / serializer.py) ⇄ modelo interno (JSON) ⇄ 
 backend/app/
 ├── schema/es_de_elements.py   ÚNICA fonte da verdade do schema de elementos ES-DE
 ├── parser.py                  theme.xml -> modelo interno (JSON)
-├── serializer.py               modelo interno -> theme.xml
+├── serializer.py               modelo interno -> theme.xml (confere antes de devolver)
+├── source_patch.py              altera só o que foi editado no texto original
+├── values.py                    ler/conferir/escrever valores (faixa e enum do schema)
+├── xml_input.py                 única entrada de XML (recusa DOCTYPE, codificação sem perda)
 ├── geometry.py                  conversão normalizado (0..1) <-> pixel
 ├── capabilities.py              parse de capabilities.xml (colorSchemes)
 ├── variables.py                 parse de arquivo de variáveis por colorScheme
@@ -65,6 +68,9 @@ frontend/src/
 ├── schema/types.ts             tipos espelhando o schema do backend (sincronia manual)
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, renderização real
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
+├── components/WarningsPanel.tsx avisos da importação
+├── api.ts                       chamadas ao backend; erro vira mensagem
+├── model.ts                     cloneModel (mantém `source`/`ref`), nomes sem repetição
 ├── geometry.ts                  espelha backend/app/geometry.py no frontend
 └── App.tsx                      estado do modelo, undo/redo, import/export
 ```
@@ -75,6 +81,16 @@ frontend/src/
   quais propriedades ele aceita" é definido. Parser, serializer e o
   Inspector do frontend leem daqui (via `GET /schema`) — nunca duplicar
   conhecimento de schema em outro arquivo.
+- **O arquivo do usuário não se perde.** Tema importado leva `source` (texto
+  original) e cada elemento leva `ref`; o export edita só os trechos
+  alterados, relê o resultado e recusa se não bater com o modelo. Sem edição,
+  o arquivo volta idêntico byte a byte (`tests/test_source_patch.py`). Nunca
+  gerar de novo o XML de um tema importado, nem copiar `ref` para um elemento
+  novo. Clonar o modelo só com `cloneModel`.
+- **Nome de propriedade só depois de conferir no THEMES.md.** O ES-DE é
+  estrito: erro de estrutura ou propriedade vazia faz o tema não carregar. O
+  schema já ofereceu 6 propriedades que não existem (`rows`, `columns`,
+  `imageCornerRadius` em `image`...).
 - **Inspector não conhece tipos de elemento hardcoded** — escolhe o input
   pelo `PropType` (`NORMALIZED_PAIR`, `PATH`, `BOOLEAN`, `COLOR`,
   `UNSIGNED_INTEGER`, `FLOAT`, `STRING`). Novas propriedades/elementos
@@ -133,7 +149,8 @@ frontend/src/
 Ver README.md, seção "Limits", para a lista completa
 (`<variant>`, `<include>`, `sound`, item ativo/navegação real em
 carousel/grid/textlist). `sound` fica de fora de propósito — só existe
-sob `<view name="all">`, que o modelo interno não representa.
+sob `<view name="all">`, que o modelo interno não representa. O export mantém
+tudo isso; só o preview não mostra.
 
 ## Commits (Conventional Commits)
 

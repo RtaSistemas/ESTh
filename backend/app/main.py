@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from .capabilities import CapabilitiesParseError, parse_capabilities_xml
 from .parser import ThemeParseError, parse_theme_xml
 from .schema.es_de_elements import ELEMENTS, REFERENCE_RESOLUTION
-from .serializer import serialize_theme
+from .serializer import ThemeSerializeError, serialize_theme
 from .variables import VariablesParseError, parse_variables_xml
 
 app = FastAPI(title="ES-DE Theme Editor API", version="0.1.0")
@@ -71,7 +71,10 @@ async def parse_theme(file: UploadFile):
 
 @app.post("/theme/serialize")
 def serialize(model: dict):
-    xml_bytes = serialize_theme(model)
+    try:
+        xml_bytes = serialize_theme(model)
+    except ThemeSerializeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return Response(content=xml_bytes, media_type="application/xml")
 
 

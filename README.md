@@ -6,9 +6,9 @@ You do not need ES-DE on your computer to use ESTh.
 
 ![The ESTh window: toolbar at the top, canvas in the center, Inspector on the right](docs/images/editor.png)
 
-> **Status:** ESTh is under development. The preview is approximate. Some
-> theme functions are not supported, and an export does not keep them. Read
-> [Limits](#limits) before you edit a theme that you want to keep.
+> **Status:** ESTh is under development. The preview is approximate, and it
+> does not show some theme functions. An export keeps them as they were. Read
+> [Limits](#limits) before you edit a complex theme.
 
 ## Contents
 
@@ -273,12 +273,17 @@ The canvas always has the 16:9 shape.
 
 ## Edit a theme that exists
 
-> **Caution:** Make a copy of the theme first. The export writes only the data
-> that ESTh supports. It does not write comments, `<include>`, `<variant>`,
-> sounds, or unknown elements and properties. ESTh does not show a message
-> about the data that it ignored. Do not replace the `theme.xml` of a complex
-> theme with an exported file. Copy the values that you need into the
-> original file.
+ESTh keeps your original file. An export changes only the values that you
+edited. Comments, spaces, `<include>`, `<variant>` and all other data stay as
+they were. If you change nothing, the exported file is the same as the
+original, byte for byte.
+
+Before the download, ESTh reads the new file again and compares it with the
+canvas. If the two are different, or if a value is not correct, ESTh does not
+export. A message tells you the cause.
+
+> **Caution:** ESTh is under development. Make a copy of the theme first, and
+> test the new file in ES-DE.
 
 ```mermaid
 flowchart TD
@@ -289,9 +294,8 @@ flowchart TD
     D -->|No| F[Edit system and gamelist]
     E --> F
     F --> G[Export theme.xml]
-    G --> H[Compare it with the original file]
-    H --> I[Copy the new values into the original]
-    I --> J[Test in ES-DE]
+    G --> H[Put it in the theme folder]
+    H --> I[Test in ES-DE]
 ```
 
 For the assets, select the folder that contains `theme.xml`. ESTh removes the
@@ -302,11 +306,18 @@ name of the selected folder and compares the remaining path with the theme:
 | `my-theme` | `my-theme/core/frame.png` | `./core/frame.png` |
 | `core` (incorrect) | `my-theme/core/frame.png` | `./frame.png` |
 
-The export also has these differences from the original file:
+**Import messages.** After the import, a panel below the canvas shows what the
+preview cannot show. For example, "bloco <include> ainda não suportado" means
+"block <include> is not supported yet". The export keeps these items.
 
-- It writes default values that the original file did not contain.
-- It writes a shared view, such as `<view name="system,gamelist">`, as two
-  separate views.
+**Elements in two views.** A theme can use one block for two views, such as
+`<view name="system,gamelist">`. If you change an element in only one of the
+views, ESTh takes the element out of the shared block. It then writes one copy
+for each view, immediately after the block.
+
+**Values that are not correct.** ESTh does the same as ES-DE. It limits a
+number to the permitted range, and it uses the default for other values. The
+file keeps the initial value until you edit that property.
 
 ## Colors and variables
 
@@ -347,7 +358,7 @@ Import the variables again for each color scheme that you want to see.
 | `textlist` | both | 1 | Sample game names |
 | `image` | both | no limit | The real image, if you loaded it |
 | `text` | both | no limit | The real text in a standard font |
-| `video` | `gamelist` | no limit | The image in `defaultImagePath`, and a play symbol |
+| `video` | `gamelist` | no limit | The image in `defaultImage`, and a play symbol |
 | `badges` | `gamelist` | no limit | Sample squares |
 | `rating` | `gamelist` | no limit | Sample stars |
 | `datetime` | `gamelist` | no limit | A sample date |
@@ -373,7 +384,7 @@ Export frequently.
 
 ## Limits
 
-**Theme functions that ESTh does not read:**
+**Theme functions that the preview does not show.** The export keeps them:
 
 - `<include>`: a theme that is divided into more than one file. ESTh reads
   only the file that you import.
@@ -381,7 +392,7 @@ Export frequently.
   `<transitions>`.
 - `<view name="all">` and the `sound` elements.
 - Variables in number properties, such as `<fontSize>${size}</fontSize>`.
-  ESTh ignores the value and uses the default, if there is one.
+  The preview uses the default, if there is one. The file keeps the variable.
 - Variables that ES-DE calculates, such as `${system.theme}`.
 - More than one block for the same color scheme in one variables file. ESTh
   reads only the first block that contains the name.
@@ -389,7 +400,7 @@ Export frequently.
 **Differences between the preview and ES-DE:**
 
 - The preview does not use the theme fonts, `letterCase`, or the `tile`,
-  `color` and `imageCornerRadius` of images.
+  `color` and `cornerRadius` of images.
 - An image fills its box. If the proportions are different, the preview
   stretches the image.
 - `horizontalWheel` and `verticalWheel` show as a straight line.
@@ -402,10 +413,10 @@ Export frequently.
 [Iconic](https://github.com/Siddy212/iconic-es-de) theme divides its layout
 between `<include>` files. Its `theme.xml` opens without an error, and ESTh
 finds 11 elements in each view. But most of them have no position in that
-file, so the preview does not look like the theme in ES-DE. ESTh ignores
-other data from the file without a message. At this time, ESTh is useful for
-simple themes and for new layouts, not for the full edit of a theme like
-Iconic.
+file, so the preview does not look like the theme in ES-DE. An export does not
+damage the theme, but the preview is not sufficient for a full edit of a theme
+like Iconic. At this time, ESTh is useful for simple themes and for new
+layouts.
 
 ## Problems and solutions
 
@@ -416,7 +427,9 @@ Iconic.
 | An image shows as a blue rectangle. | The path in the theme does not match a loaded file, or it contains a variable with no value. | Import the folder that contains `theme.xml`. Compare the `path` property with the file names. |
 | Text is gray. | The color is a variable with no value. | Import `capabilities.xml`, select a scheme, and import the variables file. |
 | A new `rating` element is not visible. | Its default width is 0. ES-DE calculates the width, but ESTh does not. | Set the X value of `size`, for example to `0.2`. |
-| "Falha ao importar o tema" ("The import failed"). | The file is not correct XML, or its first tag is not `<theme>`. | Read the message in the browser console (`F12`) and correct the file. |
+| "O tema não foi importado." ("The theme was not imported.") | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
+| "O tema não foi exportado." ("The theme was not exported.") | A value is not correct, or the backend does not operate. | The message gives the element, the property and the permitted range. Correct the value in the Inspector. |
+| The export of a theme has less data than the original. | You imported it with an older version of ESTh, which did not keep the original file. | Import the original `theme.xml` again. |
 | "Só pode haver um elemento ..." ("There can be only one element ..."). | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
 
 ## For developers
@@ -438,6 +451,7 @@ flowchart LR
         API[main.py]
         PAR[parser.py]
         SER[serializer.py]
+        PAT[source_patch.py]
         CFG[capabilities.py<br/>variables.py]
         SCH[es_de_elements.py<br/>schema]
         API --> PAR
@@ -446,6 +460,7 @@ flowchart LR
         API --> SCH
         PAR --> SCH
         SER --> SCH
+        SER --> PAT
     end
     APP <-->|HTTP + JSON| API
 ```
@@ -457,6 +472,21 @@ serializer read it directly. The Inspector gets it from `GET /schema` and
 selects an input field from the property type.
 
 The backend does not keep data. Each request is independent.
+
+### How the export protects the file
+
+```mermaid
+flowchart TD
+    A[Model from the page] --> B{Does it have source?}
+    B -->|No: a new theme| C[Make a new XML file]
+    B -->|Yes: an imported theme| D[Read source again and<br/>compare each property]
+    D --> E{Is there a change?}
+    E -->|No| F[Return source, the same bytes]
+    E -->|Yes| G[Replace only the changed text<br/>source_patch.py]
+    G --> H{Does the result agree<br/>with the model?}
+    H -->|Yes| I[Return the result]
+    H -->|No| J[Error 422, no file]
+```
 
 ### Internal model
 
@@ -472,18 +502,22 @@ serializer changes it back into XML.
       {
         "type": "image",
         "name": "frame1",
+        "ref": 5,
         "properties": { "pos": [0.5, 0.5], "size": [0.8, 0.8], "zIndex": 10 }
       }
     ]
   },
-  "warnings": []
+  "warnings": [],
+  "source": "<theme>...</theme>"
 }
 ```
 
-`warnings` contains one message for each ignored view, element or property.
-It does not contain a message for ignored blocks directly below `<theme>`,
-such as `<include>` and `<variant>`. The page does not show these messages. To
-read them, call the API:
+`source` is the text of the imported file. `ref` is the position of the
+element in that file. A theme or an element that you make in ESTh does not have
+them. Do not change these two values: the export uses them to find the text.
+
+`warnings` contains one message for each item that the preview does not show.
+The panel below the canvas shows them. You can also call the API:
 
 ```bash
 curl -F "file=@theme.xml" http://localhost:8000/theme/parse
@@ -510,6 +544,9 @@ backend/
 │   ├── main.py                    HTTP routes
 │   ├── parser.py                  theme.xml to internal model
 │   ├── serializer.py              internal model to theme.xml
+│   ├── source_patch.py            changes in the original text
+│   ├── values.py                  reads, examines and writes values
+│   ├── xml_input.py               opens XML files safely
 │   ├── capabilities.py            color scheme list
 │   ├── variables.py               variables of a color scheme
 │   ├── geometry.py                fractions to pixels, and back
@@ -520,6 +557,9 @@ frontend/
 │   ├── App.tsx                    state and toolbar
 │   ├── components/Canvas.tsx      preview and mouse operations
 │   ├── components/Inspector.tsx   property panel
+│   ├── components/WarningsPanel.tsx   messages of the import
+│   ├── api.ts                     requests to the backend, and errors
+│   ├── model.ts                   copies of the model, element names
 │   ├── schema/types.ts            types and variable replacement
 │   ├── geometry.ts                same calculations as geometry.py
 │   ├── persistence.ts             project in localStorage

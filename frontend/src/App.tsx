@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { Canvas } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
+import { WarningsPanel } from "./components/WarningsPanel";
+import { request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
 import { boxTopLeftToPos, resolveElementBox } from "./geometry";
+import { cloneModel, unusedName } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import type { ColorSchemeInfo, Schema, ThemeModel, ViewName } from "./schema/types";
-
-const API_BASE = "http://localhost:8000";
 
 // Modelo de partida: um elemento de cada tipo suportado, com valores
 // tirados do exemplo do THEMES-DEV.md e do padrão de posição central do
@@ -60,7 +61,7 @@ const SEED_MODEL: ThemeModel = {
           path: "./core/frame.png",
           tile: false,
           color: "FFFFFFFF",
-          imageCornerRadius: 0,
+          cornerRadius: 0,
         },
       },
     ],
@@ -159,7 +160,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    fetch(`${API_BASE}/schema`)
+    request("/schema")
       .then((r) => r.json())
       .then((s: Schema) => {
         setSchema(s);
@@ -196,7 +197,7 @@ export default function App() {
     if (selectedIndices.length !== 1) return;
     const index = selectedIndices[0];
     applyModelChange((prev) => {
-      const next = structuredClone(prev);
+      const next = cloneModel(prev);
       next.views[view][index].properties[propName] = value;
       return next;
     });
@@ -204,7 +205,7 @@ export default function App() {
 
   function moveElement(index: number, newPos: [number, number]) {
     applyModelChange((prev) => {
-      const next = structuredClone(prev);
+      const next = cloneModel(prev);
       next.views[view][index].properties.pos = newPos;
       return next;
     });
@@ -214,7 +215,7 @@ export default function App() {
   // inteiro junto, preservando a posição relativa entre eles.
   function moveManyElements(indices: number[], delta: [number, number]) {
     applyModelChange((prev) => {
-      const next = structuredClone(prev);
+      const next = cloneModel(prev);
       for (const index of indices) {
         const pos = (next.views[view][index].properties.pos as [number, number]) ?? [0, 0];
         next.views[view][index].properties.pos = [pos[0] + delta[0], pos[1] + delta[1]];
@@ -228,7 +229,7 @@ export default function App() {
   // nunca um por elemento.
   function resizeManyElements(updates: Array<{ index: number; size: [number, number]; pos: [number, number] }>) {
     applyModelChange((prev) => {
-      const next = structuredClone(prev);
+      const next = cloneModel(prev);
       for (const { index, size, pos } of updates) {
         next.views[view][index].properties.size = size;
         next.views[view][index].properties.pos = pos;
@@ -264,7 +265,7 @@ export default function App() {
     }
 
     applyModelChange((prev) => {
-      const next = structuredClone(prev);
+      const next = cloneModel(prev);
       for (const { index, size, origin, box } of items) {
         const topLeft =
           mode === "left"
@@ -295,8 +296,7 @@ export default function App() {
       }
     }
 
-    const countOfType = elements.filter((el) => el.type === newElementType).length;
-    const name = `${newElementType}${countOfType + 1}`;
+    const name = unusedName(newElementType, elements);
 
     const properties: Record<string, unknown> = {};
     for (const propDef of elementDef.properties) {
@@ -305,7 +305,7 @@ export default function App() {
     }
 
     applyModelChange((prev) => {
-      const next = structuredClone(prev);
+      const next = cloneModel(prev);
       next.views[view].push({ type: newElementType, name, properties });
       return next;
     });
@@ -315,7 +315,7 @@ export default function App() {
   function deleteSelectedElements() {
     if (selectedIndices.length === 0) return;
     applyModelChange((prev) => {
-      const next = structuredClone(prev);
+      const next = cloneModel(prev);
       // Descendente pra splice não invalidar os próximos índices da lista.
       for (const index of [...selectedIndices].sort((a, b) => b - a)) {
         next.views[view].splice(index, 1);
@@ -325,56 +325,49 @@ export default function App() {
     setSelectedIndices([]);
   }
 
-  async function handleExport() {
-    const res = await fetch(`${API_BASE}/theme/serialize`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(model),
-    });
-    const xmlText = await res.text();
-    const blob = new Blob([xmlText], { type: "application/xml" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "theme.xml";
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  async function handleImportCapabilities(file: File) {
-    const formData = new FormData();
-    formData.append("file", file);
-    const res = await fetch(`${API_BASE}/capabilities/parse`, { method: "POST", body: formData });
-    if (!res.ok) {
-      alert("Falha ao importar capabilities.xml — veja o console.");
-      console.error(await res.text());
-      return;
-    }
-    const data: { colorSchemes: ColorSchemeInfo[] } = await res.json();
-    setColorSchemes(data.colorSchemes);
-    if (data.colorSchemes.length > 0 && !selectedScheme) {
-      setSelectedScheme(data.colorSchemes[0].name);
+  // Mostra a causa ao usuário; nada muda no projeto quando algo falha.
+  async function attempt(action: string, work: () => Promise<void>) {
+    try {
+      await work();
+    } catch (err) {
+      alert(`${action}\n\n${err instanceof Error ? err.message : err}`);
     }
   }
 
-  async function handleImportVariables(file: File, schemeName: string) {
-    if (!schemeName) {
-      alert("Importe o capabilities.xml primeiro e selecione uma colorScheme.");
-      return;
-    }
-    const formData = new FormData();
-    formData.append("file", file);
-    const res = await fetch(`${API_BASE}/variables/parse?scheme_name=${encodeURIComponent(schemeName)}`, {
-      method: "POST",
-      body: formData,
+  function handleExport() {
+    return attempt("O tema não foi exportado.", async () => {
+      const res = await request("/theme/serialize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(model),
+      });
+      // Os bytes exatos: ler como texto perderia o BOM e a codificação.
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "theme.xml";
+      a.click();
+      URL.revokeObjectURL(url);
     });
-    if (!res.ok) {
-      alert("Falha ao importar variáveis — veja o console.");
-      console.error(await res.text());
-      return;
-    }
-    const data: { schemeName: string; variables: Record<string, string> } = await res.json();
-    setVariablesByScheme((prev) => ({ ...prev, [data.schemeName]: data.variables }));
+  }
+
+  function handleImportCapabilities(file: File) {
+    return attempt("O capabilities.xml não foi importado.", async () => {
+      const res = await upload("/capabilities/parse", file);
+      const data: { colorSchemes: ColorSchemeInfo[] } = await res.json();
+      setColorSchemes(data.colorSchemes);
+      if (data.colorSchemes.length > 0 && !selectedScheme) {
+        setSelectedScheme(data.colorSchemes[0].name);
+      }
+    });
+  }
+
+  function handleImportVariables(file: File, schemeName: string) {
+    return attempt("As variáveis não foram importadas.", async () => {
+      const res = await upload(`/variables/parse?scheme_name=${encodeURIComponent(schemeName)}`, file);
+      const data: { schemeName: string; variables: Record<string, string> } = await res.json();
+      setVariablesByScheme((prev) => ({ ...prev, [data.schemeName]: data.variables }));
+    });
   }
 
   function handleImportAssets(files: FileList) {
@@ -394,18 +387,20 @@ export default function App() {
     setAssetMap(nextMap);
   }
 
-  async function handleImport(file: File) {
-    const formData = new FormData();
-    formData.append("file", file);
-    const res = await fetch(`${API_BASE}/theme/parse`, { method: "POST", body: formData });
-    if (!res.ok) {
-      alert("Falha ao importar o tema — veja o console.");
-      console.error(await res.text());
-      return;
-    }
-    const parsed: ThemeModel = await res.json();
-    applyModelChange(() => parsed);
-    setSelectedIndices([]);
+  function handleImport(file: File) {
+    return attempt("O tema não foi importado.", async () => {
+      const parsed: ThemeModel = await (await upload("/theme/parse", file)).json();
+      applyModelChange(() => parsed);
+      setSelectedIndices([]);
+    });
+  }
+
+  // Limpa o campo depois de ler: sem isso, escolher de novo o mesmo arquivo
+  // (depois de corrigi-lo, por exemplo) não dispara o onChange.
+  function pickFile(e: ChangeEvent<HTMLInputElement>, use: (file: File) => void) {
+    const file = e.target.files?.[0];
+    if (file) use(file);
+    e.target.value = "";
   }
 
   return (
@@ -515,7 +510,7 @@ export default function App() {
               <input
                 type="file"
                 accept=".xml"
-                onChange={(e) => e.target.files && handleImport(e.target.files[0])}
+                onChange={(e) => pickFile(e, handleImport)}
               />
             </label>
             <button className="btn btn-primary" onClick={handleExport}>
@@ -531,7 +526,7 @@ export default function App() {
               <input
                 type="file"
                 accept=".xml"
-                onChange={(e) => e.target.files && handleImportCapabilities(e.target.files[0])}
+                onChange={(e) => pickFile(e, handleImportCapabilities)}
               />
             </label>
 
@@ -549,7 +544,7 @@ export default function App() {
                   <input
                     type="file"
                     accept=".xml"
-                    onChange={(e) => e.target.files && handleImportVariables(e.target.files[0], selectedScheme)}
+                    onChange={(e) => pickFile(e, (file) => handleImportVariables(file, selectedScheme))}
                   />
                 </label>
                 <span className="scheme-pill">{selectedScheme}</span>
@@ -591,6 +586,8 @@ export default function App() {
             <p className="viewport-loading">Carregando schema do backend...</p>
           )}
         </div>
+
+        <WarningsPanel warnings={model.warnings ?? []} />
       </div>
 
       <Inspector

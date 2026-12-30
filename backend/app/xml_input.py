@@ -1,0 +1,60 @@
+"""
+Entrada de XML: o único lugar que abre bytes vindos de fora.
+
+Recusa DOCTYPE: tema ES-DE não usa, e é por ele que entram entidades
+externas e a expansão exponencial de entidades.
+"""
+
+import re
+
+from lxml import etree
+
+_BOM = "\ufeff"
+_DECLARED_ENCODING = re.compile(r"""^\s*<\?xml[^>]*?\sencoding\s*=\s*["']([\w.:-]+)["']""")
+
+
+class XmlInputError(Exception):
+    pass
+
+
+def parse_root(xml_bytes: bytes):
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    try:
+        root = etree.fromstring(xml_bytes, parser)
+    except etree.XMLSyntaxError as exc:
+        raise XmlInputError(f"XML malformado: {exc}") from exc
+    if root.getroottree().docinfo.internalDTD is not None:
+        raise XmlInputError("XML com DOCTYPE não é aceito")
+    return root
+
+
+def child_elements(node) -> list:
+    """Filhos que são elementos — comentários e instruções não contam."""
+    return [child for child in node if isinstance(child.tag, str)]
+
+
+def split_names(raw: str) -> list[str]:
+    """O ES-DE separa nomes por vírgula ou por espaço em branco."""
+    return [name for name in re.split(r"[,\s]+", raw) if name]
+
+
+def _encoding_of(head: str) -> str:
+    declared = _DECLARED_ENCODING.match(head.removeprefix(_BOM))
+    return declared[1] if declared else "utf-8"
+
+
+def decode_source(xml_bytes: bytes) -> str:
+    """Texto do arquivo sem nenhuma perda: `encode_source` devolve os mesmos bytes."""
+    head = xml_bytes[:200].decode("utf-8", errors="replace")
+    encoding = _encoding_of(head)
+    try:
+        text = xml_bytes.decode(encoding)
+        if encode_source(text) == xml_bytes:
+            return text
+    except (LookupError, UnicodeError):
+        pass
+    raise XmlInputError(f"codificação do arquivo não suportada ({encoding}); salve o arquivo em UTF-8")
+
+
+def encode_source(text: str) -> bytes:
+    return text.encode(_encoding_of(text[:200]), errors="xmlcharrefreplace")

@@ -5,6 +5,7 @@ no CLAUDE.md.
 """
 
 from app.schema.es_de_elements import ELEMENTS
+from app.values import value_problem
 
 PRIMARY_TAGS = {"carousel", "grid", "textlist"}
 SECONDARY_MULTIPLE_TAGS = {
@@ -117,3 +118,21 @@ def test_badges_and_rating_have_size_default_but_no_pos_default():
     assert {p.name: p for p in ELEMENTS["badges"].properties}["pos"].default is None
     assert {p.name: p for p in ELEMENTS["rating"].properties}["size"].default == (0.0, 0.06)
     assert {p.name: p for p in ELEMENTS["rating"].properties}["pos"].default is None
+
+
+def test_no_property_that_es_de_does_not_have():
+    # Nomes que este schema já teve e que não existem no THEMES.md. O ES-DE
+    # é estrito: um erro na estrutura faz o tema não carregar.
+    wrong = {
+        "image": {"imageCornerRadius"}, "video": {"defaultImagePath"}, "badges": {"itemsPerRow"},
+        "grid": {"rows", "columns"}, "textlist": {"color"},
+    }
+    for tag, names in wrong.items():
+        assert not names & {p.name for p in ELEMENTS[tag].properties}, tag
+
+
+def test_every_default_is_a_valid_value():
+    for tag, element_def in ELEMENTS.items():
+        for prop_def in element_def.properties:
+            if prop_def.default is not None and prop_def.default != "":
+                assert value_problem(prop_def.default, prop_def) is None, (tag, prop_def.name)

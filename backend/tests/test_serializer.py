@@ -31,7 +31,7 @@ THEMES_DEV_EXAMPLE = b"""
       <path>./core/frame.png</path>
       <tile>false</tile>
       <color>FFFFFFFF</color>
-      <imageCornerRadius>0</imageCornerRadius>
+      <cornerRadius>0</cornerRadius>
     </image>
   </view>
 </theme>

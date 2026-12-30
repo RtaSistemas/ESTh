@@ -43,7 +43,7 @@ docstring. `<variant>`, `<include>`, `<aspectRatio>` continuam fora do
 escopo (confirmado que o tema Iconic real usa os três pesadamente).
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 from enum import Enum
 
 
@@ -93,8 +93,16 @@ COMMON_TRANSFORM_PROPS = (
     PropertyDef("size", PropType.NORMALIZED_PAIR, default=None),
     PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                 min_value=0.0, max_value=1.0),
-    PropertyDef("zIndex", PropType.UNSIGNED_INTEGER, default=None),  # default varia por elemento
+    PropertyDef("zIndex", PropType.FLOAT, default=None),  # default varia por elemento
 )
+
+
+def _transform_props(size_min: float, size_max: float) -> tuple[PropertyDef, ...]:
+    """As comuns, com a faixa de `size` do elemento (0 em um eixo = automático)."""
+    return tuple(
+        replace(p, min_value=size_min, max_value=size_max) if p.name == "size" else p
+        for p in COMMON_TRANSFORM_PROPS
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -114,7 +122,7 @@ CAROUSEL = ElementDef(
                     min_value=0.05, max_value=2.0),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        PropertyDef("zIndex", PropType.UNSIGNED_INTEGER, default=None),
+        PropertyDef("zIndex", PropType.FLOAT, default=None),
         PropertyDef("type", PropType.STRING, default="horizontal",
                     valid_values=("horizontal", "vertical", "horizontalWheel", "verticalWheel")),
         PropertyDef("itemSize", PropType.NORMALIZED_PAIR, default=(0.25, 0.155),
@@ -136,11 +144,11 @@ IMAGE = ElementDef(
     views=("system", "gamelist"),
     instances_per_view="multiple",
     default_z_index=30,
-    properties=COMMON_TRANSFORM_PROPS + (
+    properties=_transform_props(size_min=0.0, size_max=3.0) + (
         PropertyDef("path", PropType.PATH, default=None),
         PropertyDef("tile", PropType.BOOLEAN, default=False),
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
-        PropertyDef("imageCornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
+        PropertyDef("cornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
     ),
 )
 
@@ -156,7 +164,7 @@ TEXT = ElementDef(
     properties=COMMON_TRANSFORM_PROPS + (
         PropertyDef("text", PropType.STRING, default=""),
         PropertyDef("fontPath", PropType.PATH, default=None),
-        PropertyDef("fontSize", PropType.FLOAT, default=0.045),
+        PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
         PropertyDef("color", PropType.COLOR, default="000000FF"),
         PropertyDef("horizontalAlignment", PropType.STRING, default="left",
                     valid_values=("left", "center", "right")),
@@ -179,15 +187,18 @@ GRID = ElementDef(
     properties=(
         PropertyDef("pos", PropType.NORMALIZED_PAIR, default=(0.0, 0.1)),
         PropertyDef("size", PropType.NORMALIZED_PAIR, default=(1.0, 0.8),
-                    min_value=0.05, max_value=2.0),
+                    min_value=0.05, max_value=1.0),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        PropertyDef("zIndex", PropType.UNSIGNED_INTEGER, default=None),
-        PropertyDef("itemSize", PropType.NORMALIZED_PAIR, default=(0.15, 0.2)),
-        PropertyDef("itemScale", PropType.FLOAT, default=1.05, min_value=0.2, max_value=3.0),
-        PropertyDef("itemSpacing", PropType.NORMALIZED_PAIR, default=(0.01, 0.01)),
-        PropertyDef("rows", PropType.FLOAT, default=3.0, min_value=1.0, max_value=20.0),
-        PropertyDef("columns", PropType.FLOAT, default=5.0, min_value=1.0, max_value=20.0),
+        PropertyDef("zIndex", PropType.FLOAT, default=None),
+        # O ES-DE não tem `rows`/`columns`: calcula pelo tamanho dos itens.
+        PropertyDef("itemSize", PropType.NORMALIZED_PAIR, default=(0.15, 0.25),
+                    min_value=0.05, max_value=1.0),
+        PropertyDef("itemScale", PropType.FLOAT, default=1.05, min_value=0.5, max_value=2.0),
+        # O default depende de itemSize e itemScale, então não há um valor fixo.
+        # -1 em um eixo repete o espaço do outro.
+        PropertyDef("itemSpacing", PropType.NORMALIZED_PAIR, default=None,
+                    min_value=-1.0, max_value=0.1),
     ),
 )
 
@@ -203,16 +214,16 @@ TEXTLIST = ElementDef(
     properties=(
         PropertyDef("pos", PropType.NORMALIZED_PAIR, default=(0.0, 0.1)),
         PropertyDef("size", PropType.NORMALIZED_PAIR, default=(1.0, 0.8),
-                    min_value=0.05, max_value=2.0),
+                    min_value=0.05, max_value=1.0),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        PropertyDef("zIndex", PropType.UNSIGNED_INTEGER, default=None),
-        PropertyDef("selectorHeight", PropType.FLOAT, default=0.056, min_value=0.01, max_value=1.0),
-        PropertyDef("fontSize", PropType.FLOAT, default=0.045),
+        PropertyDef("zIndex", PropType.FLOAT, default=None),
+        PropertyDef("selectorHeight", PropType.FLOAT, default=None, min_value=0.0, max_value=1.0),
+        PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
         PropertyDef("horizontalAlignment", PropType.STRING, default="left",
                     valid_values=("left", "center", "right")),
-        PropertyDef("color", PropType.COLOR, default="000000FF"),
-        PropertyDef("selectorColor", PropType.COLOR, default="0000FFFF"),
+        PropertyDef("primaryColor", PropType.COLOR, default="0000FFFF"),
+        PropertyDef("selectorColor", PropType.COLOR, default="333333FF"),
     ),
 )
 
@@ -225,9 +236,9 @@ VIDEO = ElementDef(
     views=("gamelist",),
     instances_per_view="multiple",
     default_z_index=30,
-    properties=COMMON_TRANSFORM_PROPS + (
+    properties=_transform_props(size_min=0.0, size_max=2.0) + (
         PropertyDef("path", PropType.PATH, default=None),
-        PropertyDef("defaultImagePath", PropType.PATH, default=None),
+        PropertyDef("defaultImage", PropType.PATH, default=None),
         PropertyDef("audio", PropType.BOOLEAN, default=True),
         PropertyDef("imageCornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
     ),
@@ -248,10 +259,12 @@ BADGES = ElementDef(
                     min_value=0.03, max_value=1.0),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        PropertyDef("zIndex", PropType.UNSIGNED_INTEGER, default=None),
+        PropertyDef("zIndex", PropType.FLOAT, default=None),
         PropertyDef("direction", PropType.STRING, default="row", valid_values=("row", "column")),
-        PropertyDef("itemsPerRow", PropType.FLOAT, default=4.0, min_value=1.0, max_value=10.0),
-        PropertyDef("itemMargin", PropType.NORMALIZED_PAIR, default=(0.007, 0.007)),
+        PropertyDef("itemsPerLine", PropType.UNSIGNED_INTEGER, default=4),
+        # -1 em um eixo repete a margem do outro
+        PropertyDef("itemMargin", PropType.NORMALIZED_PAIR, default=(0.01, 0.01),
+                    min_value=-1.0, max_value=0.2),
     ),
 )
 
@@ -266,11 +279,10 @@ RATING = ElementDef(
     default_z_index=45,
     properties=(
         PropertyDef("pos", PropType.NORMALIZED_PAIR, default=None),
-        PropertyDef("size", PropType.NORMALIZED_PAIR, default=(0.0, 0.06),
-                    min_value=0.01, max_value=1.0),
+        PropertyDef("size", PropType.NORMALIZED_PAIR, default=(0.0, 0.06)),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        PropertyDef("zIndex", PropType.UNSIGNED_INTEGER, default=None),
+        PropertyDef("zIndex", PropType.FLOAT, default=None),
         PropertyDef("filledPath", PropType.PATH, default=None),
         PropertyDef("unfilledPath", PropType.PATH, default=None),
         PropertyDef("color", PropType.COLOR, default="FFFFFFFF"),
@@ -287,7 +299,7 @@ DATETIME = ElementDef(
     instances_per_view="multiple",
     default_z_index=40,
     properties=COMMON_TRANSFORM_PROPS + (
-        PropertyDef("fontSize", PropType.FLOAT, default=0.035),
+        PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
         PropertyDef("color", PropType.COLOR, default="000000FF"),
         PropertyDef("format", PropType.STRING, default="%Y-%m-%d"),
         PropertyDef("displayRelative", PropType.BOOLEAN, default=False),
@@ -306,7 +318,7 @@ GAMELISTINFO = ElementDef(
     instances_per_view="multiple",
     default_z_index=45,
     properties=COMMON_TRANSFORM_PROPS + (
-        PropertyDef("fontSize", PropType.FLOAT, default=0.035),
+        PropertyDef("fontSize", PropType.FLOAT, default=0.045, min_value=0.001, max_value=1.5),
         PropertyDef("color", PropType.COLOR, default="000000FF"),
         PropertyDef("horizontalAlignment", PropType.STRING, default="right",
                     valid_values=("left", "center", "right")),

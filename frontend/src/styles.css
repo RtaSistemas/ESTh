@@ -538,3 +538,46 @@ body {
 .switch input:focus-visible ~ .switch-track {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+
+.number-input:out-of-range,
+.axis-field input:out-of-range {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* Avisos da importação */
+.warnings {
+  flex-shrink: 0;
+  background: var(--bg-toolbar);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.warnings-toggle {
+  width: 100%;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.warnings-toggle:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+.warnings-note {
+  margin: 0;
+  padding: 0 14px 6px;
+  color: var(--text-on-tint);
+}
+.warnings-list {
+  max-height: 120px;
+  margin: 0;
+  padding: 0 14px 10px 32px;
+  overflow-y: auto;
+  color: var(--text-on-tint);
+  font-family: var(--font-mono);
+  line-height: 1.6;
+}

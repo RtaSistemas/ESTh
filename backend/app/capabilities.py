@@ -6,7 +6,7 @@ Escopo desta rodada: apenas <colorScheme>. `<variant>`, `<fontSize>`,
 mesma decisão registrada para o item 1 do editor.
 """
 
-from lxml import etree
+from .xml_input import XmlInputError, parse_root
 
 
 class CapabilitiesParseError(Exception):
@@ -18,9 +18,9 @@ def parse_capabilities_xml(xml_bytes: bytes) -> list[dict]:
     Retorna: [{"name": "dark", "displayName": "Dark"}, ...]
     """
     try:
-        root = etree.fromstring(xml_bytes)
-    except etree.XMLSyntaxError as exc:
-        raise CapabilitiesParseError(f"XML malformado: {exc}") from exc
+        root = parse_root(xml_bytes)
+    except XmlInputError as exc:
+        raise CapabilitiesParseError(str(exc)) from exc
 
     schemes = []
     for node in root.findall("colorScheme"):

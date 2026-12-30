@@ -208,17 +208,23 @@ function renderGridItems(
 ) {
   const props = element.properties;
   const [refW, refH] = reference;
-  const itemSizeNorm = (props.itemSize as [number, number]) ?? [0.15, 0.2];
-  const spacingNorm = (props.itemSpacing as [number, number]) ?? [0.01, 0.01];
+  const itemSizeNorm = (props.itemSize as [number, number]) ?? [0.15, 0.25];
   const itemScale = (props.itemScale as number) ?? 1;
   const itemW = itemSizeNorm[0] * refW;
   const itemH = itemSizeNorm[1] * refH;
-  const spacingX = spacingNorm[0] * refW;
-  const spacingY = spacingNorm[1] * refH;
-  // Cap de exibição — rows/columns podem ir até 20 no schema, mas isso é só
-  // um preview estático, não precisa desenhar centenas de retângulos.
-  const rows = Math.min(6, Math.max(1, Math.round((props.rows as number) ?? 3)));
-  const columns = Math.min(8, Math.max(1, Math.round((props.columns as number) ?? 5)));
+  // Sem itemSpacing, o ES-DE deixa só o espaço para o item em foco crescer.
+  // -1 em um eixo repete, em pixels, o espaço do outro.
+  const spacingNorm = props.itemSpacing as [number, number] | null | undefined;
+  let spacingX = spacingNorm ? spacingNorm[0] * refW : Math.max(0, (itemW * (itemScale - 1)) / 2);
+  let spacingY = spacingNorm ? spacingNorm[1] * refH : Math.max(0, (itemH * (itemScale - 1)) / 2);
+  if (spacingX < 0) spacingX = Math.max(0, spacingY);
+  if (spacingY < 0) spacingY = spacingX;
+  // O ES-DE calcula linhas e colunas pelo que cabe na área. O limite só
+  // evita desenhar centenas de retângulos com itens muito pequenos.
+  const fitting = (area: number, item: number, spacing: number) =>
+    Math.min(20, Math.max(1, Math.floor((area + spacing) / (item + spacing) + 1e-6)));
+  const rows = fitting(box.height, itemH, spacingY);
+  const columns = fitting(box.width, itemW, spacingX);
 
   const nodes = [];
   let colorIndex = 0;
@@ -264,13 +270,13 @@ function renderTextlistItems(
 ) {
   const props = element.properties;
   const [, refH] = reference;
-  const rowHeightNorm = (props.selectorHeight as number) ?? 0.056;
-  const rowHeightPx = rowHeightNorm * refH;
   const fontSizeNorm = (props.fontSize as number) ?? 0.045;
+  const rowHeightNorm = (props.selectorHeight as number) ?? fontSizeNorm * 1.5;
+  const rowHeightPx = rowHeightNorm * refH;
   const fontSizePx = fontSizeNorm * refH;
   const align = (props.horizontalAlignment as string) ?? "left";
-  const textColor = resolveVariable((props.color as string) ?? "000000FF", variables);
-  const selectorColor = resolveVariable((props.selectorColor as string) ?? "0000FFFF", variables);
+  const textColor = resolveVariable((props.primaryColor as string) ?? "0000FFFF", variables);
+  const selectorColor = resolveVariable((props.selectorColor as string) ?? "333333FF", variables);
 
   const maxRowsThatFit = Math.max(1, Math.floor(box.height / Math.max(rowHeightPx, 1)));
   const rowCount = Math.min(maxRowsThatFit, SAMPLE_GAME_NAMES.length);
@@ -362,13 +368,14 @@ function renderBadgeItems(
 ) {
   const props = element.properties;
   const direction = (props.direction as string) ?? "row";
-  const itemsPerLine = Math.max(1, Math.round((props.itemsPerRow as number) ?? 4));
-  const marginNorm = (props.itemMargin as [number, number]) ?? [0.007, 0.007];
+  const itemsPerLine = Math.max(1, Math.round((props.itemsPerLine as number) ?? 4));
+  const marginNorm = (props.itemMargin as [number, number]) ?? [0.01, 0.01];
   // itemMargin é normalizado (0..1 da tela) — aqui só precisamos da
   // proporção entre os eixos, então aplicamos direto sobre a altura como
   // referência (aproximação razoável pra um preview estático).
-  const marginX = marginNorm[0] * box.height;
-  const marginY = marginNorm[1] * box.height;
+  // -1 em um eixo repete a margem do outro.
+  const marginX = (marginNorm[0] < 0 ? marginNorm[1] : marginNorm[0]) * box.height;
+  const marginY = (marginNorm[1] < 0 ? marginNorm[0] : marginNorm[1]) * box.height;
 
   const isRow = direction !== "column";
   const lines = Math.ceil(SAMPLE_BADGE_COUNT / itemsPerLine);
@@ -445,9 +452,9 @@ function ElementVisual({
   // é "image" — nesse caso assetUrl é undefined e o hook não faz nada.
   const img = useHtmlImage(assetUrl);
 
-  // video mostra o poster (defaultImagePath) se resolvido — mesmo padrão
+  // video mostra o poster (defaultImage) se resolvido — mesmo padrão
   // de "image" acima, reproduzido pro outro path que aponta pra asset.
-  const rawPosterPath = element.type === "video" ? (element.properties.defaultImagePath as string) ?? "" : "";
+  const rawPosterPath = element.type === "video" ? (element.properties.defaultImage as string) ?? "" : "";
   const resolvedPosterPath = resolveVariable(rawPosterPath, variables);
   const posterAssetUrl = element.type === "video" ? assetMap[resolvedPosterPath] : undefined;
   const posterImg = useHtmlImage(posterAssetUrl);
@@ -568,7 +575,7 @@ function ElementVisual({
           />
         )}
         {/* Ícone de play — só decorativo, distingue video de image mesmo
-            quando o poster (defaultImagePath) já está resolvido. */}
+            quando o poster (defaultImage) já está resolvido. */}
         <RegularPolygon
           x={box.x + box.width / 2}
           y={box.y + box.height / 2}

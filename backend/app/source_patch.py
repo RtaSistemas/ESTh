@@ -1,0 +1,225 @@
+"""
+Grava o modelo no texto original do tema, alterando só o que foi editado.
+
+O arquivo do usuário não é gerado de novo: este módulo acha a posição em
+bytes de cada elemento e troca apenas esses trechos. Comentários, espaços,
+`<include>`, `<variant>` e tudo o que o editor não conhece ficam como estão.
+"""
+
+from dataclasses import dataclass, field
+from xml.parsers import expat
+from xml.sax.saxutils import escape, quoteattr
+
+from .xml_input import split_names
+
+Edit = tuple[int, int, bytes]          # início, fim, texto novo
+Changes = dict[str, str | None]        # propriedade -> texto novo; None = remover
+
+
+@dataclass
+class Node:
+    tag: str
+    name: str
+    start: int
+    open_end: int                      # fim da tag de abertura
+    self_closing: bool
+    close: int = 0                     # início da tag de fechamento
+    end: int = 0
+    children: list["Node"] = field(default_factory=list)
+
+
+def _tag_end(data: bytes, start: int) -> int:
+    """Fim da tag que começa em *start*; um '>' dentro de aspas não conta."""
+    quote = None
+    for position in range(start, len(data)):
+        char = data[position:position + 1]
+        if quote:
+            quote = None if char == quote else quote
+        elif char in (b'"', b"'"):
+            quote = char
+        elif char == b">":
+            return position + 1
+    raise ValueError("tag sem fim")
+
+
+def _read_nodes(data: bytes) -> list[Node]:
+    """Elementos na ordem do documento, a mesma de `ref` no modelo."""
+    nodes: list[Node] = []
+    stack: list[Node] = []
+    parser = expat.ParserCreate("utf-8")
+
+    def start(tag: str, attributes: dict) -> None:
+        begin = parser.CurrentByteIndex
+        open_end = _tag_end(data, begin)
+        node = Node(tag, attributes.get("name", ""), begin, open_end,
+                    data[open_end - 2:open_end] == b"/>")
+        if stack:
+            stack[-1].children.append(node)
+        nodes.append(node)
+        stack.append(node)
+
+    def finish(_tag: str) -> None:
+        node = stack.pop()
+        if node.self_closing:
+            node.close = node.end = node.open_end
+        else:
+            node.close = parser.CurrentByteIndex
+            node.end = _tag_end(data, node.close)
+
+    parser.StartElementHandler = start
+    parser.EndElementHandler = finish
+    parser.Parse(data, True)
+    return nodes
+
+
+def _apply(data: bytes, edits: list[Edit], begin: int = 0, end: int | None = None) -> bytes:
+    """O trecho [begin, end) de *data* com as edições, que não podem se sobrepor."""
+    end = len(data) if end is None else end
+    parts, position = [], begin
+    for start, stop, text in sorted(edits, key=lambda edit: edit[:2]):
+        if start < position or stop > end:
+            raise ValueError("edições sobrepostas")
+        parts += [data[position:start], text]
+        position = stop
+    return b"".join([*parts, data[position:end]])
+
+
+class SourcePatcher:
+    def __init__(self, source: str) -> None:
+        self._data = source.encode("utf-8")
+        self._nodes = _read_nodes(self._data)
+        self._root = self._nodes[0]
+        self._newline = b"\r\n" if b"\r\n" in self._data else b"\n"
+        self._unit = next(
+            (indent for child in self._root.children if (indent := self._line_indent(child))), b"  "
+        )
+        self._edits: list[Edit] = []
+
+    def text(self) -> str:
+        return _apply(self._data, self._edits).decode("utf-8")
+
+    # ── Elementos que já existem ─────────────────────────────────────────
+
+    def update(self, states: dict[tuple[str, int], Changes | None]) -> None:
+        """
+        *states*: (view, ref) -> alterações, ou None para um elemento removido.
+
+        Um elemento em `<view name="system,gamelist">` pertence às duas views.
+        Se elas ficaram diferentes, ele sai do bloco comum e cada view recebe
+        a sua cópia, logo depois.
+        """
+        position = {id(node): ref for ref, node in enumerate(self._nodes)}
+        for view in (child for child in self._root.children if child.tag == "view"):
+            names = list(dict.fromkeys(split_names(view.name)))
+            copies: dict[tuple[str, ...], list[bytes]] = {}
+            for node in view.children:
+                ref = position[id(node)]
+                groups: list[tuple[Changes | None, list[str]]] = []
+                for name in names:
+                    state = states.get((name, ref), {})
+                    same = next((group for known, group in groups if known == state), None)
+                    if same is None:
+                        groups.append((state, [name]))
+                    else:
+                        same.append(name)
+                if len(groups) == 1:
+                    [(state, _)] = groups
+                    self._edits += [self._removal(node)] if state is None else self._changes(node, state)
+                elif groups:
+                    self._edits.append(self._removal(node))
+                    for state, group in groups:
+                        if state is not None:
+                            copies.setdefault(tuple(group), []).append(
+                                _apply(self._data, self._changes(node, state), node.start, node.end)
+                            )
+            if copies:
+                indent = self._line_indent(view) or b""
+                blocks = [self._view(group, elements, indent) for group, elements in copies.items()]
+                self._edits.append(
+                    (view.end, view.end, b"".join(self._newline + indent + block for block in blocks))
+                )
+
+    def _changes(self, node: Node, changes: Changes) -> list[Edit]:
+        edits, added = [], []
+        for prop, text in changes.items():
+            existing = [child for child in node.children if child.tag == prop]
+            if text is None:
+                edits += [self._removal(child) for child in existing]
+            elif not existing:
+                added.append(self._property(prop, text))
+            elif existing[-1].self_closing:   # a última definição é a que vale
+                edits.append((existing[-1].start, existing[-1].end, self._property(prop, text)))
+            else:
+                edits.append((existing[-1].open_end, existing[-1].close, escape(text).encode()))
+        if added:
+            edits.append(self._insertion(node, added))
+        return edits
+
+    # ── Elementos novos ──────────────────────────────────────────────────
+
+    def add(self, view_name: str, elements: list[tuple[str, str, Changes]]) -> None:
+        """Acrescenta (tipo, nome, propriedades) ao último bloco que é só dessa view."""
+        view = next(
+            (child for child in reversed(self._root.children)
+             if child.tag == "view" and split_names(child.name) == [view_name]), None
+        )
+        indent = self._child_indent(view) if view else self._child_indent(self._root) + self._unit
+        rendered = [self._element(*element, indent) for element in elements]
+        if view:
+            self._edits.append(self._insertion(view, rendered))
+        else:
+            block = self._view((view_name,), rendered, self._child_indent(self._root))
+            self._edits.append(self._insertion(self._root, [block]))
+
+    # ── Texto e espaços ──────────────────────────────────────────────────
+
+    def _property(self, prop: str, text: str) -> bytes:
+        return f"<{prop}>{escape(text)}</{prop}>".encode()
+
+    def _element(self, tag: str, name: str, properties: Changes, indent: bytes) -> bytes:
+        lines = [indent + self._unit + self._property(prop, text)
+                 for prop, text in properties.items() if text is not None]
+        opening = f"<{tag} name={quoteattr(name)}>".encode()
+        return self._newline.join([opening, *lines, indent + f"</{tag}>".encode()])
+
+    def _view(self, names: tuple[str, ...], elements: list[bytes], indent: bytes) -> bytes:
+        opening = f"<view name={quoteattr(','.join(names))}>".encode()
+        lines = [indent + self._unit + element for element in elements]
+        return self._newline.join([opening, *lines, indent + b"</view>"])
+
+    def _line_indent(self, node: Node) -> bytes | None:
+        """Espaço antes do elemento, ou None se ele não começa a linha."""
+        before = self._data[self._data.rfind(b"\n", 0, node.start) + 1:node.start]
+        return None if before.strip() else before
+
+    def _child_indent(self, node: Node) -> bytes:
+        for child in node.children:
+            if (indent := self._line_indent(child)) is not None:
+                return indent
+        return (self._line_indent(node) or b"") + self._unit
+
+    def _removal(self, node: Node) -> Edit:
+        start = node.start
+        line_ends = self._data[node.end:].lstrip(b" \t").startswith((b"\r", b"\n"))
+        if line_ends and self._line_indent(node) is not None and b"\n" in self._data[:node.start]:
+            start = self._data.rfind(b"\n", 0, node.start)
+            if self._data[start - 1:start] == b"\r":
+                start -= 1
+        return (start, node.end, b"")
+
+    def _insertion(self, node: Node, blocks: list[bytes]) -> Edit:
+        """Põe os blocos no fim do conteúdo de *node*, no recuo dos vizinhos."""
+        own_indent = self._line_indent(node) or b""
+        separator = self._newline + self._child_indent(node)
+        lines = b"".join(separator + block for block in blocks)
+        if node.self_closing:
+            start = node.start + len(self._data[node.start:node.end - 2].rstrip())
+            closing = self._newline + own_indent + f"</{node.tag}>".encode()
+            return (start, node.end, b">" + lines + closing)
+        content = self._data[node.open_end:node.close]
+        start = node.open_end + len(content.rstrip())
+        if b"\n" in content[len(content.rstrip()):]:
+            return (start, start, lines)
+        if content.strip():                    # tudo em uma linha: continua assim
+            return (start, start, b"".join(blocks))
+        return (start, node.close, lines + self._newline + own_indent)

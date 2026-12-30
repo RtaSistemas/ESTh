@@ -38,6 +38,9 @@ export interface ThemeElement {
   type: string;
   name: string;
   properties: Record<string, unknown>;
+  // Posição no arquivo importado; ausente em elemento criado no editor.
+  // O backend usa para achar o trecho a alterar — nunca mudar nem copiar.
+  ref?: number;
 }
 
 export type ViewName = "system" | "gamelist";
@@ -50,6 +53,9 @@ export interface ThemeModel {
   // Mescladas com as variáveis específicas do colorScheme selecionado
   // (variablesByScheme) antes de resolver COLOR/PATH pro canvas.
   variables: Record<string, string>;
+  // Texto do theme.xml importado; ausente em tema criado no editor. O export
+  // altera só o que foi editado neste texto, então nada mais se perde.
+  source?: string;
 }
 
 export interface ColorSchemeInfo {

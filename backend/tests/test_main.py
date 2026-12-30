@@ -32,7 +32,28 @@ def test_theme_parse_roundtrip_through_api():
 
     serialize_res = client.post("/theme/serialize", json=model)
     assert serialize_res.status_code == 200
-    assert b"<pos>0.10000 0.10000</pos>" in serialize_res.content
+    assert serialize_res.content == xml
+
+
+def test_theme_serialize_invalid_value_returns_422_with_the_cause():
+    model = {"views": {"system": [
+        {"type": "carousel", "name": "main", "properties": {"itemScale": 99}}
+    ]}}
+
+    res = client.post("/theme/serialize", json=model)
+
+    assert res.status_code == 422
+    assert "itemScale" in res.json()["detail"]
+    assert "0.2 a 3" in res.json()["detail"]
+
+
+def test_every_new_element_from_the_schema_can_be_exported():
+    # O frontend cria o elemento com os defaults de GET /schema.
+    for tag, element in client.get("/schema").json()["elements"].items():
+        properties = {p["name"]: p["default"] for p in element["properties"]}
+        model = {"views": {element["views"][0]: [{"type": tag, "name": "new", "properties": properties}]}}
+        res = client.post("/theme/serialize", json=model)
+        assert res.status_code == 200, (tag, res.text)
 
 
 def test_theme_parse_malformed_xml_returns_422():
