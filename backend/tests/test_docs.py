@@ -82,9 +82,11 @@ def test_each_internal_link_has_a_destination():
 
 
 def test_each_local_file_that_is_linked_exists():
-    links = re.findall(r"\]\((?!https?:|#)([^)]+)\)", README)
+    links = re.findall(r"\]\((?!https?:|#)([^)#]+)#?([^)]*)\)", README)
     assert links
-    assert [link for link in links if not (ROOT / link).exists()] == []
+    for path, anchor in links:
+        assert (ROOT / path).exists(), path
+        assert not anchor or anchor in _anchors((ROOT / path).read_text(encoding="utf-8")), f"{path}#{anchor}"
 
 
 def _anchors(text: str) -> set[str]:
