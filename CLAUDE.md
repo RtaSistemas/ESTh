@@ -50,8 +50,9 @@ A CI (`.github/workflows/ci.yml`) roda tudo isto a cada push:
 - **Executável** (`backend/tests/smoke_executable.py`, Linux e Windows): gera com
   o PyInstaller, abre e salva um tema.
 
-Uma tag `v*` publica (`.github/workflows/release.yml`): só por ordem do dono. O
-Linux é gerado no Ubuntu mais antigo, para abrir em sistemas mais antigos.
+Quem publica é o dono, em Actions › Release › Run workflow
+(`.github/workflows/release.yml`); a versão vem do `package.json`. O Linux
+é gerado no Ubuntu mais antigo, para abrir em sistemas mais antigos.
 
 O guia de uso é `docs/USERGUIDE.md`, com capturas e o vídeo `docs/tutorial.mp4`:
 mudou a tela, confira os dois. Eles usam só arte feita para eles.

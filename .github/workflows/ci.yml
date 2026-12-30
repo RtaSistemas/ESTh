@@ -94,7 +94,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # The same as in release.yml, which also needs the package.
+        os: [ubuntu-22.04, windows-latest]
+        include:
+          - os: ubuntu-22.04
+            program: esth
+            file: ESTh-linux-x64.tar.gz
+          - os: windows-latest
+            program: esth.exe
+            file: ESTh-windows-x64.zip
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -115,5 +123,7 @@ jobs:
         working-directory: backend
       - run: pyinstaller --onefile --name esth --add-data "../frontend/dist:frontend" esth.py
         working-directory: backend
-      - run: python tests/smoke_executable.py dist/esth
+      - run: python tests/smoke_executable.py dist/${{ matrix.program }}
+        working-directory: backend
+      - run: python package.py dist/${{ matrix.program }} ${{ matrix.file }}
         working-directory: backend

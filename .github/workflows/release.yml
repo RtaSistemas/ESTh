@@ -1,9 +1,8 @@
 name: Release
 
-# A tag such as v0.1.0 makes the executables and publishes them as a test version.
-on:
-  push:
-    tags: ["v*"]
+# Started by a person, in the Actions tab: makes the executables and publishes them as a
+# test version. The tag comes from the version in frontend/package.json.
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -64,7 +63,8 @@ jobs:
           merge-multiple: true
       - run: sha256sum ESTh-* > SHA256SUMS.txt
         working-directory: files
-      - run: gh release create "$TAG" files/* docs/tutorial.mp4 --prerelease --title "ESTh $TAG" --notes-file docs/release-notes.md
+      - run: |
+          TAG="v$(jq -r .version frontend/package.json)"
+          gh release create "$TAG" files/* docs/tutorial.mp4 --target "$GITHUB_SHA" --prerelease --title "ESTh $TAG" --notes-file docs/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
