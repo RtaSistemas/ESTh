@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forSystem, pathFrom, readyPaths, type ThemeAssets } from "../src/paths";
+import { addProblem, guessSystem, setTitle, forSystem, pathFrom, readyPaths, type ThemeAssets } from "../src/paths";
 
 describe("pathFrom", () => {
   it.each([
@@ -37,5 +37,27 @@ describe("readyPaths", () => {
 
   it("shows the name of the file of a system", () => {
     expect(forSystem("images/art/${system.theme}.jpg", "snes")).toBe("images/art/snes.jpg");
+  });
+});
+
+describe("images for the systems", () => {
+  const names = { snes: "snes", supernintendo: "snes" };
+  const art = "images/art/${system.theme}.jpg";
+
+  it("the title of a set is the part that is its own", () => {
+    expect(setTitle("images/logos/${system.theme}.png")).toBe("logos");
+    expect(setTitle("${system.theme}/images/logo.svg")).toBe("logo.svg");
+    expect(setTitle("${system.theme}.png")).toBe("${system.theme}.png");
+  });
+  it("reads the system in the name of the file", () => {
+    expect(guessSystem("Super-Nintendo.v2.PNG", names)).toBeUndefined();
+    expect(guessSystem("Super Nintendo.PNG", names)).toBe("snes");
+    expect(guessSystem("constructor.png", names)).toBeUndefined();
+  });
+  it("tells why an image is not ready", () => {
+    expect(addProblem("a.JPEG", "snes", art, ["gb", ""])).toBeUndefined();
+    expect(addProblem("a.png", "snes", art, [])).toMatch(/looks for .jpg/);
+    expect(addProblem("a.jpg", "", art, [""])).toBe("Choose the system");
+    expect(addProblem("a.jpg", "snes", art, ["snes"])).toMatch(/Another image/);
   });
 });

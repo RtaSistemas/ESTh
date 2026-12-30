@@ -2,8 +2,8 @@
 The theme folder on the disk: choose, open, read images and write.
 
 This is the only module that writes to the user's files, and it writes only the
-theme XML files that were edited or created in the editor, and a new theme in a
-folder that did not exist. The previous version goes to `.esth-backup/` first, and the replacement is atomic: if something fails
+theme XML files that were edited or created in the editor, the images that the
+user adds, and a new theme in a folder that did not exist. The previous version goes to `.esth-backup/` first, and the replacement is atomic: if something fails
 halfway, the files that were there stay complete.
 """
 
@@ -18,12 +18,15 @@ from pathlib import Path
 
 from .capabilities import CapabilitiesParseError, parse_capabilities
 from .compose import CAPABILITIES_FILE, THEME_FILE, compose
+from .image_size import image_format
 from .new_theme import theme_files
 from .parser import parse_theme_xml
 from .serializer import ThemeSerializeError, place_ids, serialize_file, serialize_theme
+from .systems import SYSTEMS
 from .xml_input import XmlInputError, decode_source, encode_source, parse_root
 
 BACKUP_FOLDER = ".esth-backup"
+SYSTEM_NAME = "${system.theme}"
 NEW_FILE = ""       # `revision` of a file that is not on the disk yet
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc"}
@@ -336,6 +339,12 @@ def save_theme(model: dict, revisions: dict[str, str], force: bool = False) -> d
     if changed and not force:
         raise FileChangedError(f"another program changed {', '.join(changed)} after you opened it")
 
+    backups = _write_all(folder, pending, results)
+    return {"revisions": {name: revision_of(result) for name, result in results.items()}, "backups": backups}
+
+
+def _write_all(folder: Path, pending: list[tuple[str, Path, bytes | None]], results: dict[str, bytes]) -> list[str]:
+    """Writes each (path in the theme, file, content on the disk), with a backup; if one fails, the others go back."""
     replaced: list[tuple[Path, bytes | None]] = []
     try:
         backups = [str(_back_up(folder, name, current)) for name, _, current in pending if current is not None]
@@ -351,7 +360,45 @@ def save_theme(model: dict, revisions: dict[str, str], force: bool = False) -> d
                 f"The previous version is in {BACKUP_FOLDER}"
             ) from exc
         raise FolderError(f"{cause}. The theme did not change") from exc
-    return {"revisions": {name: revision_of(result) for name, result in results.items()}, "backups": backups}
+    return backups
+
+
+def add_images(path: str, pattern: str, images: dict[str, bytes], replace: set[str]) -> dict:
+    """
+    Copies images into the theme: *images* is system -> content, and *pattern* is the path
+    with `${system.theme}` where the name of the system goes. An image that exists is
+    replaced only if its system is in *replace*.
+    """
+    folder = theme_path(path)
+    _theme_file(folder)
+    suffix = Path(pattern).suffix.lower()
+    if pattern.count("${") != 1 or SYSTEM_NAME not in pattern or suffix not in IMAGE_SUFFIXES \
+            or any(part.startswith(".") for part in pattern.split("/")):
+        raise FolderError(f"{pattern} is not a path for one image of each system")
+    if unknown := set(images) - {theme for _, _, theme in SYSTEMS}:
+        raise FolderError(f"ES-DE has no system with the name {', '.join(sorted(unknown))}")
+
+    pending: list[tuple[str, Path, bytes | None]] = []
+    results = {}
+    for system, content in images.items():
+        name = pattern.replace(SYSTEM_NAME, system)
+        found = image_format(content)
+        if found is None:
+            raise FolderError(f"the image for {system} is not an image file, or it has a format that ES-DE does not read")
+        if found != (".jpg" if suffix == ".jpeg" else suffix):
+            raise FolderError(f"the image for {system} is a {found} file, and ES-DE looks for {name}. Convert it first")
+        target = _inside(folder, name)
+        current = _read(target) if target.exists() else None
+        if current == content:
+            continue
+        if current is not None:
+            if system not in replace:
+                raise FolderError(f"{name} already exists")
+            if not os.access(target, os.W_OK):
+                raise FolderError(f"the file is read-only: {target}")
+        results[name] = content
+        pending.append((name, target, current))
+    return {"files": list(results), "backups": _write_all(folder, pending, results)}
 
 
 def create_theme(parent: str, name: str, layout: str) -> dict:

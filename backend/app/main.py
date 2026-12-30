@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -34,6 +34,7 @@ from .theme_assets import list_assets
 from .theme_folder import (
     FileChangedError,
     FolderError,
+    add_images,
     create_theme,
     find_font,
     find_image,
@@ -42,6 +43,7 @@ from .theme_folder import (
     preview_theme,
     save_theme,
 )
+from .theme_images import check_images
 from .theme_structure import create_file, create_option
 from .variables import VariablesParseError, parse_variables_xml
 
@@ -313,6 +315,26 @@ def save_folder(request: SaveRequest):
 def get_assets(folder: str, kind: Literal["image", "font", "video"]):
     try:
         return list_assets(folder, kind)
+    except FolderError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/folder/images")
+def get_images(folder: str):
+    try:
+        return check_images(folder)
+    except FolderError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/folder/images")
+def new_images(files: list[UploadFile], systems: list[str] = Form(), folder: str = Form(), pattern: str = Form(),
+               replace: list[str] = Form(default=[])):
+    if len(files) != len(systems) or len(set(systems)) != len(systems):
+        raise HTTPException(status_code=422, detail="each image must have its own system")
+    try:
+        images = {system: file.file.read() for system, file in zip(systems, files)}
+        return add_images(folder, pattern, images, set(replace))
     except FolderError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

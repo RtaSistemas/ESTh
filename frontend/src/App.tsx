@@ -20,6 +20,7 @@ import { MoveDialog } from "./components/MoveDialog";
 import { RenameDialog } from "./components/RenameDialog";
 import { RemoveDialog } from "./components/RemoveDialog";
 import { ElementList } from "./components/ElementList";
+import { ImagesDialog } from "./components/ImagesDialog";
 import { Menu } from "./components/Menu";
 import { Viewport } from "./components/Viewport";
 import { isAsking, isTyping, shortcutOf } from "./keys";
@@ -173,7 +174,9 @@ export default function App() {
   const [answers, setAnswers] = useState<Answers>({});
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
   const [tab, setTab] = useState<"element" | "variables">("element");
-  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | null>(null);
+  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | "images" | null>(null);
+  // Counts the times that the editor added images to the folder.
+  const [imagesVersion, setImagesVersion] = useState(0);
   // The property that will use a variable; empty to only create one.
   const [linking, setLinking] = useState<string | null>(null);
   // The property for which the user chooses a file.
@@ -192,7 +195,7 @@ export default function App() {
   // A theme opened from a folder reads its images there; the others use the imported ones.
   function resolveAsset(path: string): string | undefined {
     if (!model.folder) return assetMap[path];
-    return path && !path.includes("${") ? folderImageUrl(model.folder, path) : undefined;
+    return path && !path.includes("${") ? folderImageUrl(model.folder, path, imagesVersion) : undefined;
   }
 
   function resolveFont(path: string): string | undefined {
@@ -201,7 +204,7 @@ export default function App() {
 
   const assets = useAssets(model.folder ?? "", resolveAsset, resolveFont);
   const isFull = fullTheme && !!model.folder;
-  const { current: composed, error: previewError } = usePreview(model, options, revisions, isFull);
+  const { current: composed, error: previewError } = usePreview(model, options, revisions, isFull, imagesVersion);
 
   // False when the browser has no space for the project.
   const [isKept, setIsKept] = useState(true);
@@ -879,6 +882,11 @@ export default function App() {
                 Create variant or file
               </button>
             )}
+            {model.folder && (
+              <button className="btn" onClick={() => setDialog("images")} title="Systems without an image, and small images">
+                Images of the theme
+              </button>
+            )}
             {/* The full theme already reads these files from the folder. */}
             {!isFull && (
               <label className="file-btn">
@@ -1078,6 +1086,13 @@ export default function App() {
               />
             ) : null;
           })()}
+          {dialog === "images" && model.folder && (
+            <ImagesDialog
+              folder={model.folder}
+              onAdded={() => setImagesVersion((version) => version + 1)}
+              onClose={() => setDialog(null)}
+            />
+          )}
           {dialog === "remove" && composed && (
             <RemoveDialog
               items={removable}

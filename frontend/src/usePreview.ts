@@ -15,7 +15,9 @@ export function usePreview(
   model: ThemeModel,
   options: Partial<PreviewOptions>,
   revisions: Record<string, string>,
-  enabled: boolean
+  enabled: boolean,
+  /** Changes when the editor writes images: the check of the paths reads the folder. */
+  images: number
 ) {
   const [composed, setComposed] = useState<Composed | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function usePreview(
       outdated = true;
       clearTimeout(timeout);
     };
-  }, [model, options, revisions, enabled, visits]);
+  }, [model, options, revisions, enabled, visits, images]);
 
   // The preview of another folder does not apply to this one.
   const current = composed && composed.base.folder === model.folder ? composed : null;

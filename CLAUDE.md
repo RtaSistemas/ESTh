@@ -74,6 +74,8 @@ backend/app/
 ├── source_patch.py              altera só o que foi editado no texto original
 ├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
 ├── theme_assets.py              imagens, fontes e vídeos que um caminho pode usar (só lê nomes)
+├── theme_images.py              conferência das imagens: sistemas sem imagem, tamanho, nome (só lê)
+├── image_size.py                tamanho e formato de uma imagem, pelos primeiros bytes
 ├── new_theme.py                 arquivos de um tema novo (só o texto; quem grava é theme_folder.py)
 ├── change_element.py            nome de um elemento (tema inteiro) e lugar dele (mover, copiar)
 ├── theme_structure.py           opção nova (variante, cores, tela, fonte) e arquivo novo
@@ -110,6 +112,8 @@ frontend/src/
 ├── components/MoveDialog.tsx   mover ou copiar para outro lugar do tema
 ├── components/UseVariableDialog.tsx  ligar uma propriedade a uma variável
 ├── components/SuggestionField.tsx  texto com os valores que o ES-DE conhece (`suggestions`)
+├── components/ImagesDialog.tsx  imagens do tema: por sistema e por tamanho
+├── components/AddImagesDialog.tsx  copiar imagens para o tema, uma por sistema
 ├── components/PathDialog.tsx   escolher um arquivo do tema para um caminho
 ├── paths.ts                     caminho a partir do arquivo que o usa, e modelos prontos
 ├── components/CreateDialog.tsx  variante, outra opção ou arquivo novo
@@ -143,7 +147,8 @@ frontend/src/
   gerar de novo o XML de um tema importado, nem copiar `ref` para um elemento
   novo. Clonar o modelo só com `cloneModel`.
 - **Só `theme_folder.py` escreve em arquivo do usuário, e só nos XML do tema
-  que foram editados ou criados aqui.** Sempre nesta ordem: conferir se o disco mudou em algum
+  que foram editados ou criados aqui e nas imagens que o usuário adiciona
+  (`add_images`, que não troca uma imagem sem o sistema dela em `replace`).** Sempre nesta ordem: conferir se o disco mudou em algum
   (409), copiar as versões atuais para `.esth-backup/`, gravar ao lado e trocar
   com `os.replace`; se um falhar, os anteriores voltam. Caminho vindo de fora
   passa por `theme_path`/`_inside`.
@@ -194,6 +199,9 @@ frontend/src/
 - **Caminho no XML começa sempre com `./`**, também para subir: `./../a.png`. Com
   `../a.png` ou `a.png` o ES-DE não acha o arquivo e, num `<include>`, recusa o tema
   (conferido no ES-DE 3.5.0). Ele parte da pasta do arquivo que contém o valor.
+- **Sistema sem imagem não é erro**: muitos temas deixam sistemas de fora de propósito
+  (o Iconic tem overlay para 54 de 195). A conferência informa. `_default.png` e
+  `auto-*.png` são nomes do ES-DE, não nomes errados.
 - **Uma sequência de teclas é um passo só do Desfazer**: `apply` recebe uma `key`
   e junta mudanças seguidas com a mesma. Nunca junta com o passo que está salvo.
 - **Campo que edita o tema é `DraftInput`**: um número vazio ou incompleto não

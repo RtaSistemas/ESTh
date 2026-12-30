@@ -10,10 +10,9 @@ import os
 from pathlib import Path
 
 from .systems import SYSTEMS
-from .theme_folder import ASSET_SUFFIXES, theme_path
+from .theme_folder import ASSET_SUFFIXES, SYSTEM_NAME as REFERENCE, theme_path
 
 SYSTEM_THEMES = {theme for _, _, theme in SYSTEMS}
-REFERENCE = "${system.theme}"
 
 
 def list_assets(path: str, kind: str) -> dict:

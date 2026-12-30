@@ -39,3 +39,43 @@ export function readyPaths(kind: AssetKind, { bySystem }: ThemeAssets) {
 }
 
 export const forSystem = (path: string, system: string) => path.replace(SYSTEM, system);
+
+/** One path with `${system.theme}`, and what the check of its images found (`GET /folder/images`). */
+export interface ImageSet {
+  path: string;
+  systems: string[];
+  /** The size of most of the images, if there is one. */
+  usualSize: [number, number] | null;
+  smaller: Array<{ system: string; size: [number, number]; times: number }>;
+  misnamed: Array<{ file: string; system: string }>;
+}
+
+export interface ImageCheck {
+  sets: ImageSet[];
+  systems: Array<{ name: string; fullName: string }>;
+  /** What a person writes, only letters and digits -> the name of the system in a theme. */
+  names: Record<string, string>;
+}
+
+/** `images/logos/${system.theme}.png` is "logos"; `${system.theme}/images/logo.svg` is "logo.svg". */
+export function setTitle(path: string): string {
+  const [name, folder] = path.split("/").reverse();
+  return name.startsWith(SYSTEM) && folder ? folder : name;
+}
+
+const suffixOf = (file: string) => /\.[^./]*$/.exec(file)?.[0].toLowerCase().replace("jpeg", "jpg") ?? "";
+
+/** The system that the name of a file tells, such as `Super Nintendo.png`. */
+export function guessSystem(file: string, names: Record<string, string>): string | undefined {
+  const key = file.replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return new Map(Object.entries(names)).get(key);
+}
+
+/** Why the image cannot go to *pattern* yet; undefined when it can. *others*: the systems of the other images. */
+export function addProblem(file: string, system: string, pattern: string, others: string[]): string | undefined {
+  const wanted = suffixOf(pattern);
+  if (suffixOf(file) !== wanted) return `ES-DE looks for ${wanted} files here. Convert this one first`;
+  if (!system) return "Choose the system";
+  if (others.includes(system)) return "Another image has this system";
+  return undefined;
+}

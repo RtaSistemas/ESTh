@@ -39,9 +39,12 @@ export function postJson(path: string, body: unknown): Promise<Response> {
   });
 }
 
-/** Address of a theme image, read from its folder. */
-export function folderImageUrl(folder: string, path: string): string {
-  return `${API_BASE}/folder/image?${new URLSearchParams({ folder, path })}`;
+/**
+ * Address of a theme image, read from its folder. Another *version* makes the browser
+ * read it again. The path is last: the end of the address tells the type of the file.
+ */
+export function folderImageUrl(folder: string, path: string, version = 0): string {
+  return `${API_BASE}/folder/image?${new URLSearchParams({ ...(version && { version: String(version) }), folder, path })}`;
 }
 
 export function folderFontUrl(folder: string, path: string): string {

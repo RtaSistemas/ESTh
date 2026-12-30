@@ -933,6 +933,8 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /theme/option` | JSON with `model`, `options`, `kind` (`variant`, `colorScheme`, `fontSize` or `aspectRatio`), `name`, `label` and `source` (the option to copy, or nothing) | The changed `model`, and `originals`: the previous text of the files that were not in `files` |
 | `POST /theme/file` | JSON with `model`, `options`, `path`, and the place that includes it (`file` and `container`) | The same as `POST /theme/option` |
 | `GET /folder/assets?folder=&kind=` | The theme folder, and `image`, `font` or `video` | The files, and the paths that have one file for each system |
+| `GET /folder/images?folder=` | The theme folder | The sets of images: the systems of each one, the images that are smaller than the others, and the names that are almost correct |
+| `POST /folder/images` | Form fields `folder`, `pattern` (the path with `${system.theme}`), `files`, `systems` (one for each file) and `replace` (the systems whose image can be replaced) | The new files and the paths of the backups |
 | `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
 | `GET /folder/font?folder=&path=` | The theme folder and the path in the theme | The font |
 | `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
@@ -956,6 +958,8 @@ backend/
 │   ├── theme_structure.py         makes variants, color schemes, screen shapes, font sizes and files
 │   ├── new_variable.py            makes a variable, and connects a property to it
 │   ├── theme_folder.py            opens and saves the files of the theme
+│   ├── theme_images.py            finds systems without an image, and small images
+│   ├── image_size.py              reads the size and the format of an image
 │   ├── theme_assets.py            finds the files that a path can use
 │   ├── new_theme.py               files of a new theme
 │   ├── values.py                  reads, examines and writes values
@@ -988,6 +992,8 @@ frontend/
 │   ├── components/MoveDialog.tsx  move or copy an element
 │   ├── components/UseVariableDialog.tsx  connects a property to a variable
 │   ├── components/PathDialog.tsx  selection of a file for a path
+│   ├── components/ImagesDialog.tsx  check of the images of the theme
+│   ├── components/AddImagesDialog.tsx  copy of images into the theme, one for each system
 │   ├── components/SuggestionField.tsx  text field with the values that ES-DE knows
 │   ├── paths.ts                   paths that a property can use
 │   ├── components/CreateDialog.tsx  makes a variant, another option or a file
