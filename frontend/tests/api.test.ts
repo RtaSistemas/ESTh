@@ -7,23 +7,23 @@ const answer = (body: string, status: number) =>
   vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status })));
 
 describe("request", () => {
-  it("devolve a resposta quando dá certo", async () => {
+  it("returns the response when it succeeds", async () => {
     answer("<theme/>", 200);
     expect(await (await request("/x")).text()).toBe("<theme/>");
   });
 
-  it("falha com a causa que o backend informou", async () => {
-    answer(JSON.stringify({ detail: "itemScale fora da faixa" }), 422);
-    await expect(request("/x")).rejects.toThrow("itemScale fora da faixa");
+  it("fails with the cause that the backend gave", async () => {
+    answer(JSON.stringify({ detail: "itemScale outside the range" }), 422);
+    await expect(request("/x")).rejects.toThrow("itemScale outside the range");
   });
 
-  it("nunca devolve o corpo de um erro interno como se fosse o arquivo", async () => {
+  it("never returns the body of an internal error as if it were the file", async () => {
     answer("Internal Server Error", 500);
     await expect(request("/x")).rejects.toThrow("500");
   });
 
-  it("explica quando o backend está fora do ar", async () => {
+  it("explains when the backend is down", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
-    await expect(request("/x")).rejects.toThrow("não respondeu");
+    await expect(request("/x")).rejects.toThrow("did not respond");
   });
 });

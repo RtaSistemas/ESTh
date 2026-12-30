@@ -1,4 +1,4 @@
-"""Testes de parser.py — theme.xml -> modelo interno."""
+"""Tests of parser.py: theme.xml -> internal model."""
 
 import pytest
 
@@ -110,11 +110,10 @@ def test_wrong_root_tag_raises():
 
 
 def test_invalid_normalized_pair_generates_warning_and_is_skipped():
-    # Achado testando com o theme.xml real do Iconic: um único valor não
-    # interpretável não pode derrubar a importação do arquivo inteiro — vira
-    # aviso e a propriedade fica de fora do dict, igual a uma propriedade
-    # desconhecida. Só XML estruturalmente malformado (test_malformed_xml_raises)
-    # continua abortando o parse inteiro.
+    # One value that cannot be interpreted must not stop the import of the whole
+    # file: it becomes a warning and the property stays out of the dict, like an
+    # unknown property. Only XML with a wrong structure (test_malformed_xml_raises)
+    # still stops the whole parse.
     xml = b"""
     <theme>
       <view name="gamelist">
@@ -130,10 +129,10 @@ def test_invalid_normalized_pair_generates_warning_and_is_skipped():
 
 
 def test_normalized_pair_with_embedded_variable_reference_keeps_the_text():
-    # Achado testando com um clone real do tema Iconic (CC0,
-    # github.com/Siddy212/iconic-es-de): aspect-ratio-16-9-detailed.xml
-    # tem <pos>0.25 0.478${systemNamePos}</pos> — variável embutida no meio
-    # do token. O texto fica como está; só o tema completo sabe o valor.
+    # In the real Iconic theme (github.com/Siddy212/iconic-es-de),
+    # aspect-ratio-16-9-detailed.xml has <pos>0.25 0.478${systemNamePos}</pos>, a
+    # variable in the middle of the token. The text stays as it is; only the full
+    # theme knows the value.
     xml = b"""
     <theme>
       <view name="gamelist">
@@ -166,10 +165,9 @@ def test_float_with_a_variable_reference_keeps_the_text():
 
 
 def test_parses_real_iconic_theme_excerpt():
-    # Excerto real (CC0) do tema Iconic
-    # (github.com/Siddy212/iconic-es-de), início de
-    # aspect-ratio-16-9-detailed.xml — view compartilhada entre
-    # system/gamelist com helpsystem + duas images reais.
+    # Real piece of the Iconic theme (github.com/Siddy212/iconic-es-de), the start
+    # of aspect-ratio-16-9-detailed.xml: a view shared between system/gamelist with
+    # a helpsystem and two real images.
     xml = b"""
     <theme>
        <view name="system,gamelist">
@@ -211,11 +209,9 @@ def test_parses_real_iconic_theme_excerpt():
 
 
 def test_missing_pos_size_filled_from_real_schema_default_when_one_exists():
-    # carousel sem pos/size no XML deve ganhar o default REAL do ES-DE
-    # ("0 0.38378" / "1 0.2324"), não uma caixa genérica — é exatamente o
-    # que faltava pra composição do tema Iconic real não ficar um retângulo
-    # de fallback só (achado testando com o theme.xml real: quase todo
-    # elemento vem sem pos/size explícitos, contando com esses defaults).
+    # A carousel without pos/size in the XML gets the REAL default of ES-DE
+    # ("0 0.38378" / "1 0.2324"), not a generic box: almost every element of a
+    # real theme.xml comes without pos/size and counts on these defaults.
     xml = b"""
     <theme>
       <view name="system">
@@ -231,9 +227,9 @@ def test_missing_pos_size_filled_from_real_schema_default_when_one_exists():
 
 
 def test_missing_pos_size_stay_absent_when_element_has_no_real_default():
-    # image não tem NENHUM default real de pos/size no ES-DE — preencher
-    # um valor aqui seria inventar dado, não usar um default documentado.
-    # Fica de fora do dict de propósito.
+    # image has NO real default of pos/size in ES-DE. A value here would be
+    # invented data, not a documented default. It stays out of the dict on
+    # purpose.
     xml = b"""
     <theme>
       <view name="gamelist">
@@ -245,12 +241,12 @@ def test_missing_pos_size_stay_absent_when_element_has_no_real_default():
     [image] = model["views"]["gamelist"]
     assert "pos" not in image["properties"]
     assert "size" not in image["properties"]
-    assert image["properties"]["origin"] == (0.0, 0.0)  # origin é sempre 0 0
+    assert image["properties"]["origin"] == (0.0, 0.0)  # origin is always 0 0
 
 
 def test_theme_level_variables_block_is_parsed():
-    # Achado testando com o theme.xml real do Iconic: ele tem um <variables>
-    # direto sob <theme> (fontes, spacerImage) independente de colorScheme.
+    # The real theme.xml of Iconic has a <variables> directly under <theme>
+    # (fonts, spacerImage), which does not depend on a colorScheme.
     xml = b"""
     <theme>
       <variables>
@@ -317,7 +313,7 @@ def test_pair_that_is_not_two_finite_numbers_is_a_warning(value):
 def test_number_out_of_range_is_limited_as_in_es_de():
     properties, warnings = _one(b"<itemScale>99</itemScale>", "carousel")
     assert properties["itemScale"] == 3
-    assert "0.2 a 3" in warnings[0]
+    assert "0.2 to 3" in warnings[0]
 
 
 @pytest.mark.parametrize("body, name, default", [

@@ -1,4 +1,4 @@
 import "@testing-library/jest-dom/vitest";
-// jsdom não implementa IndexedDB — polyfill pra assetStorage.ts funcionar
-// nos testes exatamente como no navegador real.
+// jsdom has no IndexedDB: a polyfill, so that assetStorage.ts operates in the
+// tests as in a real browser.
 import "fake-indexeddb/auto";

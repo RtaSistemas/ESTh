@@ -1,4 +1,4 @@
-"""O tema montado: a mesma ordem e as mesmas regras do ThemeData.cpp do ES-DE."""
+"""The built theme: the same order and the same rules as ThemeData.cpp of ES-DE."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +19,7 @@ CAPABILITIES = """<themeCapabilities>
 
 @pytest.fixture
 def theme(tmp_path):
-    """Grava os arquivos de um tema e monta com as opções dadas."""
+    """Writes the files of a theme and builds it with the given options."""
     folder = (tmp_path / "theme").resolve()
     folder.mkdir()
     (folder / "capabilities.xml").write_text(CAPABILITIES)
@@ -61,7 +61,7 @@ def test_same_type_and_name_is_one_element_and_the_last_value_wins(theme):
 
 
 def test_blocks_apply_in_the_order_of_es_de_not_of_the_file(theme):
-    """Proporção depois de variante, depois da view geral, depois do include."""
+    """Aspect ratio after variant, after the general view, after the include."""
     result = theme({
         "theme.xml": '<aspectRatio name="16:9">' + gamelist(text("a", text="ratio")) + "</aspectRatio>"
                      + '<variant name="list">' + gamelist(text("a", text="variant") + text("b", text="variant"))
@@ -76,7 +76,7 @@ def test_blocks_apply_in_the_order_of_es_de_not_of_the_file(theme):
 
 
 def test_a_variable_has_the_value_of_the_moment_it_is_read(theme):
-    """Mudar a variável na variante não muda o que a parte geral já leu."""
+    """A change of the variable in the variant does not change what the general part already read."""
     variables = "<variables><size>{}</size></variables>"
     result = theme({"theme.xml": variables.format("0.1") + gamelist(text("general", fontSize="${size}"))
                     + '<variant name="list">' + variables.format("0.2")
@@ -158,7 +158,7 @@ def test_an_include_that_loops_ends(theme):
                     "b.xml": "<include>./a.xml</include>" + gamelist(text("end"))})
 
     assert find(result, "end")
-    assert any("volta a um arquivo" in warning for warning in result["warnings"])
+    assert any("goes back to a file" in warning for warning in result["warnings"])
 
 
 @pytest.mark.parametrize("path", ["../secret.xml", "~/secret.xml", "{absolute}", "./link.xml"])
@@ -169,7 +169,7 @@ def test_nothing_outside_the_theme_is_read(theme, path):
         try:
             (theme.folder / "link.xml").symlink_to(secret)
         except OSError:
-            pytest.skip("sem permissão para criar links")
+            pytest.skip("no permission to create links")
 
     result = theme({"theme.xml": f"<include>{path.format(absolute=secret)}</include>"
                     + gamelist(f'<image name="i"><path>{path.format(absolute=secret)}</path></image>')})
@@ -182,7 +182,7 @@ def test_a_broken_include_does_not_stop_the_preview(theme):
     result = theme({"theme.xml": "<include>./bad.xml</include>" + gamelist(text("a")), "bad.xml": "<oops>"})
 
     assert find(result, "a")
-    assert any("bad.xml não foi lido" in warning for warning in result["warnings"])
+    assert any("bad.xml was not read" in warning for warning in result["warnings"])
 
 
 def test_a_changed_include_is_read_again(theme):
@@ -202,7 +202,7 @@ def test_one_element_can_have_several_names_and_views(theme):
 
 
 def test_numbers_are_read_like_es_de_reads_them(theme):
-    """Números com texto depois (o Iconic tem um) e fora da faixa."""
+    """Numbers with text after them (Iconic has one) and outside the range."""
     result = theme({"theme.xml": gamelist(text("a", pos="0.25 0.478${gone}", origin="5 -1", fontSize="0.1px"))})
 
     assert find(result, "a")["properties"] == {"pos": (0.25, 0.478), "origin": (1.0, 0.0), "fontSize": 0.1}
@@ -228,7 +228,7 @@ def test_what_makes_es_de_refuse_the_theme_is_reported(theme):
     warnings = theme({"theme.xml": '<variant name="gone"/>' + gamelist(text("a", text=""))})["warnings"]
 
     assert any('<variant> "gone"' in warning for warning in warnings)
-    assert any("<text>" in warning and "sem valor" in warning for warning in warnings)
+    assert any("<text>" in warning and "has no value" in warning for warning in warnings)
 
 
 def test_the_system_carousel_shows_each_neighbor_with_its_own_theme(theme):
@@ -247,12 +247,12 @@ def test_neighbors_with_an_image_in_the_theme_come_first(theme):
                                   "</staticImage></grid></view>", "scummvm.svg": "x"}, system="pico8")["systemEntries"]
 
     assert entries[6]["image"] == "scummvm.svg"
-    # Antes do escolhido, em ordem alfabética até ele.
+    # Before the chosen one, in alphabetical order up to it.
     names = [entry["name"].lower() for entry in entries[:6]]
     assert names == sorted(names)
 
 
-# ── API: o que ainda não foi salvo, e de onde veio cada valor ────────────
+# ── API: what is not saved yet, and where each value came from ───────────
 
 
 @pytest.fixture
@@ -276,7 +276,7 @@ def test_each_property_says_where_it_came_from(opened):
 
     mine = find(result, "mine")
     assert mine["indices"] == [0]
-    assert [place["block"] for place in mine["places"]] == ['variant "list"']     # a variante também o define
+    assert [place["block"] for place in mine["places"]] == ['variant "list"']     # the variant also defines it
     assert mine["sources"] == {
         "pos": {"file": "theme.xml", "index": 0, "place": None, "block": ""},
         "fontSize": {"file": "theme.xml", "index": None, "place": 0, "block": 'variant "list"'},
@@ -354,7 +354,7 @@ def test_the_preview_shows_edits_in_other_files(opened):
 
 
 def test_an_edited_file_keeps_its_original_text(opened):
-    # É a base das posições: com outro texto, a tela não deixaria mais editar o arquivo.
+    # It is the base of the positions: with another text, the screen would not let the file be edited.
     source = preview(opened).json()["files"]["more.xml"]
     opened["files"] = {"more.xml": {"source": source, "edits": {"0": {"pos": [0.5, 0.5]}}}}
     assert preview(opened).json()["files"] == {"more.xml": source}
@@ -377,7 +377,7 @@ def test_only_fonts_of_the_theme_are_served(theme, opened):
     assert [get(path).status_code for path in ("notes.txt", "gone.ttf", "../font.ttf")] == [404] * 3
 
 
-# ── Criar e remover em qualquer parte do tema ────────────────────────────
+# ── Create and remove in any part of the theme ───────────────────────────
 
 
 def test_the_places_for_a_new_element(theme):
@@ -390,7 +390,7 @@ def test_the_places_for_a_new_element(theme):
         "sounds.xml": '<view name="all"><sound name="s"/></view>',
         "more.xml": gamelist(text("c")) + '<aspectRatio name="4:3">' + gamelist(text("d")) + "</aspectRatio>",
     }, variant="list")
-    # Só o que vale para as opções; dos dois blocos "list", o que já tem uma <view>.
+    # Only what applies to the options; of the two "list" blocks, the one that already has a <view>.
     assert build["destinations"] == [
         {"file": "theme.xml", "container": 0, "block": ""},
         {"file": "more.xml", "container": 0, "block": ""},

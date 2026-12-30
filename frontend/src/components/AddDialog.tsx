@@ -7,17 +7,17 @@ import { TypeIcon } from "./Icon";
 interface AddDialogProps {
   schema: Schema;
   view: ViewName;
-  /** Tipos de que só pode haver um, e já há. */
+  /** Types that allow only one element, and it is already there. */
   taken: string[];
-  /** Vazio quando só a parte principal do theme.xml está aberta. */
+  /** Empty when only the main part of theme.xml is open. */
   destinations: Destination[];
-  /** O último destino escolhido. */
+  /** The last chosen destination. */
   start: Destination | null;
   onAdd: (type: string, destination: Destination | null) => void;
   onClose: () => void;
 }
 
-/** Que elemento criar, e em que lugar do tema. */
+/** Which element to create, and in which place of the theme. */
 export function AddDialog({ schema, view, taken, destinations, start, onAdd, onClose }: AddDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
@@ -26,10 +26,10 @@ export function AddDialog({ schema, view, taken, destinations, start, onAdd, onC
 
   return (
     <dialog ref={dialog} className="dialog add-dialog" aria-labelledby="add-title" onClose={onClose}>
-      <h2 id="add-title">Adicionar elemento em {view}</h2>
+      <h2 id="add-title">Add element to {view}</h2>
       {destinations.length > 1 && (
         <fieldset className="destinations">
-          <legend>Onde gravar: o elemento só aparece quando o ES-DE usa o trecho</legend>
+          <legend>Where to write it: the element appears only when ES-DE uses that part</legend>
           <DestinationList
             destinations={destinations}
             chosen={destination}
@@ -37,7 +37,7 @@ export function AddDialog({ schema, view, taken, destinations, start, onAdd, onC
           />
         </fieldset>
       )}
-      <p className="type-title">Tipo</p>
+      <p className="type-title">Type</p>
       <div className="type-grid">
         {Object.entries(schema.elements)
           .filter(([, { views }]) => views.includes(view))
@@ -46,7 +46,7 @@ export function AddDialog({ schema, view, taken, destinations, start, onAdd, onC
               key={type}
               className="type-tile"
               disabled={taken.includes(type)}
-              title={taken.includes(type) ? `Só pode haver um elemento ${type} por view.` : undefined}
+              title={taken.includes(type) ? `Only one ${type} element is possible in each view.` : undefined}
               onClick={() => onAdd(type, destination)}
             >
               <TypeIcon type={type} size={22} />
@@ -56,7 +56,7 @@ export function AddDialog({ schema, view, taken, destinations, start, onAdd, onC
       </div>
       <div className="dialog-actions">
         <button className="btn" onClick={() => dialog.current?.close()}>
-          Cancelar
+          Cancel
         </button>
       </div>
     </dialog>

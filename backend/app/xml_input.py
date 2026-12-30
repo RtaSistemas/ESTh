@@ -1,8 +1,8 @@
 """
-Entrada de XML: o único lugar que abre bytes vindos de fora.
+XML input: the only place that opens bytes from the outside.
 
-Recusa DOCTYPE: tema ES-DE não usa, e é por ele que entram entidades
-externas e a expansão exponencial de entidades.
+Refuses DOCTYPE: ES-DE themes do not use it, and external entities and the
+exponential expansion of entities come in through it.
 """
 
 import re
@@ -22,30 +22,30 @@ def parse_root(xml_bytes: bytes):
     try:
         root = etree.fromstring(xml_bytes, parser)
     except etree.XMLSyntaxError as exc:
-        raise XmlInputError(f"XML malformado: {exc}") from exc
+        raise XmlInputError(f"malformed XML: {exc}") from exc
     if root.getroottree().docinfo.internalDTD is not None:
-        raise XmlInputError("XML com DOCTYPE não é aceito")
+        raise XmlInputError("XML with DOCTYPE is not accepted")
     return root
 
 
 def child_elements(node) -> list:
-    """Filhos que são elementos — comentários e instruções não contam."""
+    """Children that are elements; comments and instructions do not count."""
     return [child for child in node if isinstance(child.tag, str)]
 
 
 def split_names(raw: str) -> list[str]:
-    """O ES-DE separa nomes por vírgula ou por espaço em branco."""
+    """ES-DE separates names with a comma or with white space."""
     return [name for name in re.split(r"[,\s]+", raw) if name]
 
 
 def placed_elements(root, is_theme: bool) -> list:
     """
-    Elementos de tema (filhos de uma `<view>`) que não estão no modelo: os de
-    blocos como `<variant>` e, fora do theme.xml, todos.
+    Theme elements (children of a `<view>`) that are not in the model: those of
+    blocks such as `<variant>` and, outside theme.xml, all of them.
 
-    A posição nesta lista identifica o elemento nas edições (`files` do
-    modelo). É sempre a do texto original: quem remove ou cria elementos traduz
-    as posições do resultado de volta (`place_ids`, em serializer.py).
+    The position in this list identifies the element in the edits (`files` of the
+    model). It is always that of the original text: who removes or creates elements
+    translates the positions of the result back (`place_ids`, in serializer.py).
     """
     return [node for node in root.iter("*")
             if (view := node.getparent()) is not None and view.tag == "view"
@@ -54,21 +54,21 @@ def placed_elements(root, is_theme: bool) -> list:
 
 def view_containers(root) -> list:
     """
-    Os blocos que podem ter uma `<view>`: o próprio tema, `<variant>` e
-    `<aspectRatio>`. A posição identifica o destino de um elemento novo.
+    The blocks that can have a `<view>`: the theme itself, `<variant>` and
+    `<aspectRatio>`. The position identifies the destination of a new element.
     """
     return [root, *root.iter("variant", "aspectRatio")]
 
 
 def variable_containers(root) -> list:
-    """Os blocos que podem ter `<variables>`. A posição identifica o destino de uma variável nova."""
+    """The blocks that can have `<variables>`. The position identifies the destination of a new variable."""
     blocks = {"theme", "variant", "aspectRatio", "colorScheme", "fontSize"}
-    # `<fontSize>` também é uma propriedade, dentro de um elemento.
+    # `<fontSize>` is also a property, inside an element.
     return [root, *(node for node in root.iter(*blocks - {"theme"}) if node.getparent().tag in blocks)]
 
 
 def variable_nodes(root) -> list:
-    """As variáveis do arquivo, de todos os blocos. A posição identifica cada uma nas edições."""
+    """The variables of the file, in all blocks. The position identifies each one in the edits."""
     return [node for block in root.iter("variables") for node in child_elements(block)]
 
 
@@ -78,7 +78,7 @@ def _encoding_of(head: str) -> str:
 
 
 def decode_source(xml_bytes: bytes) -> str:
-    """Texto do arquivo sem nenhuma perda: `encode_source` devolve os mesmos bytes."""
+    """Text of the file without any loss: `encode_source` returns the same bytes."""
     head = xml_bytes[:200].decode("utf-8", errors="replace")
     encoding = _encoding_of(head)
     try:
@@ -87,7 +87,7 @@ def decode_source(xml_bytes: bytes) -> str:
             return text
     except (LookupError, UnicodeError):
         pass
-    raise XmlInputError(f"codificação do arquivo não suportada ({encoding}); salve o arquivo em UTF-8")
+    raise XmlInputError(f"the encoding of the file is not supported ({encoding}); save the file in UTF-8")
 
 
 def encode_source(text: str) -> bytes:

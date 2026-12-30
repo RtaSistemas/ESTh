@@ -1,4 +1,4 @@
-"""A pasta do tema: o arquivo do usuário nunca se perde nem fica pela metade."""
+"""The theme folder: the user's file is never lost and never half written."""
 
 import os
 import sys
@@ -47,7 +47,7 @@ class TestSave:
         assert (folder / "theme.xml").read_bytes() == expected
         assert _backups(folder) == [ORIGINAL]
         assert [name.endswith(".xml") for name in saved["backups"]] == [True]
-        assert len(_files(folder)) == 2                      # nenhum temporário
+        assert len(_files(folder)) == 2                      # no temporary file
 
     def test_without_edits_nothing_is_written(self, folder):
         opened = open_theme(str(folder))
@@ -61,7 +61,7 @@ class TestSave:
         for x in (0.1, 0.2, 0.0, 0.1):
             versions.append(_move(model, x))
             revisions = save_theme(model, revisions)["revisions"]
-        # 0.0 volta ao valor original, que o arquivo escreve como o autor escreveu.
+        # 0.0 goes back to the original value, which the file has as the author wrote it.
         assert (folder / "theme.xml").read_bytes() == versions[0]
         assert sorted(_backups(folder)) == sorted([ORIGINAL, versions[0], versions[1]])
 
@@ -87,7 +87,7 @@ class TestSave:
             raise OSError(28, "No space left on device")
 
         monkeypatch.setattr(theme_folder.os, step, fail)
-        with pytest.raises(FolderError, match="não mudou"):
+        with pytest.raises(FolderError, match="did not change"):
             save_theme(opened["model"], {"theme.xml": opened["revision"]})
         assert (folder / "theme.xml").read_bytes() == ORIGINAL
         assert _files(folder) == ["theme.xml"]
@@ -111,8 +111,8 @@ class TestSave:
     def test_a_read_only_file_is_respected(self, folder, monkeypatch):
         opened = open_theme(str(folder))
         _move(opened["model"], 0.5)
-        monkeypatch.setattr(theme_folder.os, "access", lambda *_: False)   # root ignora o chmod
-        with pytest.raises(FolderError, match="só de leitura"):
+        monkeypatch.setattr(theme_folder.os, "access", lambda *_: False)   # root ignores chmod
+        with pytest.raises(FolderError, match="read-only"):
             save_theme(opened["model"], {"theme.xml": opened["revision"]})
         assert _files(folder) == ["theme.xml"]
 
@@ -122,7 +122,7 @@ class TestSave:
         assert client.post("/folder/save", json={"model": opened["model"]}).status_code == 422
         assert _files(folder) == ["theme.xml"]
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="permissões do POSIX")
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions")
     def test_the_permissions_of_the_file_stay(self, folder):
         (folder / "theme.xml").chmod(0o640)
         opened = open_theme(str(folder))
@@ -130,7 +130,7 @@ class TestSave:
         save_theme(opened["model"], {"theme.xml": opened["revision"]})
         assert (folder / "theme.xml").stat().st_mode & 0o777 == 0o640
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="links exigem permissão no Windows")
+    @pytest.mark.skipif(sys.platform == "win32", reason="links need a permission on Windows")
     def test_links_inside_stay_and_links_to_outside_are_refused(self, folder, tmp_path):
         (folder / "theme.xml").rename(folder / "real.xml")
         (folder / "theme.xml").symlink_to("real.xml")
@@ -143,13 +143,13 @@ class TestSave:
         (tmp_path / "outside.xml").write_bytes(ORIGINAL)
         (folder / "theme.xml").unlink()
         (folder / "theme.xml").symlink_to(tmp_path / "outside.xml")
-        with pytest.raises(FolderError, match="fora"):
+        with pytest.raises(FolderError, match="outside"):
             open_theme(str(folder))
 
 
 MORE = b"""<?xml version="1.0"?>
 <theme>\r
-\t<!-- o autor -->\r
+\t<!-- the author -->\r
 \t<variant name="list">\r
 \t\t<view name="system, gamelist">\r
 \t\t\t<image name="b"><pos>0 0</pos><path>${x}.png</path></image>\r
@@ -190,7 +190,7 @@ class TestOtherFiles:
         [backup] = (folder / ".esth-backup/parts").iterdir()
         assert backup.name.startswith("more-") and backup.read_bytes() == MORE
 
-        # Desfazer tudo devolve o arquivo do autor.
+        # An undo of all gives the author's file back.
         self._edit(model, {})
         self._save(model, saved["revisions"])
         assert (folder / "parts/more.xml").read_bytes() == MORE
@@ -237,7 +237,7 @@ class TestOtherFiles:
     def test_a_changed_file_stops_all_the_files(self, folder, model):
         self._edit(model, {"0": {"pos": [0.5, 0.5]}})
         expected = _move(model, 0.5)
-        other = MORE.replace(b"o autor", b"outro")
+        other = MORE.replace(b"the author", b"another")
         (folder / "parts/more.xml").write_bytes(other)
 
         with pytest.raises(FileChangedError, match="more.xml"):
@@ -262,7 +262,7 @@ class TestOtherFiles:
             real(source, target)
 
         monkeypatch.setattr(theme_folder.os, "replace", fail)
-        with pytest.raises(FolderError, match="não mudou" if disk_works_again else r"versão nova: .*theme\.xml"):
+        with pytest.raises(FolderError, match="did not change" if disk_works_again else r"new version: .*theme\.xml"):
             self._save(model)
         assert (folder / "theme.xml").read_bytes() == (ORIGINAL if disk_works_again else edited)
         assert (folder / "parts/more.xml").read_bytes() == MORE
@@ -272,7 +272,7 @@ class TestOtherFiles:
         (tmp_path / "out.xml").write_bytes(MORE)
         for name in ("../out.xml", str(tmp_path / "out.xml")):
             model["files"] = {name: {"source": MORE.decode(), "edits": {"0": {"pos": [1, 1]}}}}
-            with pytest.raises(FolderError, match="fora"):
+            with pytest.raises(FolderError, match="outside"):
                 self._save(model)
         assert (tmp_path / "out.xml").read_bytes() == MORE
 
@@ -283,7 +283,7 @@ class TestOtherFiles:
             self._save(model)
 
     def test_a_variable_changes_in_its_own_block(self, folder, model):
-        source = MORE.replace(b"\t<!-- o autor -->", b"\t<!-- o autor -->\r\n\t<variables><x>a</x><y/></variables>"
+        source = MORE.replace(b"\t<!-- the author -->", b"\t<!-- the author -->\r\n\t<variables><x>a</x><y/></variables>"
                               b'<colorScheme name="d"><variables> <x> a </x></variables></colorScheme>')
         (folder / "parts/more.xml").write_bytes(source)
         file = model["files"]["parts/more.xml"]
@@ -302,7 +302,7 @@ class TestOtherFiles:
         real = SourcePatcher.text
         for damage in (("new", "other"), ("<y>b</y>", ""), ("<y>b", "<y>c")):
             monkeypatch.setattr(SourcePatcher, "text", lambda self, damage=damage: real(self).replace(*damage))
-            with pytest.raises(ThemeSerializeError, match="cancelada"):
+            with pytest.raises(ThemeSerializeError, match="canceled"):
                 self._save(model)
 
     def test_a_variable_of_the_theme_file(self, folder, model):
@@ -325,7 +325,7 @@ class TestOtherFiles:
         file = model["files"]["parts/more.xml"]
         new = {"container": 1, "type": "text", "properties": {"text": "a & b"}}
         file["removed"] = [1]
-        file["edits"] = {"1": {"text": "é removido"}, "0": {"pos": [1, 1]}}
+        file["edits"] = {"1": {"text": "it is removed"}, "0": {"pos": [1, 1]}}
         file["added"] = {
             "new1": {**new, "view": "gamelist", "name": "n1"},
             "new2": {**new, "view": "gamelist", "name": "n2", "properties": {}},
@@ -333,7 +333,7 @@ class TestOtherFiles:
         }
         saved = self._save(model)
 
-        # A <view name="system, gamelist"> não recebe um elemento só da gamelist.
+        # The <view name="system, gamelist"> does not get an element only of the gamelist.
         result = (folder / "parts/more.xml").read_bytes()
         assert result == (
             MORE.replace(b"0 0", b"1.00000 1.00000").replace(b'\t\t\t<text name="t" />\r\n', b"").replace(
@@ -372,7 +372,7 @@ class TestOtherFiles:
     def test_the_main_part_of_the_theme_belongs_to_the_model(self, folder, model):
         new = {"container": 0, "view": "gamelist", "type": "text", "name": "n", "properties": {}}
         model["files"]["theme.xml"] = {"edits": {}, "added": {"new1": new}}
-        with pytest.raises(ThemeSerializeError, match="destino"):
+        with pytest.raises(ThemeSerializeError, match="destination"):
             self._save(model)
 
     @pytest.mark.parametrize("step", ["remove", "add"])
@@ -386,16 +386,16 @@ class TestOtherFiles:
 
     def test_an_unknown_property_is_explained(self, model):
         model["files"] = {"parts/more.xml": {"source": MORE.decode(), "edits": {"0": {"invented": "1"}}}}
-        with pytest.raises(ThemeSerializeError, match="não tem a propriedade invented"):
+        with pytest.raises(ThemeSerializeError, match="does not have the property invented"):
             self._save(model)
 
     def test_a_result_that_is_not_the_edit_is_refused(self, folder, model, monkeypatch):
-        """Um defeito no próprio editor não pode chegar ao arquivo."""
+        """A defect in the editor itself must not reach the file."""
         self._edit(model, {"0": {"pos": [0.5, 0.5]}})
         real = SourcePatcher.text
         for damage in (("0.50000 0.50000", "0.9 0.9"), ("${x}.png", "y.png"), ('name="t"', 'name="u"'), ("</theme>", "")):
             monkeypatch.setattr(SourcePatcher, "text", lambda self, damage=damage: real(self).replace(*damage))
-            with pytest.raises(ThemeSerializeError, match="cancelada"):
+            with pytest.raises(ThemeSerializeError, match="canceled"):
                 self._save(model)
         assert (folder / "parts/more.xml").read_bytes() == MORE
 

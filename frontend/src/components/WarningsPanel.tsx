@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 
-// O que o editor não mostra do tema importado. O export mantém tudo isso.
+// What the editor does not show of the imported theme. The export keeps all of it.
 export function WarningsPanel({ warnings }: { warnings: string[] }) {
   const [open, setOpen] = useState(true);
-  // Outro tema (ou desfazer a importação): mostra a lista de novo.
+  // Another theme (or an undo of the import): shows the list again.
   const key = warnings.join("\n");
   useEffect(() => setOpen(true), [key]);
 
@@ -14,16 +14,16 @@ export function WarningsPanel({ warnings }: { warnings: string[] }) {
   for (const warning of warnings) counts.set(warning, (counts.get(warning) ?? 0) + 1);
 
   return (
-    <section className="warnings" aria-label="Avisos da importação">
+    <section className="warnings" aria-label="Import warnings">
       <button className="warnings-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="warning" size={14} />
-        {warnings.length === 1 ? "1 aviso" : `${warnings.length} avisos`} da importação
+        {warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`} from the import
         <Icon name="chevron" size={14} />
       </button>
       {open && (
         <>
           <p className="warnings-note">
-            O preview não mostra estes itens. O arquivo exportado mantém todos eles como estavam.
+            The preview does not show these items. The exported file keeps all of them as they were.
           </p>
           <ul className="warnings-list">
             {[...counts].map(([warning, count]) => (

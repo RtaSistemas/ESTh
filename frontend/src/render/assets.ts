@@ -1,5 +1,5 @@
-// Imagens e fontes do tema para o canvas. Quem desenha pede pelo caminho e
-// recebe null até carregar; a chegada de um arquivo desenha tudo de novo.
+// Images and fonts of the theme for the canvas. The drawing code asks by path and
+// gets null until the file loads; the arrival of a file draws everything again.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -11,7 +11,7 @@ export interface Assets {
   font(path: string): string;
 }
 
-/** *key* muda quando os endereços passam a ser de outro tema. */
+/** *key* changes when the addresses become those of another theme. */
 export function useAssets(
   key: string,
   imageUrl: (path: string) => string | undefined,
@@ -46,8 +46,8 @@ export function useAssets(
       if (known.has(url)) return known.get(url)!;
       known.set(url, null);
       const image = new Image();
-      // No desenvolvimento, as imagens vêm de outra porta; sem isto, o
-      // navegador proíbe ler o canvas.
+      // In development, the images come from another port; without this, the browser
+      // does not allow reading the canvas.
       image.crossOrigin = "anonymous";
       image.onload = () => {
         known.set(url, image);
@@ -69,7 +69,7 @@ export function useAssets(
           known.set(url, `"${family}", ${FALLBACK_FONT}`);
           loaded();
         },
-        () => undefined // arquivo que não é fonte: fica a do computador
+        () => undefined // a file that is not a font: the font of the computer stays
       );
       return FALLBACK_FONT;
     },

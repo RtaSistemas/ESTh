@@ -1,6 +1,6 @@
-// Tipos do modelo interno, espelhando backend/app/schema/es_de_elements.py
-// e o payload de GET /schema. Mantidos em sincronia manualmente por ora;
-// gerar isso automaticamente do backend é candidato a melhoria futura.
+// Types of the internal model, which mirror backend/app/schema/es_de_elements.py
+// and the payload of GET /schema. Kept in sync by hand for now; generating this
+// from the backend is a possible improvement.
 
 export type PropType =
   | "NORMALIZED_PAIR"
@@ -38,52 +38,52 @@ export interface ThemeElement {
   type: string;
   name: string;
   properties: Record<string, unknown>;
-  // Posição no arquivo importado; ausente em elemento criado no editor.
-  // O backend usa para achar o trecho a alterar — nunca mudar nem copiar.
+  // Position in the imported file; absent in an element created in the editor.
+  // The backend uses it to find the text to change: never change or copy it.
   ref?: number;
-  // Só em um elemento movido ou copiado: [propriedade, texto, atributos] como
-  // estavam no tema. O export usa o texto onde a propriedade não mudou.
+  // Only in a moved or copied element: [property, text, attributes] as they were in
+  // the theme. The export uses the text where the property did not change.
   base?: Array<[string, string, Record<string, string>]>;
 }
 
 export type ViewName = "system" | "gamelist";
 
-/** Mudanças em elementos que não estão em `views`: os includes e os blocos do theme.xml. */
+/** Changes in elements that are not in `views`: the includes and the blocks of theme.xml. */
 export interface FileEdits {
-  // O texto do arquivo antes das edições; no theme.xml, é o `source` do modelo.
+  // The text of the file before the edits; for theme.xml, it is the `source` of the model.
   source?: string;
-  // A versão que está no disco, se o editor mudou o próprio `source` (ao criar uma
-  // variante, por exemplo); vazia para um arquivo novo.
+  // The version on the disk, if the editor changed `source` itself (when it creates a
+  // variant, for example); empty for a new file.
   revision?: string;
-  // Posição do elemento no arquivo (`place`) -> propriedade -> valor.
+  // Position of the element in the file (`place`) -> property -> value.
   edits: Record<string, Record<string, unknown>>;
-  // Posição da variável no arquivo -> texto.
+  // Position of the variable in the file -> text.
   variables?: Record<string, string>;
-  // Chave -> variável nova. `container` é a posição do bloco, contando também os de esquemas de cores.
+  // Key -> new variable. `container` is the position of the block, including those of color schemes.
   newVariables?: Record<string, { container: number; name: string; text: string }>;
-  // Posição do elemento -> nome novo.
+  // Position of the element -> new name.
   names?: Record<string, string>;
-  // Posições dos elementos removidos.
+  // Positions of the removed elements.
   removed?: number[];
-  // Chave -> elemento novo. `container` é a posição do bloco no arquivo.
+  // Key -> new element. `container` is the position of the block in the file.
   added?: Record<string, ThemeElement & { container: number; view: ViewName }>;
 }
 
 export interface ThemeModel {
   views: Record<ViewName, ThemeElement[]>;
   warnings: string[];
-  // Variáveis globais do tema (bloco <variables> direto sob <theme>),
-  // independentes de colorScheme — ex: paths de fonte, spacerImage.
-  // Mescladas com as variáveis específicas do colorScheme selecionado
-  // (variablesByScheme) antes de resolver COLOR/PATH pro canvas.
+  // Global variables of the theme (<variables> block directly under <theme>), which
+  // do not depend on a colorScheme (example: font paths, spacerImage). Merged with
+  // the variables of the selected colorScheme (variablesByScheme) before COLOR/PATH
+  // is resolved for the canvas.
   variables: Record<string, string>;
-  // Texto do theme.xml importado; ausente em tema criado no editor. O export
-  // altera só o que foi editado neste texto, então nada mais se perde.
+  // Text of the imported theme.xml; absent in a theme created in the editor. The
+  // export changes only what was edited in this text, so nothing else is lost.
   source?: string;
-  // Pasta de onde o tema veio. Fica no modelo, e não ao lado, para o Desfazer
-  // nunca juntar o conteúdo de um tema com a pasta de outro.
+  // Folder that the theme came from. It is in the model, and not beside it, so that
+  // Undo never joins the content of one theme with the folder of another.
   folder?: string;
-  // Caminho no tema -> edições nele.
+  // Path in the theme -> edits in it.
   files?: Record<string, FileEdits>;
 }
 
@@ -92,12 +92,11 @@ export interface ColorSchemeInfo {
   displayName: string;
 }
 
-// Um valor de propriedade COLOR/PATH pode ser um literal ("FFFFFFFF"), uma
-// referência de variável inteira ("${gameNameColor}") ou uma variável
-// embutida no meio de uma string maior ("./_inc/images/${bgGradient}") —
-// achado testando com o theme.xml real do Iconic. Substitui toda ocorrência
-// de "${nome}" encontrada; o que não tiver variável correspondente fica
-// como está (referência não resolvida, não um erro).
+// The value of a COLOR/PATH property can be a literal ("FFFFFFFF"), a complete
+// variable reference ("${gameNameColor}") or a variable inside a longer text
+// ("./_inc/images/${bgGradient}"). Replaces each "${name}" that it finds; one
+// without a matching variable stays as it is (an unresolved reference, not an
+// error).
 export function resolveVariable(
   rawValue: string,
   variables: Record<string, string> | undefined

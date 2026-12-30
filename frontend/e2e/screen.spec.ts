@@ -1,5 +1,5 @@
-// A tela do editor: lista de elementos, teclado, zoom, grade e o que o
-// Desfazer junta em um passo.
+// The screen of the editor: list of elements, keyboard, zoom, grid and what Undo
+// joins in one step.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,20 +21,20 @@ const pos = async (editor: Editor) => (await editor.exportTheme()).match(/<pos>(
 
 async function openFolder(editor: Editor, files: Record<string, string>) {
   const { page } = editor;
-  const folder = join(editor.folder, "tema");
+  const folder = join(editor.folder, "theme");
   mkdirSync(folder);
   for (const [name, content] of Object.entries(files)) writeFileSync(join(folder, name), content);
-  await page.getByRole("button", { name: "Abrir pasta do tema" }).click();
-  await page.getByLabel("Caminho da pasta").fill(folder);
-  await page.getByRole("button", { name: "Ir", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir este tema" }).click();
-  await expect(page.locator(".folder-status")).toContainText("Salvo");
+  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await page.getByLabel("Folder path").fill(folder);
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await page.getByRole("button", { name: "Open this theme" }).click();
+  await expect(page.locator(".folder-status")).toContainText("Saved");
   return folder;
 }
 
-test("a lista seleciona o que está coberto, e as setas o movem", async ({ editor }) => {
+test("the list selects what is covered, and the arrow keys move it", async ({ editor }) => {
   await load(editor, COVERED);
-  // Do que está na frente ao que está no fundo.
+  // From front to back.
   await expect(editor.page.locator(".element-name")).toHaveText(["over", "under"]);
   await editor.click(0.5, 0.5);
   await expect(editor.row("over")).toHaveAttribute("aria-pressed", "true");
@@ -46,15 +46,15 @@ test("a lista seleciona o que está coberto, e as setas o movem", async ({ edito
   expect(await pos(editor)).toBe("0.40052 0.40926"); // 1/1920 e 10/1080
 
   await editor.row("over").click({ modifiers: ["Shift"] });
-  await expect(editor.page.getByText("2 elementos selecionados")).toBeVisible();
+  await expect(editor.page.getByText("2 elements selected")).toBeVisible();
   await editor.page.keyboard.press("Escape");
-  await expect(editor.page.getByText("Selecione um elemento")).toBeVisible();
+  await expect(editor.page.getByText("Select an element")).toBeVisible();
 
-  await editor.page.getByLabel("Procurar elemento").fill("UND");
+  await editor.page.getByLabel("Search elements").fill("UND");
   await expect(editor.page.locator(".element-name")).toHaveText(["under"]);
 });
 
-test("digitar um número, ou mover com as setas, é um passo só do Desfazer", async ({ editor }) => {
+test("to type a number, or to move with the arrow keys, is one Undo step", async ({ editor }) => {
   await load(editor, ONE);
   await editor.click(0.3, 0.3);
   const x = editor.property("pos").first();
@@ -66,7 +66,7 @@ test("digitar um número, ou mover com as setas, é um passo só do Desfazer", a
   await editor.page.keyboard.press("ControlOrMeta+Shift+z");
   await expect(x).toHaveValue("0.123");
 
-  // Um campo vazio não é zero.
+  // An empty field is not zero.
   await x.fill("");
   await x.blur();
   await expect(x).toHaveValue("0.123");
@@ -78,7 +78,7 @@ test("digitar um número, ou mover com as setas, é um passo só do Desfazer", a
   await expect(x).toHaveValue("0.2");
 });
 
-test("Delete remove, mas não enquanto a pessoa digita", async ({ editor }) => {
+test("Delete removes, but not while the user types", async ({ editor }) => {
   await load(editor, ONE);
   await editor.click(0.3, 0.3);
   await editor.property("path").press("End");
@@ -92,21 +92,21 @@ test("Delete remove, mas não enquanto a pessoa digita", async ({ editor }) => {
   await expect(editor.row("a")).toHaveCount(0);
 });
 
-test("a grade encaixa o arraste e o tamanho", async ({ editor }) => {
+test("the drag and the size snap to the grid", async ({ editor }) => {
   await load(editor, ONE);
-  await editor.page.getByLabel("Grade").selectOption("0.1");
+  await editor.page.getByLabel("Grid").selectOption("0.1");
   await editor.drag([0.3, 0.3], [0.44, 0.52]);
   expect(await pos(editor)).toBe("0.30000 0.40000");
 
   await editor.drag([0.5, 0.6], [0.72, 0.88]);
   expect(await editor.exportTheme()).toContain("<size>0.40000 0.50000</size>");
 
-  await editor.page.getByLabel("Grade").selectOption("");
+  await editor.page.getByLabel("Grid").selectOption("");
   await editor.drag([0.5, 0.6], [0.533, 0.6]);
   expect(await pos(editor)).not.toBe("0.30000 0.40000");
 });
 
-test("o zoom cabe na janela, aumenta no ponteiro e mantém as posições", async ({ editor }) => {
+test("the zoom fits in the window, enlarges at the pointer and keeps the positions", async ({ editor }) => {
   await load(editor, ONE);
   const { page } = editor;
   const width = async () => (await editor.canvas.boundingBox())!.width;
@@ -125,7 +125,7 @@ test("o zoom cabe na janela, aumenta no ponteiro e mantém as posições", async
   await page.keyboard.up("Control");
   await expect.poll(width).toBeGreaterThan(fitted * 2);
   const after = (await editor.canvas.boundingBox())!;
-  // Na vertical a tela só rola depois de passar da área.
+  // Vertically, the screen scrolls only after it is larger than the area.
   expect((at[0] - after.x) / after.width).toBeCloseTo(0.3, 2);
 
   await page.mouse.down();
@@ -137,56 +137,56 @@ test("o zoom cabe na janela, aumenta no ponteiro e mantém as posições", async
 
   await page.keyboard.press("0");
   await expect.poll(width).toBeCloseTo(fitted, 0);
-  await page.getByRole("button", { name: "Aumentar o zoom" }).click();
+  await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(width).toBeCloseTo(fitted * 1.25, 0);
 });
 
-test("Ctrl+S termina o campo, salva, e o aviso acompanha o disco", async ({ editor }) => {
+test("Ctrl+S ends the field, saves, and the status follows the disk", async ({ editor }) => {
   const folder = await openFolder(editor, { "theme.xml": ONE });
   const { page } = editor;
   const status = page.locator(".folder-status");
   await editor.row("a").click();
   await editor.property("pos").first().fill("0.5");
-  await expect(status).toContainText("Não salvo");
-  // O aviso continua certo depois de recarregar.
+  await expect(status).toContainText("Not saved");
+  // The status is still correct after a reload.
   await page.reload();
-  await expect(status).toContainText("Não salvo");
+  await expect(status).toContainText("Not saved");
   await editor.row("a").click();
   await editor.property("pos").first().press("ControlOrMeta+s");
-  await expect(status).toContainText("Salvo");
+  await expect(status).toContainText("Saved");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toBe(ONE.replace("0.2 0.2</pos>", "0.50000 0.20000</pos>"));
   await page.reload();
-  await expect(status).toContainText("Salvo");
+  await expect(status).toContainText("Saved");
 
-  // Salvar no meio de uma sequência não a junta com o que vem depois.
+  // A save in the middle of a sequence does not join it with what comes next.
   await editor.row("a").click();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(status).toContainText("Salvo");
+  await expect(status).toContainText("Saved");
   await page.keyboard.press("ArrowRight");
-  await expect(status).toContainText("Não salvo");
+  await expect(status).toContainText("Not saved");
   await editor.undo.click();
-  await expect(status).toContainText("Salvo");
+  await expect(status).toContainText("Saved");
   expect(editor.dialogs).toEqual([]);
 });
 
-test("a lista diz onde cada elemento está e mostra os ocultos", async ({ editor }) => {
+test("the list tells where each element is and shows the hidden ones", async ({ editor }) => {
   const clock = (name: string, scope: string) => `<clock name="${name}"><pos>0.5 0.5</pos><size>0.2 0.2</size><scope>${scope}</scope></clock>`;
   await openFolder(editor, {
     "theme.xml": `<theme><include>./more.xml</include><view name="gamelist">${clock("main", "view")}</view></theme>`,
     "more.xml": `<theme><view name="gamelist">${clock("main", "view")}${clock("menu", "menu")}</view></theme>`,
   });
-  await expect(editor.row("main")).toContainText("theme.xml e mais 1");
+  await expect(editor.row("main")).toContainText("theme.xml and 1 more");
   await expect(editor.row("menu")).toContainText("more.xml");
-  await expect(editor.row("menu")).toContainText("só no menu");
-  // Fora da tela do ES-DE, mas com contorno quando selecionado.
+  await expect(editor.row("menu")).toContainText("menu only");
+  // Not on the ES-DE screen, but with an outline when selected.
   await editor.expectPixel(0.6, 0.7, [0, 0, 0, 255]);
   await editor.row("menu").click();
   await expect(editor.page.locator(".inspector-name")).toHaveText("menu");
   await expect.poll(() => editor.pixel(0.6, 0.7)).not.toEqual([0, 0, 0, 255]);
 });
 
-test("um número que é variável só pergunta quando a pessoa termina", async ({ editor }) => {
+test("a number that is a variable asks only when the user stops typing", async ({ editor }) => {
   const folder = await openFolder(editor, {
     "theme.xml":
       "<theme><variables><x>0.02</x></variables>" +
@@ -199,12 +199,12 @@ test("um número que é variável só pergunta quando a pessoa termina", async (
   await size.pressSequentially("0.055");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(size).toHaveValue("0.055");
-  // Ctrl+S termina o campo: a pergunta vem antes de salvar.
+  // Ctrl+S ends the field: the question comes before the save.
   await size.press("ControlOrMeta+s");
-  await page.getByRole("button", { name: "Mudar x" }).click();
+  await page.getByRole("button", { name: "Change x" }).click();
   await expect(size).toHaveValue("0.055");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<x>0.02</x>");
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(page.locator(".folder-status")).toContainText("Salvo");
+  await expect(page.locator(".folder-status")).toContainText("Saved");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<x>0.055</x>");
 });

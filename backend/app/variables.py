@@ -1,18 +1,14 @@
 """
-Parser de um arquivo de variáveis do ES-DE, associado a uma colorScheme.
+Parser of an ES-DE variables file, associated with a colorScheme.
 
-Suporta os dois formatos reais encontrados em temas ES-DE:
+Supports the two real formats found in ES-DE themes:
 
-1. Um arquivo por esquema — `<theme><variables>...</variables></theme>`
-   plano, sem `<colorScheme>`. Suposição original deste módulo.
-2. Todos os esquemas em um arquivo só — o formato real do `colors.xml` do
-   tema Iconic (CC0, github.com/Siddy212/iconic-es-de): múltiplos
-   `<colorScheme name="a,b,c,...">` (nomes separados por vírgula, cada um
-   casando com um `name` de capabilities.xml) cada um com seu próprio
-   `<variables>` aninhado. Descoberto testando com o arquivo real — a
-   suposição "um arquivo por esquema" não cobria esse caso e fazia
-   `parse_variables_xml` falhar (nenhum `<variables>` direto sob `<theme>`
-   nesse formato).
+1. One file for each scheme: a flat `<theme><variables>...</variables></theme>`,
+   without `<colorScheme>`.
+2. All schemes in one file: many `<colorScheme name="a,b,c,...">` (names
+   separated by commas, each one a `name` of capabilities.xml), each with its own
+   `<variables>` inside. In this format there is no `<variables>` directly under
+   `<theme>`.
 """
 
 from .xml_input import XmlInputError, child_elements, parse_root, split_names
@@ -28,11 +24,11 @@ def _variables_from_node(variables_node) -> dict[str, str]:
 
 def parse_variables_xml(xml_bytes: bytes, scheme_name: str | None = None) -> dict[str, str]:
     """
-    Retorna: {"gameNameColor": "000000FF", "systemCarouselColor": "445566FF", ...}
+    Returns: {"gameNameColor": "000000FF", "systemCarouselColor": "445566FF", ...}
 
-    `scheme_name` só é necessário (e usado) no formato 2 acima, pra saber
-    qual bloco `<colorScheme>` ler — no formato 1 (um `<variables>` só) é
-    ignorado.
+    `scheme_name` is necessary (and used) only in format 2 above, to know which
+    `<colorScheme>` block to read; in format 1 (only one `<variables>`) it is
+    ignored.
     """
     try:
         root = parse_root(xml_bytes)
@@ -43,20 +39,20 @@ def parse_variables_xml(xml_bytes: bytes, scheme_name: str | None = None) -> dic
     if color_scheme_nodes:
         if not scheme_name:
             raise VariablesParseError(
-                "Arquivo com múltiplos <colorScheme> — informe scheme_name"
+                "File with more than one <colorScheme>: give scheme_name"
             )
         for node in color_scheme_nodes:
             if scheme_name in split_names(node.get("name", "")):
                 variables_node = node.find("variables")
                 if variables_node is None:
                     raise VariablesParseError(
-                        f"colorScheme '{scheme_name}' não tem bloco <variables>"
+                        f"colorScheme '{scheme_name}' has no <variables> block"
                     )
                 return _variables_from_node(variables_node)
-        raise VariablesParseError(f"colorScheme '{scheme_name}' não encontrado no arquivo")
+        raise VariablesParseError(f"colorScheme '{scheme_name}' not found in the file")
 
     variables_node = root.find("variables")
     if variables_node is None:
-        raise VariablesParseError("Bloco <variables> não encontrado")
+        raise VariablesParseError("<variables> block not found")
 
     return _variables_from_node(variables_node)

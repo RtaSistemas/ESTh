@@ -1,5 +1,5 @@
-// O tema completo: includes, variantes, proporção e fontes, com arquivos de
-// verdade no disco.
+// The full theme: includes, variants, aspect ratio and fonts, with real files on
+// the disk.
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,32 +24,32 @@ const FILES = {
 };
 
 async function open(editor: Editor, files: Record<string, string | Buffer> = FILES) {
-  const folder = join(editor.folder, "tema");
+  const folder = join(editor.folder, "theme");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(folder, name)), { recursive: true });
     writeFileSync(join(folder, name), content);
   }
   const { page } = editor;
-  await page.getByRole("button", { name: "Abrir pasta do tema" }).click();
-  await page.getByLabel("Caminho da pasta").fill(folder);
-  await page.getByRole("button", { name: "Ir", exact: true }).click();
-  await page.getByRole("button", { name: "Abrir este tema" }).click();
-  await expect(page.locator(".folder-status")).toContainText("tema");
+  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await page.getByLabel("Folder path").fill(folder);
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await page.getByRole("button", { name: "Open this theme" }).click();
+  await expect(page.locator(".folder-status")).toContainText("theme");
   return folder;
 }
 const BLACK = [0, 0, 0, 255] as [number, number, number, number];
 
-test("mostra o que vem de um include, e a variante escolhida", async ({ editor }) => {
+test("shows what comes from an include, and the chosen variant", async ({ editor }) => {
   await open(editor);
   await editor.expectPixel(0.2, 0.2, RED);
   await editor.expectPixel(0.6, 0.6, BLUE);
   await editor.expectPixel(0.8, 0.8, BLACK);
 
-  await editor.page.getByLabel("Variante").selectOption("right");
+  await editor.page.getByLabel("Variant").selectOption("right");
   await editor.expectPixel(0.8, 0.8, BLUE);
   await editor.expectPixel(0.6, 0.6, BLACK);
 
-  await editor.page.getByLabel("Tela").selectOption("4:3");
+  await editor.page.getByLabel("Screen").selectOption("4:3");
   await expect
     .poll(async () => {
       const box = (await editor.canvas.boundingBox())!;
@@ -57,22 +57,22 @@ test("mostra o que vem de um include, e a variante escolhida", async ({ editor }
     })
     .toBeCloseTo(4 / 3, 1);
 
-  // A escolha continua depois de recarregar.
+  // The choice stays after a reload.
   await editor.page.reload();
-  await expect(editor.page.getByLabel("Variante")).toHaveValue("right");
+  await expect(editor.page.getByLabel("Variant")).toHaveValue("right");
 
-  await editor.page.getByLabel("Mostrar").selectOption("file");
+  await editor.page.getByLabel("Show").selectOption("file");
   await editor.expectPixel(0.2, 0.2, RED);
   await expect.poll(async () => (await editor.pixel(0.8, 0.85))[2]).not.toBe(255);
 });
 
-test("cada edição é gravada no arquivo de onde o valor veio", async ({ editor }) => {
+test("each edit is written in the file that the value came from", async ({ editor }) => {
   const folder = await open(editor);
   const { page } = editor;
   const read = (name: string) => readFileSync(join(folder, name), "utf8");
   const save = async () => {
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.locator(".folder-status")).toContainText("Salvo");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".folder-status")).toContainText("Saved");
   };
   await editor.expectPixel(0.6, 0.6, BLUE);
 
@@ -80,14 +80,14 @@ test("cada edição é gravada no arquivo de onde o valor veio", async ({ editor
   await editor.drag([0.6, 0.6], [0.6, 0.2]);
   await editor.expectPixel(0.6, 0.2, BLUE);
   await expect(page.locator(".prop-origin").first()).toHaveText("parts/more.xml");
-  await expect(page.locator(".folder-status")).not.toContainText("Salvo");
+  await expect(page.locator(".folder-status")).not.toContainText("Saved");
   await save();
   const moved = FILES["parts/more.xml"].replace("<pos>0.5 0.5</pos>", "<pos>0.50000 0.10000</pos>");
   expect(read("parts/more.xml")).toBe(moved);
   expect(read("theme.xml")).toBe(THEME);
 
-  // Da variante, no theme.xml, e de uma <view> direta.
-  await page.getByLabel("Variante").selectOption("right");
+  // From the variant, in theme.xml, and from a direct <view>.
+  await page.getByLabel("Variant").selectOption("right");
   await editor.expectPixel(0.8, 0.8, BLUE);
   await editor.drag([0.8, 0.8], [0.8, 0.5]);
   await editor.expectPixel(0.8, 0.5, BLUE);
@@ -104,8 +104,8 @@ test("cada edição é gravada no arquivo de onde o valor veio", async ({ editor
   );
   expect(read("parts/more.xml")).toBe(moved);
 
-  // Desfazer tudo e salvar devolve os arquivos do autor.
-  const undo = page.getByRole("button", { name: "Desfazer" });
+  // An undo of all and a save give the author's files back.
+  const undo = page.getByRole("button", { name: "Undo" });
   for (let step = 0; step < 3; step++) await undo.click();
   await editor.expectPixel(0.8, 0.8, BLUE);
   await save();
@@ -114,26 +114,26 @@ test("cada edição é gravada no arquivo de onde o valor veio", async ({ editor
   expect(editor.dialogs).toEqual([]);
 });
 
-test("um include mudado por outro programa só é trocado com confirmação", async ({ editor }) => {
+test("an include changed by another program is replaced only after a confirmation", async ({ editor }) => {
   const folder = await open(editor);
   await editor.expectPixel(0.6, 0.6, BLUE);
   await editor.drag([0.6, 0.6], [0.6, 0.2]);
   await editor.expectPixel(0.6, 0.2, BLUE);
-  // Recarregar a página não perde a edição.
+  // A reload of the page does not lose the edit.
   await editor.page.reload();
   await editor.expectPixel(0.6, 0.2, BLUE);
 
   const other = FILES["parts/more.xml"].replace("0.5 0.5", "0.4 0.4");
   writeFileSync(join(folder, "parts/more.xml"), other);
-  await editor.page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(editor.page.locator(".folder-status")).toContainText("Salvo");
+  await editor.page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.page.locator(".folder-status")).toContainText("Saved");
   expect(editor.dialogs.join()).toContain("more.xml");
   expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).toContain("0.50000 0.10000");
   const [backup] = readdirSync(join(folder, ".esth-backup/parts"));
   expect(readFileSync(join(folder, ".esth-backup/parts", backup), "utf8")).toBe(other);
 });
 
-test("um elemento só do menu não aparece na tela", async ({ editor }) => {
+test("an element only for the menu does not appear on the screen", async ({ editor }) => {
   const clock = (name: string, y: number, scope: string) =>
     `<clock name="${name}"><pos>0 ${y}</pos><size>0.2 0.2</size><backgroundColor>FF0000</backgroundColor>${scope}</clock>`;
   await open(editor, {
@@ -146,7 +146,7 @@ test("um elemento só do menu não aparece na tela", async ({ editor }) => {
   await editor.expectPixel(0.19, 0.72, BLACK);
 });
 
-test("um elemento novo entra no tema completo e pode ser removido", async ({ editor }) => {
+test("a new element goes into the full theme and can be removed", async ({ editor }) => {
   const folder = await open(editor);
   await editor.expectPixel(0.6, 0.6, BLUE);
 
@@ -156,14 +156,14 @@ test("um elemento novo entra no tema completo e pode ser removido", async ({ edi
   await editor.property("size").first().fill("0.2");
   await editor.expectPixel(0.36, 0.45, BLUE);
 
-  await editor.page.getByRole("button", { name: "Remover selecionado" }).click();
+  await editor.page.getByRole("button", { name: "Remove selected" }).click();
   await editor.expectPixel(0.36, 0.45, BLACK);
-  await editor.page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(editor.page.locator(".folder-status")).toContainText("Salvo");
+  await editor.page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.page.locator(".folder-status")).toContainText("Saved");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toBe(THEME);
 });
 
-test("usa a fonte do tema", async ({ editor }) => {
+test("uses the font of the theme", async ({ editor }) => {
   const fonts = join("node_modules", "playwright-core", "lib", "vite", "traceViewer");
   const font = readdirSync(fonts).find((name) => name.endsWith(".ttf"))!;
   await open(editor, {
@@ -174,7 +174,7 @@ test("usa a fonte do tema", async ({ editor }) => {
   });
   await expect
     .poll(() =>
-      // A Inter é da interface do editor.
+      // Inter belongs to the interface of the editor.
       editor.page.evaluate(
         () => [...document.fonts].filter((face) => face.status === "loaded" && !face.family.includes("Inter")).length
       )
@@ -182,7 +182,7 @@ test("usa a fonte do tema", async ({ editor }) => {
     .toBe(1);
 });
 
-test("um valor que o ES-DE não aceita é explicado, e o preview volta ao corrigir", async ({ editor }) => {
+test("a value that ES-DE does not accept is explained, and the preview comes back after the correction", async ({ editor }) => {
   await open(editor);
   await editor.expectPixel(0.2, 0.2, RED);
   await editor.click(0.2, 0.2);
@@ -192,7 +192,7 @@ test("um valor que o ES-DE não aceita é explicado, e o preview volta ao corrig
   await expect(editor.page.locator(".preview-error")).toHaveCount(0);
 });
 
-test.describe("variáveis", () => {
+test.describe("variables", () => {
   const box = (name: string, x: number, color: string) =>
     `<clock name="${name}"><pos>${x} 0</pos><size>0.2 0.2</size><backgroundColor>${color}</backgroundColor></clock>`;
   const VARIABLES = {
@@ -208,82 +208,82 @@ test.describe("variáveis", () => {
 
   const pick = (editor: Editor) => editor.property("backgroundColor").fill("#00ff00");
   const save = async ({ page }: Editor) => {
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.locator(".folder-status")).toContainText("Salvo");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".folder-status")).toContainText("Saved");
   };
 
-  test("a edição pergunta onde mudar: só aqui, na variável, ou na variável da variável", async ({ editor }) => {
+  test("the edit asks where to change: only here, in the variable, or in the variable of the variable", async ({ editor }) => {
     const folder = await open(editor, VARIABLES);
     const read = (name: "theme.xml" | "colors.xml") => readFileSync(join(folder, name), "utf8");
     const { page } = editor;
     const expectColors = async (...colors: Array<typeof RED>) => {
       for (const [index, color] of colors.entries()) await editor.expectPixel(0.19 + 0.3 * index, 0.02, color);
     };
-    const undo = page.getByRole("button", { name: "Desfazer" });
+    const undo = page.getByRole("button", { name: "Undo" });
     await expectColors(RED, RED, RED);
     await editor.click(0.1, 0.1);
-    await expect(page.locator(".prop-variable")).toContainText("Variável title");
+    await expect(page.locator(".prop-variable")).toContainText("Variable title");
 
     await pick(editor);
-    await page.getByRole("button", { name: "Cancelar" }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
     await expectColors(RED, RED, RED);
 
     await pick(editor);
-    await page.getByRole("button", { name: "Mudar só aqui" }).click();
+    await page.getByRole("button", { name: "Change only here" }).click();
     await expectColors(GREEN, RED, RED);
     await undo.click();
     await expectColors(RED, RED, RED);
 
     await pick(editor);
-    await page.getByRole("button", { name: "Mudar title" }).click();
+    await page.getByRole("button", { name: "Change title" }).click();
     await expectColors(GREEN, GREEN, RED);
     await undo.click();
     await expectColors(RED, RED, RED);
 
-    // A escolha fica, até a pessoa pedir a pergunta de novo.
-    await expect(page.locator(".prop-variable")).toContainText("As mudanças vão para title");
-    await page.getByRole("button", { name: "Perguntar de novo" }).click();
+    // The choice stays, until the user requests the question again.
+    await expect(page.locator(".prop-variable")).toContainText("The changes go to title");
+    await page.getByRole("button", { name: "Ask again" }).click();
     await pick(editor);
-    await page.getByRole("button", { name: "Mudar main" }).click();
+    await page.getByRole("button", { name: "Change main" }).click();
     await expectColors(GREEN, GREEN, GREEN);
     await save(editor);
     expect(read("theme.xml")).toBe(VARIABLES["theme.xml"]);
     expect(read("colors.xml")).toBe(VARIABLES["colors.xml"].replace("<main>FF0000<", "<main>00FF00<"));
 
-    // O outro esquema não mudou.
-    await page.getByLabel("Cores").selectOption("light");
+    // The other scheme did not change.
+    await page.getByLabel("Colors", { exact: true }).selectOption("light");
     await expectColors(BLUE, BLUE, BLUE);
     expect(editor.dialogs).toEqual([]);
   });
 
-  test("uma cor vira uma variável com um valor para cada esquema", async ({ editor }) => {
+  test("a color becomes a variable with one value for each scheme", async ({ editor }) => {
     const theme = `<theme><include>./colors.xml</include>${gamelist(box("a", 0, "FF0000") + box("b", 0.3, "FF0000"))}</theme>`;
     const folder = await open(editor, { ...VARIABLES, "theme.xml": theme });
     const { page } = editor;
     const dialog = page.getByRole("dialog");
-    const link = () => page.getByRole("button", { name: "Usar uma variável em backgroundColor", exact: true });
+    const link = () => page.getByRole("button", { name: "Use a variable in backgroundColor", exact: true });
     await editor.expectPixel(0.19, 0.02, RED);
     await editor.click(0.1, 0.1);
     await link().click();
-    await dialog.getByRole("button", { name: "Nova", exact: true }).click();
-    await expect(dialog.getByRole("textbox", { name: "Valor" })).toHaveValue(/^FF0000/);
-    await dialog.getByRole("textbox", { name: "Nome" }).fill("main");
-    await dialog.getByRole("radio", { name: "Um valor para cada esquema" }).check();
-    await dialog.getByRole("button", { name: "Criar e usar" }).click();
-    await expect(dialog.getByRole("alert")).toContainText("já tem uma variável");
-    await dialog.getByRole("textbox", { name: "Nome" }).fill("accent");
+    await dialog.getByRole("button", { name: "New", exact: true }).click();
+    await expect(dialog.getByRole("textbox", { name: "Value" })).toHaveValue(/^FF0000/);
+    await dialog.getByRole("textbox", { name: "Name" }).fill("main");
+    await dialog.getByRole("radio", { name: "One value for each color scheme" }).check();
+    await dialog.getByRole("button", { name: "Create and use" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("already has a variable");
+    await dialog.getByRole("textbox", { name: "Name" }).fill("accent");
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator(".prop-variable")).toContainText("Variável accent");
+    await expect(page.locator(".prop-variable")).toContainText("Variable accent");
 
-    // Outro elemento usa a mesma variável, e a aba a muda só no esquema claro.
+    // Another element uses the same variable, and the tab changes it only in the light scheme.
     await editor.click(0.4, 0.1);
     await link().click();
     await dialog.getByRole("radio", { name: "accent" }).check();
-    await dialog.getByRole("button", { name: "Usar", exact: true }).click();
+    await dialog.getByRole("button", { name: "Use", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await page.getByLabel("Cores").selectOption("light");
-    await page.getByRole("tab", { name: "Variáveis" }).click();
+    await page.getByLabel("Colors", { exact: true }).selectOption("light");
+    await page.getByRole("tab", { name: "Variables" }).click();
     await expect(page.getByRole("heading", { name: 'colors.xml › colorScheme "light"' })).toBeVisible();
     await page.getByLabel("accent", { exact: true }).fill("00FF00");
     for (const x of [0.19, 0.49]) await editor.expectPixel(x, 0.02, GREEN);
@@ -294,7 +294,7 @@ test.describe("variáveis", () => {
       theme.replace(/>FF0000</g, ">${accent}<")
     );
 
-    await page.getByLabel("Cores").selectOption("dark");
+    await page.getByLabel("Colors", { exact: true }).selectOption("dark");
     for (const x of [0.19, 0.49]) await editor.expectPixel(x, 0.02, RED);
     for (let step = 0; step < 3; step++) await editor.undo.click();
     await save(editor);
@@ -303,31 +303,31 @@ test.describe("variáveis", () => {
     expect(editor.dialogs).toEqual([]);
   });
 
-  test("a aba Variáveis cria uma variável do tema", async ({ editor }) => {
+  test("the Variables tab creates a theme variable", async ({ editor }) => {
     const folder = await open(editor, VARIABLES);
     const { page } = editor;
-    await page.getByRole("tab", { name: "Variáveis" }).click();
-    await page.getByRole("button", { name: "Nova variável" }).click();
-    await page.getByRole("textbox", { name: "Nome", exact: true }).fill("gap");
-    await page.getByRole("textbox", { name: "Valor" }).fill("0.05");
-    await page.getByRole("button", { name: "Criar", exact: true }).click();
+    await page.getByRole("tab", { name: "Variables" }).click();
+    await page.getByRole("button", { name: "New variable" }).click();
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("gap");
+    await page.getByRole("textbox", { name: "Value" }).fill("0.05");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.getByLabel("gap", { exact: true })).toHaveValue("0.05");
     await save(editor);
     expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<gap>0.05</gap>");
   });
 
-  test("a aba Variáveis muda o esquema de cores escolhido", async ({ editor }) => {
+  test("the Variables tab changes the chosen color scheme", async ({ editor }) => {
     const folder = await open(editor, VARIABLES);
     const { page } = editor;
     await editor.expectPixel(0.19, 0.02, RED);
-    await page.getByLabel("Cores").selectOption("light");
+    await page.getByLabel("Colors", { exact: true }).selectOption("light");
     await editor.expectPixel(0.19, 0.02, BLUE);
 
-    await page.getByRole("tab", { name: "Variáveis" }).click();
+    await page.getByRole("tab", { name: "Variables" }).click();
     await expect(page.getByRole("heading", { name: 'colors.xml › colorScheme "light"' })).toBeVisible();
     await expect(page.locator(".variable-uses")).toHaveText(["3×", "2×"]);
-    await expect(page.getByLabel("Cor de title")).toBeDisabled();
-    await page.getByLabel("Procurar variável").fill("mai");
+    await expect(page.getByLabel("Color of title")).toBeDisabled();
+    await page.getByLabel("Search variables").fill("mai");
     await page.getByLabel("main", { exact: true }).fill("00FF00");
     await editor.expectPixel(0.19, 0.02, GREEN);
     await editor.expectPixel(0.79, 0.02, GREEN);
@@ -341,40 +341,40 @@ test.describe("variáveis", () => {
   });
 });
 
-test("cria um elemento em uma variante, muda, salva e remove", async ({ editor }) => {
+test("creates an element in a variant, changes, saves and removes it", async ({ editor }) => {
   const VARIANT = `<variant name="left">${gamelist('<image name="v"><pos>0 0</pos></image>')}</variant>`;
   const files = { ...FILES, "theme.xml": THEME.replace("</theme>", `${VARIANT}</theme>`) };
   const folder = await open(editor, files);
   const { page } = editor;
   const read = () => readFileSync(join(folder, "theme.xml"), "utf8");
   const save = async () => {
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.locator(".save-state")).toHaveText("Salvo");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".save-state")).toHaveText("Saved");
   };
 
-  await page.getByRole("button", { name: "Adicionar elemento" }).click();
-  await expect(page.getByRole("radio", { name: "Parte principal do tema" })).toBeChecked();
+  await page.getByRole("button", { name: "Add element" }).click();
+  await expect(page.getByRole("radio", { name: "Main part of the theme" })).toBeChecked();
   await page.getByRole("radio", { name: 'variant "left"' }).check();
   await page.getByRole("dialog").getByRole("button", { name: "image", exact: true }).click();
   await expect(page.locator(".inspector-name")).toHaveText("image1");
   await expect(page.locator(".inspector-header .prop-origin")).toHaveText('theme.xml › variant "left"');
   await editor.property("path").fill("./blue.png");
   await editor.expectPixel(0.5, 0.45, BLUE);
-  // Antes de salvar, ele já se move como os outros.
+  // Before the save, it already moves like the others.
   await editor.drag([0.5, 0.45], [0.5, 0.85]);
   await editor.expectPixel(0.5, 0.45, BLACK);
   await save();
   expect(read()).toMatch(/<variant name="left">.*<image name="image1">.*<\/variant>/s);
   expect(read()).toContain("<pos>0.35000 0.80000</pos>");
 
-  // Depois de salvo, e com outro na mesma variante, sai com a tecla Delete.
+  // After the save, and with another one in the same variant, it leaves with the Delete key.
   await editor.row("image1").click();
   await page.keyboard.press("Delete");
-  await page.getByRole("dialog").getByRole("button", { name: "Remover", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(editor.row("image1")).toHaveCount(0);
   await editor.undo.click();
   await expect(editor.row("image1")).toHaveCount(1);
-  // Arrastar, escolher a imagem e criar.
+  // Drag, choose the image and create.
   for (let step = 0; step < 3; step++) await editor.undo.click();
   await expect(editor.row("image1")).toHaveCount(0);
   await save();
@@ -382,7 +382,7 @@ test("cria um elemento em uma variante, muda, salva e remove", async ({ editor }
   expect(editor.dialogs).toEqual([]);
 });
 
-test("remover diz os lugares e o que mais sai junto", async ({ editor }) => {
+test("the removal tells the places and what else leaves", async ({ editor }) => {
   const image = (name: string) => `<image name="${name}"><path>./blue.png</path><pos>0.1 0.1</pos><size>0.1 0.1</size></image>`;
   const files = {
     ...FILES,
@@ -393,35 +393,35 @@ test("remover diz os lugares e o que mais sai junto", async ({ editor }) => {
   const { page } = editor;
   const dialog = page.getByRole("dialog");
   await editor.row("a").click();
-  await page.getByRole("button", { name: "Remover selecionado" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("também saem: b.");
-  // Só do theme.xml: os outros dois ficam.
+  await page.getByRole("button", { name: "Remove selected" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("also leave: b.");
+  // Only from theme.xml: the other two stay.
   await dialog.getByRole("checkbox", { name: "parts/more.xml" }).uncheck();
   await expect(dialog.getByRole("alert")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Remover", exact: true }).click();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(editor.row("a")).toContainText("parts/more.xml");
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.locator(".save-state")).toHaveText("Salvo");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".save-state")).toHaveText("Saved");
 
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).not.toContain("<image");
   expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).toBe(files["parts/more.xml"]);
 });
 
-test("muda o nome no tema inteiro, também na variante que não está na tela", async ({ editor }) => {
+test("changes the name in the whole theme, also in the variant that is not on the screen", async ({ editor }) => {
   const folder = await open(editor);
   const { page } = editor;
   const dialog = page.getByRole("dialog");
   const read = (name: string) => readFileSync(join(folder, name), "utf8");
   const save = async () => {
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.locator(".save-state")).toHaveText("Salvo");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".save-state")).toHaveText("Saved");
   };
   await editor.row("theirs").click();
-  await page.getByRole("button", { name: "Mudar o nome" }).click();
-  await dialog.getByLabel("Nome novo").fill("mine");
-  await dialog.getByRole("button", { name: "Mudar o nome" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("já tem um <image>");
-  await dialog.getByLabel("Nome novo").fill("photo");
+  await page.getByRole("button", { name: "Rename" }).click();
+  await dialog.getByLabel("New name").fill("mine");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("already has a <image>");
+  await dialog.getByLabel("New name").fill("photo");
   await page.keyboard.press("Enter");
   await expect(page.locator(".inspector-name")).toHaveText("photo");
   await save();
@@ -434,32 +434,32 @@ test("muda o nome no tema inteiro, também na variante que não está na tela", 
   expect(read("parts/more.xml")).toBe(FILES["parts/more.xml"]);
 });
 
-test("move para o theme.xml e copia para outra variante", async ({ editor }) => {
+test("moves to theme.xml and copies to another variant", async ({ editor }) => {
   const folder = await open(editor);
   const { page } = editor;
   const dialog = page.getByRole("dialog");
   await editor.row("theirs").click();
-  await page.getByRole("button", { name: "Mover ou copiar" }).click();
-  await expect(dialog.getByRole("button", { name: "Mover", exact: true })).toBeDisabled();
-  await dialog.getByRole("radio", { name: "Parte principal do tema" }).check();
-  await dialog.getByRole("button", { name: "Mover", exact: true }).click();
+  await page.getByRole("button", { name: "Move or copy" }).click();
+  await expect(dialog.getByRole("button", { name: "Move", exact: true })).toBeDisabled();
+  await dialog.getByRole("radio", { name: "Main part of the theme" }).check();
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
   await expect(editor.row("theirs")).toContainText("theme.xml");
-  await editor.expectPixel(0.6, 0.6, BLUE); // o caminho da imagem foi ajustado
-  // Continua editável antes de salvar.
+  await editor.expectPixel(0.6, 0.6, BLUE); // the path of the image was corrected
+  // It can still be edited before the save.
   await editor.drag([0.6, 0.6], [0.6, 0.2]);
   await editor.expectPixel(0.6, 0.2, BLUE);
 
-  await page.getByRole("button", { name: "Mover ou copiar" }).click();
+  await page.getByRole("button", { name: "Move or copy" }).click();
   await dialog.getByRole("radio", { name: 'variant "right"' }).check();
-  await expect(dialog.locator(".dialog-warning")).toContainText("não vale para as opções");
-  await dialog.getByRole("button", { name: "Copiar", exact: true }).click();
+  await expect(dialog.locator(".dialog-warning")).toContainText("does not apply to the chosen options");
+  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(editor.row("theirs2")).toHaveCount(0);
-  await page.getByLabel("Variante").selectOption("right");
+  await page.getByLabel("Variant").selectOption("right");
   await expect(editor.row("theirs2")).toContainText('variant "right"');
 
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.locator(".save-state")).toHaveText("Salvo");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".save-state")).toHaveText("Saved");
   expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).not.toContain("<image");
   const theme = readFileSync(join(folder, "theme.xml"), "utf8");
   expect(theme).toContain("<path>./blue.png</path>");
@@ -467,10 +467,10 @@ test("move para o theme.xml e copia para outra variante", async ({ editor }) => 
   expect(editor.dialogs).toEqual([]);
 });
 
-for (const [moment, waits] of [["enquanto a pessoa digita", false], ["depois de ela escolher a pasta", true]] as const) {
-  test(`a primeira lista de pastas, se chega ${moment}, não troca o caminho`, async ({ editor }) => {
+for (const [moment, waits] of [["while the user types", false], ["after the user chooses the folder", true]] as const) {
+  test(`the first list of folders, if it arrives ${moment}, does not replace the path`, async ({ editor }) => {
     const { page } = editor;
-    const folder = join(editor.folder, "tema");
+    const folder = join(editor.folder, "theme");
     mkdirSync(folder);
     writeFileSync(join(folder, "theme.xml"), "<theme/>");
     let release = () => {};
@@ -480,56 +480,56 @@ for (const [moment, waits] of [["enquanto a pessoa digita", false], ["depois de 
       await route.continue();
     });
     const first = page.waitForResponse(/\/folders$/);
-    const path = page.getByLabel("Caminho da pasta");
-    const go = page.getByRole("button", { name: "Ir", exact: true });
-    await page.getByRole("button", { name: "Abrir pasta do tema" }).click();
+    const path = page.getByLabel("Folder path");
+    const go = page.getByRole("button", { name: "Go", exact: true });
+    await page.getByRole("button", { name: "Open theme folder" }).click();
     await path.fill(folder);
     if (waits) {
       await go.click();
-      await expect(page.getByRole("button", { name: "Abrir este tema" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Open this theme" })).toBeEnabled();
     }
     release();
     await (await first).finished();
-    await page.waitForTimeout(100); // a página já recebeu a resposta; falta ela usar
+    await page.waitForTimeout(100); // the page already has the response; it only has to use it
     await expect(path).toHaveValue(folder);
     if (!waits) await go.click();
-    await page.getByRole("button", { name: "Abrir este tema" }).click();
-    await expect(page.locator(".folder-status")).toContainText("tema");
+    await page.getByRole("button", { name: "Open this theme" }).click();
+    await expect(page.locator(".folder-status")).toContainText("theme");
   });
 }
 
-test("cria uma variante como cópia, muda só ela, salva e desfaz", async ({ editor }) => {
+test("creates a variant as a copy, changes only it, saves and undoes", async ({ editor }) => {
   const folder = await open(editor);
   const { page } = editor;
   const dialog = page.getByRole("dialog");
   const read = (name: string) => readFileSync(join(folder, name), "utf8");
   const save = async () => {
-    await page.getByRole("button", { name: "Salvar", exact: true }).click();
-    await expect(page.locator(".save-state")).toHaveText("Salvo");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".save-state")).toHaveText("Saved");
   };
   const start = async () => {
-    await page.getByText("Arquivo", { exact: true }).click();
-    await page.getByRole("button", { name: "Criar variante ou arquivo" }).click();
+    await page.getByText("File", { exact: true }).click();
+    await page.getByRole("button", { name: "Create variant or file" }).click();
   };
-  // Uma edição que ainda não foi salva também vai para a cópia.
-  await page.getByLabel("Variante").selectOption("right");
+  // An edit that is not saved yet also goes to the copy.
+  await page.getByLabel("Variant").selectOption("right");
   await editor.expectPixel(0.8, 0.8, BLUE);
   await editor.drag([0.8, 0.8], [0.8, 0.5]);
   await editor.expectPixel(0.8, 0.45, BLUE);
 
   await start();
-  await dialog.getByLabel("Nome").fill("left");
-  await dialog.getByRole("button", { name: "Criar", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText('já tem "left"');
-  await dialog.getByLabel("Nome").fill("mine");
-  await dialog.getByLabel("Rótulo").fill("My list");
-  await dialog.getByRole("button", { name: "Criar", exact: true }).click();
+  await dialog.getByLabel("Name").fill("left");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText('already has "left"');
+  await dialog.getByLabel("Name").fill("mine");
+  await dialog.getByLabel("Label").fill("My list");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Variante")).toHaveValue("mine");
+  await expect(page.getByLabel("Variant")).toHaveValue("mine");
   await editor.expectPixel(0.8, 0.45, BLUE);
   await editor.drag([0.8, 0.5], [0.8, 0.2]);
   await editor.expectPixel(0.8, 0.2, BLUE);
-  await page.getByLabel("Variante").selectOption("right");
+  await page.getByLabel("Variant").selectOption("right");
   await editor.expectPixel(0.8, 0.45, BLUE);
   await editor.expectPixel(0.8, 0.2, BLACK);
 
@@ -542,26 +542,26 @@ test("cria uma variante como cópia, muda só ela, salva e desfaz", async ({ edi
   expect(editor.dialogs).toEqual([]);
 });
 
-test("cria um arquivo, e um elemento nele", async ({ editor }) => {
+test("creates a file, and an element in it", async ({ editor }) => {
   const folder = await open(editor);
   const { page } = editor;
   const dialog = page.getByRole("dialog");
-  await page.getByText("Arquivo", { exact: true }).click();
-  await page.getByRole("button", { name: "Criar variante ou arquivo" }).click();
-  await dialog.getByRole("button", { name: "Arquivo", exact: true }).click();
-  await dialog.getByLabel("Caminho").fill("../x.xml");
-  await dialog.getByRole("button", { name: "Criar", exact: true }).click();
-  await expect(dialog.getByRole("alert")).toContainText("a partir da pasta do tema");
-  await dialog.getByLabel("Caminho").fill("new/clock.xml");
+  await page.getByText("File", { exact: true }).click();
+  await page.getByRole("button", { name: "Create variant or file" }).click();
+  await dialog.getByRole("button", { name: "File", exact: true }).click();
+  await dialog.getByLabel("Path").fill("../x.xml");
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("from the theme folder");
+  await dialog.getByLabel("Path").fill("new/clock.xml");
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Adicionar elemento" }).click();
+  await page.getByRole("button", { name: "Add element" }).click();
   await dialog.getByRole("radio", { name: "new/clock.xml" }).check();
   await dialog.getByRole("button", { name: "clock", exact: true }).click();
   await expect(editor.row("clock1")).toContainText("new/clock.xml");
-  await page.getByRole("button", { name: "Salvar", exact: true }).click();
-  await expect(page.locator(".save-state")).toHaveText("Salvo");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".save-state")).toHaveText("Saved");
   expect(readFileSync(join(folder, "new/clock.xml"), "utf8")).toContain('<clock name="clock1">');
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<include>./new/clock.xml</include>");
   expect(editor.dialogs).toEqual([]);

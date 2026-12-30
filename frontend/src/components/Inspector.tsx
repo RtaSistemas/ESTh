@@ -7,32 +7,31 @@ import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
 interface InspectorProps {
   element: ThemeElement | null;
   elementDef: ElementDef | null;
-  // Tamanho do conjunto selecionado no canvas. > 1 mostra um resumo em
-  // vez de propriedades (editar várias de tipos possivelmente diferentes
-  // ao mesmo tempo não é o escopo — use os botões de alinhar na toolbar).
+  // Size of the set selected on the canvas. > 1 shows a summary and not the
+  // properties: use the align buttons to edit more than one element.
   multiSelectedCount?: number;
   onRename?: () => void;
-  /** Ausente quando só o theme.xml está na tela. */
+  /** Absent when only theme.xml is on the screen. */
   onMove?: () => void;
-  /** O que dá para fazer com o conjunto. */
+  /** What can be done with the set. */
   groupActions?: ReactNode;
-  // Por que uma propriedade não pode ser editada; undefined quando pode.
+  // Why a property cannot be edited; undefined when it can.
   lockReason?: (propName: string) => string | undefined;
-  // Onde a edição é gravada, quando não é no lugar principal do theme.xml.
+  // Where the edit is written, when it is not in the main place of theme.xml.
   origin?: (propName: string) => { label: string; detail: string } | undefined;
-  // Os valores finais, para mostrar a cor de uma variável.
+  // The final values, to show the color of a variable.
   resolved?: Record<string, unknown>;
-  // A variável de que o valor vem, e a que as edições mudam, se já foi escolhida.
+  // The variable that the value comes from, and the one that the edits change, if already chosen.
   variable?: (propName: string) => { name: string; changes?: string } | undefined;
   onForgetVariable?: (name: string) => void;
-  /** Ausente quando só o theme.xml está na tela. */
+  /** Absent when only theme.xml is on the screen. */
   onUseVariable?: (propName: string) => void;
   onChange: (propName: string, value: unknown) => void;
 }
 
-// Painel dinâmico: não conhece "carousel" ou "text" — só sabe ler
-// PropertyDef do schema e escolher o input certo pelo `type`. Adicionar um
-// elemento novo ao schema Python não exige tocar neste arquivo.
+// Dynamic panel: it does not know "carousel" or "text". It only reads the
+// PropertyDef of the schema and chooses the input by the `type`. A new element in
+// the Python schema does not need a change in this file.
 export function Inspector({
   element,
   elementDef,
@@ -54,8 +53,8 @@ export function Inspector({
     return (
       <div className="inspector">
         <div className="inspector-header">
-          <h2>{multiSelectedCount} elementos selecionados</h2>
-          <p className="inspector-hint">Arraste para mover todos juntos, ou alinhe:</p>
+          <h2>{multiSelectedCount} elements selected</h2>
+          <p className="inspector-hint">Drag to move all of them together, or align them:</p>
           {groupActions}
         </div>
       </div>
@@ -67,7 +66,7 @@ export function Inspector({
       <div className="inspector">
         <div className="inspector-empty">
           <Icon name="cursor" size={28} />
-          <p>Selecione um elemento no canvas ou na lista.</p>
+          <p>Select an element on the canvas or in the list.</p>
         </div>
       </div>
     );
@@ -77,7 +76,7 @@ export function Inspector({
 
   function renderProperty(propDef: PropertyDef) {
     const link = variable?.(propDef.name);
-    // A pergunta "onde mudar?" só vem quando a pessoa termina de digitar.
+    // The question "where to change?" comes only when the user stops typing.
     const atEnd = !!link && !link.changes;
     const value = properties[propDef.name] ?? propDef.default;
 
@@ -191,7 +190,7 @@ export function Inspector({
       );
     }
 
-    // PATH, STRING livre e demais tipos: input de texto simples
+    // PATH, free STRING and other types: simple text input
     return (
       <div className="prop-row">
         <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
@@ -206,7 +205,7 @@ export function Inspector({
     );
   }
 
-  // Quase tudo vem do mesmo lugar: ele aparece uma vez, e só as exceções na propriedade.
+  // Almost all comes from the same place: it appears once, and only the exceptions at the property.
   const places = elementDef.properties.flatMap(({ name }) =>
     name in properties && origin ? [origin(name)?.label ?? "theme.xml"] : []
   );
@@ -241,8 +240,8 @@ export function Inspector({
           <button
             type="button"
             className="prop-link"
-            aria-label={`Usar uma variável em ${propDef.name}`}
-            title="Usar uma variável"
+            aria-label={`Use a variable in ${propDef.name}`}
+            title="Use a variable"
             onClick={() => onUseVariable(propDef.name)}
           >
             <Icon name="link" size={12} />
@@ -252,12 +251,12 @@ export function Inspector({
           <p className="prop-variable">
             <Icon name="link" size={12} />
             <span>
-              Variável {link.name}
+              Variable {link.name}
               {link.changes && (
                 <>
-                  . As mudanças vão para {link.changes}.{" "}
+                  . The changes go to {link.changes}.{" "}
                   <button type="button" onClick={() => onForgetVariable?.(link.name)}>
-                    Perguntar de novo
+                    Ask again
                   </button>
                 </>
               )}
@@ -277,7 +276,7 @@ export function Inspector({
     <div className="inspector">
       <div className="inspector-header">
         <div className="inspector-title">
-          {/* A cor vem do grupo do schema (primary/secondary), não do nome da tag. */}
+          {/* The color comes from the group in the schema (primary/secondary), not from the tag name. */}
           <span
             className="type-badge"
             style={
@@ -292,15 +291,15 @@ export function Inspector({
           </span>
           <p className="inspector-name">{element.name}</p>
           {onRename && (
-            <button className="btn btn-icon" aria-label="Mudar o nome" title="Mudar o nome (F2)" onClick={onRename}>
+            <button className="btn btn-icon" aria-label="Rename" title="Rename (F2)" onClick={onRename}>
               <Icon name="edit" />
             </button>
           )}
           {onMove && (
             <button
               className="btn btn-icon"
-              aria-label="Mover ou copiar"
-              title="Mover ou copiar para outro lugar do tema"
+              aria-label="Move or copy"
+              title="Move or copy to another place in the theme"
               onClick={onMove}
             >
               <Icon name="move" />
@@ -330,18 +329,18 @@ export function Inspector({
   );
 }
 
-// Só para arrumar o painel: vale o tipo do valor e o nome da propriedade, nunca
-// o tipo do elemento. O que não se encaixa fica na última seção.
+// Only to arrange the panel: the value type and the property name count, never the
+// element type. What does not fit goes to the last section.
 const SECTIONS: Array<{ title: string; has: (propDef: PropertyDef) => boolean }> = [
-  { title: "Posição e tamanho", has: ({ name }) => /^(pos|size|origin|rotation.*|zIndex|(max|min|crop)Size)$/.test(name) },
-  { title: "Cores", has: ({ name, type }) => type === "COLOR" || /opacity|gradient|saturation|brightness/i.test(name) },
-  { title: "Imagem", has: ({ name, type }) => (type === "PATH" && !name.startsWith("font")) || /image|tile|corner|flip|interpolation/i.test(name) },
-  { title: "Texto", has: ({ name }) => /font|text|letter|line|align|format|metadata|systemdata/i.test(name) },
-  { title: "Outras", has: () => true },
+  { title: "Position and size", has: ({ name }) => /^(pos|size|origin|rotation.*|zIndex|(max|min|crop)Size)$/.test(name) },
+  { title: "Colors", has: ({ name, type }) => type === "COLOR" || /opacity|gradient|saturation|brightness/i.test(name) },
+  { title: "Image", has: ({ name, type }) => (type === "PATH" && !name.startsWith("font")) || /image|tile|corner|flip|interpolation/i.test(name) },
+  { title: "Text", has: ({ name }) => /font|text|letter|line|align|format|metadata|systemdata/i.test(name) },
+  { title: "Other", has: () => true },
 ];
 const sectionOf = (propDef: PropertyDef) => SECTIONS.find(({ has }) => has(propDef))!.title;
 
-/** As seções fechadas, iguais para todos os elementos enquanto a página está aberta. */
+/** The closed sections, the same for all elements while the page is open. */
 let closedSections: ReadonlySet<string> = new Set();
 
 function mostCommon(values: string[]): string | undefined {
@@ -350,6 +349,6 @@ function mostCommon(values: string[]): string | undefined {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** `horizontalAlignment` quebra a linha entre as palavras. */
+/** `horizontalAlignment` breaks the line between the words. */
 const breakable = (name: string) =>
   name.split(/(?=[A-Z])/).flatMap((word, index) => (index ? [<wbr key={index} />, word] : [word]));

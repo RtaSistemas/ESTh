@@ -1,5 +1,5 @@
-// Espelha backend/app/geometry.py — mesma lógica, para o canvas não depender
-// de round-trip com o backend a cada frame de drag.
+// Mirrors backend/app/geometry.py: the same logic, so that the canvas does not
+// need the backend on each frame of a drag.
 
 export interface PixelBox {
   x: number;
@@ -28,7 +28,7 @@ export function resolveElementBox(
   };
 }
 
-// Inverso — usado no onDragEnd do Konva para regravar `pos` normalizado.
+// Inverse, used in the onDragEnd of Konva to write the normalized `pos`.
 export function boxTopLeftToPos(
   topLeft: { x: number; y: number },
   size: [number, number],
@@ -45,9 +45,9 @@ export function boxTopLeftToPos(
   return [posPxX / refW, posPxY / refH];
 }
 
-// Inverso de resolveElementBox quando pos E size mudam junto (resize por
-// arraste de handle) — dado o retângulo final em pixels e a origin atual,
-// devolve pos e size normalizados prontos para gravar no modelo.
+// Inverse of resolveElementBox when pos AND size change together (resize with a
+// handle): from the final rectangle in pixels and the current origin, returns the
+// normalized pos and size, ready for the model.
 export function boxToPosAndSize(
   box: PixelBox,
   origin: [number, number],

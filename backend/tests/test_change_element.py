@@ -1,4 +1,4 @@
-"""Mudar o nome e o lugar de um elemento, sem perder nada do que o tema diz dele."""
+"""Change the name and the place of an element, without losing anything that the theme says about it."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,7 +25,7 @@ THEME = f"""<theme>
 <variant name="list">{view('<text name="a"><fontSize>${big}</fontSize></text>', "system, gamelist")}</variant>
 <variant name="grid">{view('<text name="a"><color>FF0000</color></text>')}</variant>
 </theme>"""
-MORE = f"""<theme><!-- autor -->
+MORE = f"""<theme><!-- author -->
 {view('<badges name="k"><pos>0 0</pos><slots>favorite</slots><customBadgeIcon badge="favorite">../i/f.svg</customBadgeIcon>'
       '<unknown>./u.png</unknown></badges><image name="i"><path>./${big}/x.png</path><pos>0.5 0.5</pos></image>')}
 </theme>"""
@@ -40,7 +40,7 @@ def model(tmp_path):
              ".esth-backup/theme-1.xml": THEME, "i/f.svg": "<svg/>"}
     for name, content in files.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
-        (tmp_path / name).write_bytes(content.encode())      # no Windows, write_text troca as linhas
+        (tmp_path / name).write_bytes(content.encode())      # on Windows, write_text changes the line ends
     return open_theme(str(tmp_path))["model"]
 
 
@@ -61,12 +61,12 @@ class TestRename:
         expected = THEME.replace('"a, b"', '"title, b"').replace('name="a"', 'name="title"')
         assert written(result["model"]) == expected
         assert written(result["model"], "parts/other.xml") == OTHER.replace('"a"', '"title"')
-        # Desfazer pelo nome também devolve o arquivo.
+        # An undo by the name also gives the file back.
         back = rename_element(result["model"], "text", "title", "a")["model"]
         assert (written(back), back["files"]["parts/other.xml"]["names"]) == (THEME, {})
 
     def test_only_the_same_type_changes(self, model):
-        result = rename_element(model, "image", "i", "a")          # há um <text name="a">
+        result = rename_element(model, "image", "i", "a")          # there is a <text name="a">
         assert written(result["model"]) == THEME
         assert '<image name="a">' in written(result["model"], "parts/more.xml")
 
@@ -88,9 +88,9 @@ class TestMove:
         text = written(result["model"])
         assert result["changed"] == []
         assert '<text name="b"><pos>0 0</pos></text>' in text
-        assert "<pos>0 0</pos>\n" in text and "<fontSize>${big}</fontSize>" in text       # a variável continua
-        assert view('<text name="a"><color>FF0000</color></text>') in text                # a outra variante
-        # O bloco era das duas views: o elemento continua nas duas.
+        assert "<pos>0 0</pos>\n" in text and "<fontSize>${big}</fontSize>" in text       # the variable stays
+        assert view('<text name="a"><color>FF0000</color></text>') in text                # the other variant
+        # The block belonged to both views: the element stays in both.
         shown = preview_theme(result["model"], {})["views"]
         assert [e["properties"]["fontSize"] for v in shown.values() for e in v if e["name"] == "a"] == [0.1, 0.1]
 
@@ -111,10 +111,10 @@ class TestMove:
         text = written(moved, "parts/more.xml")
         assert "<pos>0.50000 0.50000</pos>" in text and "<text>x</text>" in text and "<fontSize>0.2</fontSize>" in text
         element["properties"] |= {"pos": None, "fontSize": None}
-        assert written(moved, "parts/more.xml").count("<fontSize>") == 1      # só o da view system
+        assert written(moved, "parts/more.xml").count("<fontSize>") == 1      # only the one of the system view
 
     def test_a_value_that_changes_is_reported(self, model):
-        # `more.xml` é lido depois de <variables>; a variável abaixo só vale na variante.
+        # `more.xml` is read after <variables>; the variable below applies only in the variant.
         model["source"] = model["source"].replace(
             '<variant name="list">', '<variant name="list"><variables><big>0.3</big></variables>')
         assert move(model, ("text", "a"), "theme.xml", 0)["changed"] == ["fontSize"]
@@ -128,11 +128,11 @@ class TestMove:
         assert "a2" in [element["name"] for element in shown]
 
     @pytest.mark.parametrize("element, file, container, copy, cause", [
-        (("text", "a"), "theme.xml", 2, False, "já tem"),           # a variante grid já define
-        (("textlist", "games"), "theme.xml", 1, True, "já tem"),    # só um por view
-        (("text", "zz"), "theme.xml", 0, False, "não está na tela"),
-        (("text", "a"), "theme.xml", 9, False, "não existe"),
-        (("text", "a"), "../x.xml", 0, False, "não existe"),
+        (("text", "a"), "theme.xml", 2, False, "already has"),           # the grid variant already defines it
+        (("textlist", "games"), "theme.xml", 1, True, "already has"),    # only one in each view
+        (("text", "zz"), "theme.xml", 0, False, "is not on the screen"),
+        (("text", "a"), "theme.xml", 9, False, "does not exist"),
+        (("text", "a"), "../x.xml", 0, False, "does not exist"),
     ])
     def test_what_cannot_be_done_is_explained(self, model, element, file, container, copy, cause):
         with pytest.raises(ChangeError, match=cause):
@@ -150,7 +150,7 @@ def test_the_api_explains_a_refusal(model):
     assert client.post("/element/rename", json=body | {"newName": "b"}).status_code == 422
     assert client.post("/element/rename", json=body | {"newName": "c"}).json()["files"]["theme.xml"] == 3
     body |= {"view": "gamelist", "file": "theme.xml", "container": 9}
-    assert "não existe" in client.post("/element/move", json=body).json()["detail"]
+    assert "does not exist" in client.post("/element/move", json=body).json()["detail"]
 
 
 def test_a_value_for_some_systems_keeps_the_one_before_it(model):
@@ -159,15 +159,15 @@ def test_a_value_for_some_systems_keeps_the_one_before_it(model):
         "<text>first</text><text>second</text><text>${system.name.autoCollections}</text>")
     text = written(move(model, ("text", "a"), "theme.xml", 0)["model"])
     assert "first" not in text
-    assert text.count("second") == text.count("autoCollections") == 2       # nas duas views
+    assert text.count("second") == text.count("autoCollections") == 2       # in both views
     assert text.index("second") < text.index("autoCollections")
 
 
 def test_a_path_with_a_variable_is_not_made_shorter(model):
-    result = move(model, ("image", "i"), "parts/more.xml", 0, copy=True)["model"]     # um include sem outra edição
+    result = move(model, ("image", "i"), "parts/more.xml", 0, copy=True)["model"]     # an include without another edit
     assert written(result, "parts/more.xml").count("<path>./${big}/x.png</path>") == 2
     [element] = result["files"]["parts/more.xml"]["added"].values()
-    element["base"][0][1] = "./${big}/../x.png"         # `${big}` pode ter mais de uma pasta
+    element["base"][0][1] = "./${big}/../x.png"         # `${big}` can have more than one folder
     element["properties"]["path"] = "./${big}/../x.png"
     text = written(move(result, ("image", "i2"), "theme.xml", 0)["model"])
     assert "<path>./parts/${big}/../x.png</path>" in text

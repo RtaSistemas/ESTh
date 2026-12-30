@@ -1,4 +1,4 @@
-"""Variantes, esquemas, proporções e arquivos novos, sem derrubar o tema nem perder o que havia."""
+"""New variants, schemes, aspect ratios and files, without breaking the theme or losing what was there."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +11,7 @@ from app.theme_structure import create_file, create_option
 
 client = TestClient(app, base_url="http://localhost:8000")
 CAPABILITIES = """<themeCapabilities>
-  <!-- autor -->
+  <!-- author -->
   <aspectRatio>16:9</aspectRatio>
   <fontSize>medium</fontSize>
   <colorScheme name="dark"><label>Dark</label></colorScheme>
@@ -95,7 +95,7 @@ def test_a_copy_has_the_edits_that_are_not_saved_and_is_independent(opened):
     model["files"] = {"theme.xml": {"edits": {"0": {"fontSize": 0.3}}}}
     model = create_option(model, {"variant": "grid"}, "variant", "mine", "", "grid")["model"]
     assert (text(model, variant="mine")["fontSize"], text(model, variant="grid")["fontSize"]) == (0.3, 0.3)
-    # A posição 1 é o texto da cópia.
+    # Position 1 is the text of the copy.
     model["files"]["theme.xml"]["edits"] = {"1": {"fontSize": 0.4}}
     assert (text(model, variant="mine")["fontSize"], text(model, variant="grid")["fontSize"]) == (0.4, 0.3)
 
@@ -107,8 +107,8 @@ def test_an_edit_in_an_included_file_goes_into_the_new_text(folder, opened):
     model["files"] = {"parts/more.xml": {"source": more, "edits": {"0": {"fontSize": 0.4}}}}
     result = create_option(model, {}, "variant", "mine", "", "list")
     assert result["model"]["files"]["parts/more.xml"]["source"].count("<fontSize>0.4<") == 2
-    assert "parts/more.xml" not in result["originals"]              # os passos anteriores já têm o texto
-    save(opened, result["model"])                                   # e a versão do disco é a de antes
+    assert "parts/more.xml" not in result["originals"]              # the earlier steps already have the text
+    save(opened, result["model"])                                   # and the version on the disk is the earlier one
 
 
 @pytest.mark.parametrize("kind, name, source", [
@@ -119,19 +119,19 @@ def test_each_kind_of_option(opened, kind, name, source):
     model = create_option(opened["model"], {}, kind, name, "", source)["model"]
     preview = preview_theme(model, {kind: name})
     assert preview["selected"][kind] == name
-    assert not [warning for warning in preview["warnings"] if "recusa" in warning]
-    # Sempre há um bloco da opção nova, para pôr elementos ou variáveis nele.
+    assert not [warning for warning in preview["warnings"] if "rejects" in warning]
+    # There is always a block of the new option, to put elements or variables in it.
     sources = [model["source"], *(file.get("source", "") for file in model["files"].values())]
     assert any(f'<{kind} name="{name}">' in source for source in sources)
 
 
 def test_an_empty_option_that_would_break_the_theme_is_refused(opened):
-    with pytest.raises(ChangeError, match="Comece por uma cópia.*<color>"):
+    with pytest.raises(ChangeError, match="Start with a copy.*<color>"):
         create_option(opened["model"], {}, "colorScheme", "light", "", "")
 
 
 def test_a_copy_that_would_not_be_equal_is_refused(folder):
-    # O ES-DE inclui um arquivo com qualquer extensão; o editor só muda os .xml.
+    # ES-DE includes a file with any extension; the editor changes only the .xml ones.
     (folder / "more.inc").write_bytes(b'<theme><variant name="list">' + MORE[7:-9].encode() + b"</variant></theme>")
     (folder / "theme.xml").write_bytes(THEME.replace("./colors.xml</include>",
                                                      "./colors.xml</include><include>./more.inc</include>")
@@ -139,7 +139,7 @@ def test_a_copy_that_would_not_be_equal_is_refused(folder):
                                        .replace('<fontSize>0.1</fontSize>', "").encode())
     model = open_theme(str(folder))["model"]
     assert text(model, variant="list")["fontSize"] == 0.2
-    with pytest.raises(ChangeError, match='não ficou igual a "list"'):
+    with pytest.raises(ChangeError, match='is not the same as "list"'):
         create_option(model, {}, "variant", "mine", "", "list")
 
 
@@ -170,7 +170,7 @@ def test_a_new_file_is_included_and_can_have_elements(folder, opened):
         "./colors.xml</include>\n", "./colors.xml</include>\n  <include>./new/a b.xml</include>\n")
     assert files["new/a b.xml"].index('<view name="gamelist">') < files["new/a b.xml"].index('<clock name="k">')
     assert len(saved["backups"]) == 1
-    # Salvar de novo, com outra edição, não confunde o arquivo criado com um que já existia.
+    # Another save, with another edit, does not confuse the created file with one that already existed.
     model["files"]["new/a b.xml"]["added"]["new1"]["name"] = "z"
     save(opened, model, saved["revisions"])
     assert '<clock name="z">' in on_disk(folder)["new/a b.xml"]
@@ -194,7 +194,7 @@ def test_a_path_that_is_not_correct_is_refused(opened, path):
 
 def test_the_same_path_twice_is_refused_before_the_save(opened):
     model = create_file(opened["model"], {}, "x.xml", "theme.xml", 0)["model"]
-    with pytest.raises(ChangeError, match="já tem o arquivo x.xml"):
+    with pytest.raises(ChangeError, match="already has the file x.xml"):
         create_file(model, {}, "x.xml", "theme.xml", 0)
 
 
@@ -211,7 +211,7 @@ def test_two_changes_and_undo_give_the_files_back(folder, opened):
 def test_a_file_that_changed_or_appeared_on_the_disk_is_not_replaced(folder, opened):
     model = create_file(create_option(opened["model"], {}, "variant", "a", "", "list")["model"],
                         {}, "new.xml", "theme.xml", 0)["model"]
-    (folder / "capabilities.xml").write_bytes(CAPABILITIES.replace("autor", "outro").encode())
+    (folder / "capabilities.xml").write_bytes(CAPABILITIES.replace("author", "other").encode())
     (folder / "new.xml").write_bytes(b"<theme/>")
     before = on_disk(folder)
     with pytest.raises(FileChangedError, match="new.xml.*capabilities.xml"):
@@ -231,13 +231,13 @@ def test_a_save_that_fails_leaves_the_theme_as_it_was(folder, opened, monkeypatc
         if ".esth-backup" not in target.parts:
             order.append(target.name)
             if len(order) == failing:
-                raise OSError("disco cheio")
+                raise OSError("disk full")
         replace(target, content)
 
     monkeypatch.setattr(theme_folder, "_replace", broken)
-    with pytest.raises(FolderError, match="O tema não mudou"):
+    with pytest.raises(FolderError, match="The theme did not change"):
         save(opened, model)
-    # O que é usado pelos outros vai primeiro.
+    # What the others use goes first.
     assert order[:failing] == ["new.xml", "capabilities.xml", "theme.xml"][:failing]
     assert on_disk(folder) == FILES
 

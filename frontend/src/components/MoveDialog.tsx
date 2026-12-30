@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Destination } from "../items";
 import { DestinationList } from "./DestinationList";
 
-/** O que o backend respondeu: a mudança pronta, que ainda não foi feita. */
+/** What the backend answered: the change, ready but not made yet. */
 export interface MoveResult {
-  /** Propriedades que ficam com outro valor no lugar novo. */
+  /** Properties that get another value in the new place. */
   changed: string[];
   apply: () => void;
 }
@@ -12,13 +12,13 @@ export interface MoveResult {
 interface MoveDialogProps {
   name: string;
   destinations: Destination[];
-  /** Blocos que não valem para as opções escolhidas. */
+  /** Blocks that do not apply to the chosen options. */
   others: Destination[];
   onPrepare: (destination: Destination, copy: boolean) => Promise<MoveResult>;
   onClose: () => void;
 }
 
-/** Leva um elemento para outro lugar do tema, ou cria uma cópia dele lá. */
+/** Takes an element to another place in the theme, or creates a copy of it there. */
 export function MoveDialog({ name, destinations, others, onPrepare, onClose }: MoveDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
@@ -48,25 +48,25 @@ export function MoveDialog({ name, destinations, others, onPrepare, onClose }: M
 
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby="move-title" onClose={onClose}>
-      <h2 id="move-title">Mover ou copiar {name}</h2>
-      <p>Isto muda o lugar em que o elemento está gravado, e não a posição dele na tela.</p>
-      <p className="type-title">Lugares que estão na tela agora</p>
+      <h2 id="move-title">Move or copy {name}</h2>
+      <p>This changes the place where the element is written, not its position on the screen.</p>
+      <p className="type-title">Places that are on the screen now</p>
       <DestinationList destinations={destinations} chosen={chosen} onChoose={choose} />
       {others.length > 0 && (
         <>
-          <p className="type-title">Outras variantes e proporções</p>
+          <p className="type-title">Other variants and aspect ratios</p>
           <DestinationList destinations={others} chosen={chosen} onChoose={choose} />
         </>
       )}
       {chosen && others.includes(chosen) && (
         <p className="dialog-warning">
-          Este lugar não vale para as opções escolhidas. Para ver o elemento lá, mude a opção acima do canvas.
+          This place does not apply to the chosen options. To see the element there, change the option above the canvas.
         </p>
       )}
       {pending && (
         <p className="dialog-warning" role="alert">
-          Neste lugar, estas propriedades ficam com outro valor: {pending.changed.join(", ")}. Isso acontece quando uma
-          variável ou outra definição vale outra coisa lá.
+          In this place, these properties get another value: {pending.changed.join(", ")}. This occurs when a variable or
+          another definition has another value there.
         </p>
       )}
       {error && (
@@ -76,19 +76,19 @@ export function MoveDialog({ name, destinations, others, onPrepare, onClose }: M
       )}
       <div className="dialog-actions">
         <button className="btn" onClick={() => dialog.current?.close()}>
-          Cancelar
+          Cancel
         </button>
         {pending ? (
           <button className="btn btn-primary" onClick={pending.apply}>
-            {pending.copy ? "Copiar mesmo assim" : "Mover mesmo assim"}
+            {pending.copy ? "Copy anyway" : "Move anyway"}
           </button>
         ) : (
           <>
             <button className="btn" disabled={!chosen || busy} onClick={() => prepare(true)}>
-              Copiar
+              Copy
             </button>
             <button className="btn btn-primary" disabled={!chosen || busy} onClick={() => prepare(false)}>
-              Mover
+              Move
             </button>
           </>
         )}

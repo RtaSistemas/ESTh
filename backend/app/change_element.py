@@ -1,8 +1,8 @@
 """
-Mudanças em um elemento inteiro: nome, e lugar no tema.
+Changes to a whole element: its name, and its place in the theme.
 
-Nada é gravado aqui: o resultado é outro modelo, que a tela põe no histórico
-como qualquer edição.
+Nothing is written here: the result is another model, which the page puts in the
+history like any edit.
 """
 
 import posixpath
@@ -22,33 +22,33 @@ class ChangeError(Exception):
     pass
 
 
-# ── Nome ─────────────────────────────────────────────────────────────────
+# ── Name ─────────────────────────────────────────────────────────────────
 
 
 def rename_element(model: dict, element_type: str, old: str, new: str) -> dict:
     """
-    Troca o nome em todas as definições do tema, também nas de variantes e
-    arquivos que não estão na tela: é pelo tipo e nome que o ES-DE as junta.
+    Changes the name in all definitions of the theme, also in variants and files
+    that are not on the screen: ES-DE joins them by type and name.
     """
     if not _NAME.fullmatch(new):
-        raise ChangeError("o nome não pode ficar vazio nem ter espaço, vírgula, aspas, <, > ou &")
+        raise ChangeError("the name cannot be empty or contain a space, a comma, quotes, <, > or &")
     model = deepcopy(model)
     definitions = _named(model, element_type)
     if any(new in split_names(name) for _, name, _ in definitions):
-        raise ChangeError(f'o tema já tem um <{element_type}> com o nome "{new}"')
+        raise ChangeError(f'the theme already has a <{element_type}> with the name "{new}"')
     counts: dict[str, int] = {}
     for file, name, set_name in definitions:
         if old in split_names(name):
-            # Só o nome muda: `a, b` continua com a mesma pontuação.
+            # Only the name changes: `a, b` keeps its punctuation.
             set_name(re.sub(rf"(?<![^\s,]){re.escape(old)}(?![^\s,])", lambda _: new, name))
             counts[file] = counts.get(file, 0) + 1
     if not counts:
-        raise ChangeError(f'o tema não tem um <{element_type}> com o nome "{old}"')
+        raise ChangeError(f'the theme has no <{element_type}> with the name "{old}"')
     return {"model": model, "files": counts}
 
 
 def _named(model: dict, element_type: str) -> list[tuple]:
-    """(arquivo, nome atual, função que troca o nome) de cada definição do tipo no tema."""
+    """(file, current name, function that changes the name) of each definition of the type in the theme."""
     found = [(THEME_FILE, element["name"], _setter(element, "name"))
              for elements in model["views"].values() for element in elements if element["type"] == element_type]
     files = model.setdefault("files", {})
@@ -77,7 +77,7 @@ def _place_setter(files: dict, file: str, source: str, place: str, original: str
     def set_name(name: str) -> None:
         names = file_entry(files, file, source).setdefault("names", {})
         names[place] = name
-        if name == original:            # voltou ao nome do arquivo
+        if name == original:            # back to the name in the file
             del names[place]
     return set_name
 
@@ -86,35 +86,35 @@ def file_entry(files: dict, file: str, source: str) -> dict:
     return files.setdefault(file, {"edits": {}} if file == THEME_FILE else {"source": source, "edits": {}})
 
 
-# ── Lugar ────────────────────────────────────────────────────────────────
+# ── Place ────────────────────────────────────────────────────────────────
 
 
 def move_element(model: dict, options: dict[str, str], view: str, element_type: str, name: str,
                  destination: tuple[str, int], copy: bool) -> dict:
     """
-    Junta em *destination* (arquivo, bloco) as definições que o elemento tem com
-    estas opções. Sem *copy*, elas saem de onde estavam; com ele, o elemento
-    novo recebe outro nome.
+    Joins in *destination* (file, block) the definitions that the element has with
+    these options. Without *copy*, they leave the place where they were; with it, the
+    new element gets another name.
 
-    `changed` diz que propriedades ficaram com outro valor, por exemplo porque
-    uma variável vale outra coisa no lugar novo.
+    `changed` tells which properties got another value, for example because a
+    variable has another value in the new place.
     """
     model = deepcopy(model)
     before = compose_model(model, options)
     definitions = before["definitions"]
     if (view, element_type, name) not in definitions:
-        raise ChangeError(f'o elemento "{name}" não está na tela')
+        raise ChangeError(f'the element "{name}" is not on the screen')
     is_active = _is_in(before["destinations"], destination)
     if not is_active and not _is_in(before["otherDestinations"], destination):
-        raise ChangeError("o lugar escolhido não existe no tema")
+        raise ChangeError("the chosen place does not exist in the theme")
 
-    # Um bloco `<view name="system, gamelist">` define o elemento nas duas.
+    # A block `<view name="system, gamelist">` defines the element in both.
     here = {id(node) for where, node in definitions[view, element_type, name] if where["ref"] is None}
     views = [view] + [other for other in VIEWS if other != view and not copy
                       and any(id(node) in here for _, node in definitions.get((other, element_type, name), []))]
     moved = {each: definitions[each, element_type, name] for each in views}
     if any(where["ref"] is None and where["place"] is None for found in moved.values() for where, _ in found):
-        raise ChangeError("o elemento está em um arquivo que o editor não consegue gravar")
+        raise ChangeError("the element is in a file that the editor cannot write")
 
     new_name = _free_name(model, element_type, name) if copy else name
     files = model.setdefault("files", {})
@@ -136,7 +136,7 @@ def move_element(model: dict, options: dict[str, str], view: str, element_type: 
                 number += 1
             added[f"new{number}"] = {"container": container, "view": each, **element}
 
-    after = compose_model(model, options)       # também confere se dá para gravar
+    after = compose_model(model, options)       # also checks that it can be written
     changed = [prop for each in views for prop in _differences(before, after, each, element_type, name, new_name)]
     return {"model": model, "name": new_name, "active": is_active,
             "changed": sorted(set(changed)) if is_active else []}
@@ -158,7 +158,7 @@ def _take_out(model: dict, before: dict, moved: dict, name: str) -> None:
     for view, found in moved.items():
         gone = set()
         for where, node in found:
-            # `name="a, b"` é um trecho de dois elementos: só um deles sai.
+            # `name="a, b"` is one piece of text for two elements: only one of them leaves.
             rest = ", ".join(each for each in split_names(node.get("name", "")) if each != name)
             if where["ref"] is not None:
                 index = before["indexOf"][view][where["ref"]]
@@ -183,7 +183,7 @@ def _take_out(model: dict, before: dict, moved: dict, name: str) -> None:
 
 def _check_free(before: dict, view: str, element_type: str, name: str, destination: tuple[str, int],
                 is_active: bool, leaving: set[int]) -> None:
-    """O destino não pode já ter o elemento, nem um segundo de um tipo que só aceita um."""
+    """The destination must not have the element yet, nor a second one of a type that allows only one."""
     is_single = ELEMENTS[element_type].instances_per_view == "single"
     if is_active:
         used = [node for (other, tag, _), found in before["definitions"].items()
@@ -193,16 +193,16 @@ def _check_free(before: dict, view: str, element_type: str, name: str, destinati
                 if view in split_names(parent.get("name", "")) for node in parent.findall(element_type)]
     for node in used:
         if id(node) not in leaving and (is_single or name in split_names(node.get("name", ""))):
-            raise ChangeError(f"o lugar escolhido já tem um <{element_type}>" + ("" if is_single else f' "{name}"'))
+            raise ChangeError(f"the chosen place already has a <{element_type}>" + ("" if is_single else f' "{name}"'))
 
 
 def _merged(found: list[tuple[dict, object]], element_type: str, target: str) -> list:
-    """As propriedades de todas as definições, como estão escritas, na ordem em que o ES-DE lê."""
+    """The properties of all definitions, as they are written, in the order in which ES-DE reads them."""
     children = [[child.tag, _rebase(child, element_type, where["file"], target), dict(child.attrib)]
                 for where, node in found for child in child_elements(node) if (child.text or "").strip()]
     result = []
     for index, child in enumerate(children):
-        # Uma propriedade com ${system....} pode não valer para todos os sistemas: a anterior fica.
+        # A property with ${system....} may not apply to all systems: the previous one stays.
         replaced = any(later[0] == child[0] and later[2] == child[2] and "${system." not in later[1]
                        for later in children[index + 1:])
         if not replaced:
@@ -211,7 +211,7 @@ def _merged(found: list[tuple[dict, object]], element_type: str, target: str) ->
 
 
 def _rebase(child, element_type: str, file: str, target: str) -> str:
-    """Um caminho `./` vale a partir do arquivo em que está escrito."""
+    """A `./` path starts at the file in which it is written."""
     text = child.text.strip()
     definition = next((each for each in ELEMENTS[element_type].properties if each.name == child.tag), None)
     is_path = definition is None or definition.type == PropType.PATH
@@ -219,7 +219,7 @@ def _rebase(child, element_type: str, file: str, target: str) -> str:
     if start == "." or not is_path or not text.startswith(("./", "../")):
         return text
     path = f"{start}/{text.removeprefix('./')}"
-    if "${" not in path:                # com uma variável, `${x}/..` não pode ser simplificado
+    if "${" not in path:                # with a variable, `${x}/..` cannot be simplified
         path = posixpath.normpath(path)
     return path if path.startswith("../") else f"./{path}"
 
@@ -228,7 +228,7 @@ def _differences(before: dict, after: dict, view: str, element_type: str, old: s
     def shown(result: dict, name: str) -> dict:
         element = next((each for each in result["views"][view]
                         if (each["type"], each["name"]) == (element_type, name)), {})
-        icons = {f"ícone {key}": value for key, value in (element.get("icons") or {}).items()}
+        icons = {f"icon {key}": value for key, value in (element.get("icons") or {}).items()}
         return {**element.get("properties", {}), **icons}
 
     was, now = shown(before, old), shown(after, new)

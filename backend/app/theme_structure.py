@@ -1,11 +1,11 @@
 """
-Partes novas de um tema: variantes, esquemas de cores, tamanhos de fonte,
-proporções e arquivos.
+New parts of a theme: variants, color schemes, font sizes, aspect ratios and
+files.
 
-Como em change_element.py, nada é gravado aqui: o resultado é outro modelo. As
-edições pendentes entram no texto antes, porque uma cópia tem que ter o que está
-na tela e não pode mudar depois com o original. O arquivo passa a ter um `source`
-novo, e `revision` diz que versão está no disco.
+As in change_element.py, nothing is written here: the result is another model.
+The pending edits go into the text first, because a copy must have what is on the
+screen and must not change later with the original. The file gets a new `source`,
+and `revision` tells which version is on the disk.
 """
 
 import posixpath
@@ -28,9 +28,9 @@ from .theme_folder import (
 )
 from .xml_input import decode_source, encode_source, parse_root, split_names, variable_containers, view_containers
 
-# Tag -> o nome da lista em `options` do preview.
+# Tag -> the name of the list in `options` of the preview.
 KINDS = {"variant": "variants", "colorScheme": "colorSchemes", "fontSize": "fontSizes", "aspectRatio": "aspectRatios"}
-_FIXED = {"fontSize": tuple(FONT_SIZES), "aspectRatio": tuple(ASPECT_RATIOS)}     # nomes que o ES-DE conhece
+_FIXED = {"fontSize": tuple(FONT_SIZES), "aspectRatio": tuple(ASPECT_RATIOS)}     # names that ES-DE knows
 _NAME = re.compile(r"""[^\s,<>&"'/\\${}]+""")
 _FILE = re.compile(r"(?:[\w-][\w .-]*/)*[\w-][\w .-]*\.xml")
 _EMPTY_FILE = """<theme>
@@ -42,28 +42,28 @@ _EMPTY_FILE = """<theme>
 """
 
 
-# ── Opções ───────────────────────────────────────────────────────────────
+# ── Options ──────────────────────────────────────────────────────────────
 
 
 def create_option(model: dict, options: dict[str, str], kind: str, name: str, label: str, source: str) -> dict:
     """
-    Cria a opção *name*: uma cópia de *source*, ou vazia sem ele.
+    Creates the option *name*: a copy of *source*, or empty without it.
 
-    A cópia repete cada bloco que é da opção *source*, em todos os arquivos do
-    tema. Um arquivo que o bloco inclui não é repetido: as duas o usam.
+    The copy repeats each block of the option *source*, in all files of the theme.
+    A file that the block includes is not repeated: both options use it.
     """
     model = deepcopy(model)
     before = preview_theme(model, options)
     offered = before["options"][KINDS[kind]]
     existing = [each if isinstance(each, str) else each["name"] for each in offered]
     if kind in _FIXED and name not in _FIXED[kind]:
-        raise ChangeError(f"o ES-DE só aceita {', '.join(_FIXED[kind])}")
+        raise ChangeError(f"ES-DE accepts only {', '.join(_FIXED[kind])}")
     if not _NAME.fullmatch(name) or name == "all":
-        raise ChangeError("o nome não pode ficar vazio, ser \"all\" nem ter espaço, vírgula, aspas ou os sinais < > & / $")
+        raise ChangeError("the name cannot be empty, be \"all\" or contain a space, a comma, quotes or the signs < > & / $")
     if name in existing:
-        raise ChangeError(f'o tema já tem "{name}"')
+        raise ChangeError(f'the theme already has "{name}"')
     if source and source not in existing:
-        raise ChangeError(f'o tema não tem "{source}"')
+        raise ChangeError(f'the theme does not have "{source}"')
 
     texts = _current_texts(model)
     changed = {CAPABILITIES_FILE: _declare(texts.get(CAPABILITIES_FILE), kind, name, label.strip() or name, source)}
@@ -81,17 +81,17 @@ def create_option(model: dict, options: dict[str, str], kind: str, name: str, la
     after = {**options, kind: name}
     if source:
         if _shown(result["model"], after) != _shown(model, {**options, kind: source}):
-            raise ChangeError(f'a cópia não ficou igual a "{source}"; o tema não mudou')
+            raise ChangeError(f'the copy is not the same as "{source}"; the theme did not change')
     else:
         known = refusals(*_written(model, options), kind)
         new = [cause for cause in refusals(*_written(result["model"], after), kind) if cause not in known]
         if new:
-            raise ChangeError(f"vazia, ela faria o ES-DE recusar o tema. Comece por uma cópia. Causa: {new[0]}")
+            raise ChangeError(f"empty, it would make ES-DE reject the theme. Start with a copy. Cause: {new[0]}")
     return result
 
 
 def _declare(text: str | None, kind: str, name: str, label: str, source: str) -> str:
-    """O capabilities.xml com a opção nova. O ES-DE recusa um bloco com um nome que não está nele."""
+    """The capabilities.xml with the new option. ES-DE rejects a block with a name that is not in it."""
     text = text or "<themeCapabilities>\n</themeCapabilities>\n"
     _, patcher = open_patcher(text)
     if kind in _FIXED:
@@ -100,7 +100,7 @@ def _declare(text: str | None, kind: str, name: str, label: str, source: str) ->
     block = [f"<{kind} name={quoteattr(name)}>", f"\t<label>{escape(label)}</label>"]
     if kind == "variant":
         block.append("\t<selectable>true</selectable>")
-        # `<override>` diz que variante usar quando um jogo não tem vídeo ou imagem.
+        # `<override>` tells which variant to use when a game has no video or image.
         for ref, node in enumerate(parse_root(encode_source(text)).iter("*")):
             if source and node.tag == kind and node.get("name") == source:
                 block += [f"\t{override}" for override in patcher.child_texts(ref, "override")]
@@ -111,7 +111,7 @@ def _declare(text: str | None, kind: str, name: str, label: str, source: str) ->
 def _copy_blocks(text: str, kind: str, source: str, name: str) -> str | None:
     root = parse_root(encode_source(text))
     refs = {node: ref for ref, node in enumerate(root.iter("*"))}
-    # `<fontSize>` também é uma propriedade: só os blocos interessam.
+    # `<fontSize>` is also a property: only the blocks matter.
     found = [refs[node] for node in variable_containers(root)
              if node.tag == kind and source in split_names(node.get("name", ""))]
     if not found:
@@ -122,22 +122,22 @@ def _copy_blocks(text: str, kind: str, source: str, name: str) -> str | None:
     return _text(text, patcher)
 
 
-# ── Arquivos ─────────────────────────────────────────────────────────────
+# ── Files ────────────────────────────────────────────────────────────────
 
 
 def create_file(model: dict, options: dict[str, str], path: str, file: str, container: int) -> dict:
-    """Cria o arquivo *path*, sem elementos, incluído no bloco *container* de *file*."""
+    """Creates the file *path*, without elements, included in the block *container* of *file*."""
     path = path.strip().removeprefix("./")
     if not _FILE.fullmatch(path):
-        raise ChangeError("escreva o caminho a partir da pasta do tema, com letras, números, - ou _, e .xml no fim")
+        raise ChangeError("write the path from the theme folder, with letters, numbers, - or _, and .xml at the end")
     if posixpath.basename(path).lower() in (THEME_FILE, CAPABILITIES_FILE):
-        raise ChangeError(f"{posixpath.basename(path)} tem um uso próprio no ES-DE; escolha outro nome")
+        raise ChangeError(f"{posixpath.basename(path)} has its own use in ES-DE; choose another name")
     model = deepcopy(model)
     if path in (model.get("files") or {}) or read_text(model, path) is not None:
-        raise ChangeError(f"o tema já tem o arquivo {path}")
+        raise ChangeError(f"the theme already has the file {path}")
     before = preview_theme(model, options)
     if not any((each["file"], each["container"]) == (file, container) for each in before["destinations"]):
-        raise ChangeError("o lugar escolhido não está na tela")
+        raise ChangeError("the chosen place is not on the screen")
 
     text = _current_texts(model)[file]
     root = parse_root(encode_source(text))
@@ -145,13 +145,13 @@ def create_file(model: dict, options: dict[str, str], path: str, file: str, cont
     _, patcher = open_patcher(text)
     relative = posixpath.relpath(path, posixpath.dirname(file) or ".")
     relative = relative if relative.startswith("../") else f"./{relative}"
-    # Com as partes que o ES-DE lê antes das <view>, como os autores fazem.
+    # With the parts that ES-DE reads before the <view> blocks, as authors do.
     patcher.append(refs[view_containers(root)[container]], [f"<include>{escape(relative)}</include>"],
                    ("variables", "colorScheme", "fontSize", "language", "include"))
     return _with_texts(model, {path: _EMPTY_FILE, file: _text(text, patcher)}, created={path})
 
 
-# ── Texto dos arquivos ───────────────────────────────────────────────────
+# ── Text of the files ────────────────────────────────────────────────────
 
 
 def _text(source: str, patcher) -> str:
@@ -161,7 +161,7 @@ def _text(source: str, patcher) -> str:
 
 
 def _current_texts(model: dict) -> dict[str, str]:
-    """Os XML do tema com as edições pendentes, e o capabilities.xml se existe."""
+    """The XML files of the theme with the pending edits, and capabilities.xml if it exists."""
     files = model.get("files") or {}
     texts = theme_sources(model)
     for file in texts:
@@ -176,8 +176,8 @@ def _current_texts(model: dict) -> dict[str, str]:
 
 def _with_texts(model: dict, texts: dict[str, str], created: set[str] = frozenset()) -> dict:
     """
-    O modelo com estes textos. `originals` são os dos arquivos que o modelo ainda
-    não tinha: a tela os põe nos passos anteriores do histórico, para o Desfazer.
+    The model with these texts. `originals` are those of the files that the model did
+    not have yet: the page puts them in the earlier history steps, for Undo.
     """
     files = dict(model.get("files") or {})
     originals = {}
@@ -206,7 +206,7 @@ def _written(model: dict, options: dict[str, str]) -> tuple:
 
 
 def _shown(model: dict, options: dict[str, str]) -> dict:
-    """O que aparece com estas opções, sem dizer de que lugar do tema veio."""
+    """What these options show, without telling which place of the theme it came from."""
     views = compose_model(model, options)["views"]
     return {(view, element["type"], element["name"]): (element["properties"], element.get("icons"))
             for view, elements in views.items() for element in elements}

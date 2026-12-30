@@ -1,8 +1,8 @@
 """
-Parser de capabilities.xml (ES-DE): o que o usuário pode escolher no tema.
+Parser of capabilities.xml (ES-DE): what the user can choose in the theme.
 
-`<language>`, `<transitions>` e os gatilhos de variante não mudam o que o
-preview mostra e ficam de fora.
+`<language>`, `<transitions>` and the variant triggers do not change what the
+preview shows and are left out.
 """
 
 from .xml_input import XmlInputError, parse_root
@@ -14,7 +14,7 @@ class CapabilitiesParseError(Exception):
 
 def parse_capabilities(xml_bytes: bytes) -> dict:
     """
-    Retorna, na ordem do arquivo:
+    Returns, in the order of the file:
 
     {
       "variants":     [{"name": "textlist", "displayName": "Textlist"}, ...],
@@ -39,7 +39,7 @@ def _named(root, tag: str) -> list[dict]:
     options = []
     for node in root.findall(tag):
         name = node.get("name", "")
-        # O ES-DE usa <label>; <displayName> é aceito como alternativa.
+        # ES-DE uses <label>; <displayName> is accepted as an alternative.
         labels = (node.findtext(child, "").strip() for child in ("label", "displayName"))
         options.append({"name": name, "displayName": next(filter(None, labels), name)})
     return options

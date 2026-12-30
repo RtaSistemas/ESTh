@@ -1,13 +1,12 @@
-// Persistência local do projeto em edição (localStorage) — sem isso,
-// fechar a aba ou dar F5 perdia o tema inteiro, já que todo o estado
-// vivia só em memória do React.
+// Local storage of the project (localStorage): without it, closing the tab or
+// reloading would lose the whole theme, because the state is only in the memory
+// of React.
 //
-// Assets (arquivos de imagem importados via pasta) não entram aqui —
-// localStorage não aceita binário nem tem espaço pra isso — mas são
-// persistidos à parte via IndexedDB (assetStorage.ts). Se por algum
-// motivo o IndexedDB falhar/estiver indisponível, `path` de imagem cai
-// no placeholder até reimportar a pasta — mesmo comportamento que já
-// existe hoje para um path não resolvido.
+// Assets (image files imported from a folder) are not here, because localStorage
+// does not accept binary data and has no space for it; IndexedDB keeps them
+// (assetStorage.ts). If IndexedDB fails or is not available, an image `path` shows
+// the placeholder until the folder is imported again, the same as for any path
+// that is not resolved.
 
 import type { PreviewOptions } from "./items";
 import type { ColorSchemeInfo, ThemeModel, ViewName } from "./schema/types";
@@ -20,12 +19,12 @@ export interface PersistedProject {
   selectedScheme: string;
   colorSchemes: ColorSchemeInfo[];
   variablesByScheme: Record<string, Record<string, string>>;
-  // pasta -> versão do theme.xml que o editor abriu ou gravou por último
+  // folder -> version of the theme.xml that the editor opened or wrote last
   revisions?: Record<string, string>;
-  // Tema completo (com os includes) ou só o theme.xml.
+  // Full theme (with the includes) or only theme.xml.
   fullTheme?: boolean;
   options?: Partial<PreviewOptions>;
-  // O modelo está igual ao que foi aberto ou gravado por último.
+  // The model is the same as what was opened or written last.
   saved?: boolean;
 }
 
@@ -47,9 +46,9 @@ export function loadPersistedProject(): PersistedProject | null {
     if (!parsed || typeof parsed !== "object" || !isThemeModel(parsed.model)) return null;
     return parsed as PersistedProject;
   } catch {
-    // JSON corrompido, localStorage indisponível (modo privado em alguns
-    // navegadores), etc. — restaurar é best-effort, nunca deve quebrar o
-    // editor: cai no seed normal.
+    // Damaged JSON, localStorage not available (private mode in some browsers),
+    // etc. The restore is best effort and must never stop the editor: it starts
+    // with the normal starting model.
     return null;
   }
 }
@@ -58,8 +57,8 @@ export function savePersistedProject(project: PersistedProject): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
   } catch {
-    // Cota estourada ou localStorage indisponível — autosave é
-    // best-effort, silenciosamente ignorado.
+    // Quota exceeded or localStorage not available: the autosave is best
+    // effort, and the error is ignored.
   }
 }
 
@@ -67,6 +66,6 @@ export function clearPersistedProject(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // idem
+    // the same
   }
 }

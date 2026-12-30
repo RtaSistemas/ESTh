@@ -1,9 +1,9 @@
 """
-ESTh em um só programa: o backend entrega também a página já construída.
+ESTh in one program: the backend also serves the built page.
 
     python esth.py [--port 8000] [--no-browser]
 
-É também a entrada do executável (PyInstaller).
+This is also the entry point of the executable (PyInstaller).
 """
 
 import argparse
@@ -15,7 +15,7 @@ from app.main import app
 
 
 class Server(uvicorn.Server):
-    """Abre o navegador só depois que o servidor responde."""
+    """Opens the browser only after the server responds."""
 
     open_browser = True
 
@@ -23,18 +23,18 @@ class Server(uvicorn.Server):
         await super().startup(sockets=sockets)
         if self.started:
             url = f"http://localhost:{self.config.port}"
-            print(f"ESTh: {url}  (Ctrl+C para sair)", flush=True)
+            print(f"ESTh: {url}  (Ctrl+C to stop)", flush=True)
             if self.open_browser:
                 webbrowser.open(url)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Editor visual de temas do ES-DE")
+    parser = argparse.ArgumentParser(description="Visual editor for ES-DE themes")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--no-browser", action="store_true")
     options = parser.parse_args()
 
-    # Só este computador: o programa lê e grava arquivos do usuário.
+    # Only this computer: the program reads and writes the user's files.
     server = Server(uvicorn.Config(app, host="127.0.0.1", port=options.port, log_level="warning"))
     server.open_browser = not options.no_browser
     server.run()

@@ -1,27 +1,25 @@
 // @vitest-environment node
 //
-// Roda em Node puro, não jsdom: o File/Blob do jsdom não é reconhecido
-// pelo clone estruturado do fake-indexeddb (o valor volta um objeto vazio,
-// sem o binário) — um problema de interop do ambiente de teste, não do
-// código real (num navegador de verdade isso não acontece). assetStorage.ts
-// não toca em DOM, só em IndexedDB, então rodar em Node é fiel ao que
-// importa aqui.
+// Runs in Node, not jsdom: the structured clone of fake-indexeddb does not know the
+// File/Blob of jsdom (the value comes back as an empty object). It is a problem of
+// the test environment, not of the code. assetStorage.ts does not use the DOM, only
+// IndexedDB, so Node is a correct environment for it.
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "../src/assetStorage";
 
-// IndexedDB real (via fake-indexeddb, ver tests/setup.ts) não tem um jeito
-// simples de "resetar" entre testes — cada teste limpa o que criou.
+// IndexedDB (fake-indexeddb, see tests/setup.ts) has no simple "reset" between
+// tests: each test cleans what it created.
 beforeEach(async () => {
   await clearAssetFiles();
 });
 
 describe("assetStorage", () => {
-  it("loadAllAssetFiles retorna vazio quando nada foi salvo", async () => {
+  it("loadAllAssetFiles returns nothing when nothing was stored", async () => {
     expect(await loadAllAssetFiles()).toEqual({});
   });
 
-  it("salva e recupera um arquivo pelo path", async () => {
-    const file = new File(["conteúdo fake"], "frame.png", { type: "image/png" });
+  it("stores and gets a file by the path", async () => {
+    const file = new File(["fake content"], "frame.png", { type: "image/png" });
     await saveAssetFile("./core/frame.png", file);
 
     const files = await loadAllAssetFiles();
@@ -29,7 +27,7 @@ describe("assetStorage", () => {
     expect(files["./core/frame.png"].size).toBe(file.size);
   });
 
-  it("saveAssetFile com a mesma key sobrescreve o arquivo anterior", async () => {
+  it("saveAssetFile with the same key replaces the previous file", async () => {
     await saveAssetFile("./core/frame.png", new File(["a"], "frame.png"));
     await saveAssetFile("./core/frame.png", new File(["bb"], "frame.png"));
 
@@ -38,7 +36,7 @@ describe("assetStorage", () => {
     expect(files["./core/frame.png"].size).toBe(2);
   });
 
-  it("clearAssetFiles remove todos os arquivos salvos", async () => {
+  it("clearAssetFiles removes all stored files", async () => {
     await saveAssetFile("./core/frame.png", new File(["a"], "frame.png"));
     await clearAssetFiles();
     expect(await loadAllAssetFiles()).toEqual({});

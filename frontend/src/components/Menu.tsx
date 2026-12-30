@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
-/** Um botão que abre uma lista de ações; fecha depois de uma, com Esc ou com um clique fora. */
+/** A button that opens a list of actions; closes after one, with Esc or with a click outside. */
 export function Menu({ label, children }: { label: string; children: ReactNode }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
         {label}
         <Icon name="chevron" size={14} />
       </summary>
-      {/* O clique em um <label> gera outro no <input>: fecha só depois dele. */}
+      {/* The click on a <label> makes another one on the <input>: close only after it. */}
       <div className="menu-items" onClick={(e) => (e.target as Element).closest("button, input") && menu.current?.removeAttribute("open")}>
         {children}
       </div>

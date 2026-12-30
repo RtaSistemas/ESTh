@@ -6,11 +6,11 @@ import type { ThemeModel } from "./schema/types";
 
 export interface Composed {
   preview: Preview;
-  /** O modelo de que este preview foi feito. */
+  /** The model that this preview was made from. */
   base: ThemeModel;
 }
 
-/** Pede ao backend o tema montado, depois de uma pausa nas edições. */
+/** Asks the backend for the built theme, after a pause in the edits. */
 export function usePreview(
   model: ThemeModel,
   options: Partial<PreviewOptions>,
@@ -19,7 +19,7 @@ export function usePreview(
 ) {
   const [composed, setComposed] = useState<Composed | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Voltar à janela relê os arquivos: outro programa pode ter mudado um include.
+  // A return to the window reads the files again: another program can have changed an include.
   const [visits, setVisits] = useState(0);
   const shown = useRef<string | undefined>(undefined);
 
@@ -55,7 +55,7 @@ export function usePreview(
     };
   }, [model, options, revisions, enabled, visits]);
 
-  // O preview de outra pasta não vale para esta.
+  // The preview of another folder does not apply to this one.
   const current = composed && composed.base.folder === model.folder ? composed : null;
   return { current, error: enabled ? error : null };
 }

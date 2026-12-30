@@ -8,21 +8,21 @@ export type Creation =
   | { kind: "file"; path: string; destination: Destination };
 
 const KINDS = [
-  { kind: "variant", label: "Variante", hint: "Outro desenho das telas, que a pessoa escolhe no menu do ES-DE." },
-  { kind: "colorScheme", label: "Cores", hint: "Outro conjunto de valores para as variáveis do tema." },
-  { kind: "aspectRatio", label: "Tela", hint: "Outra proporção de tela. O ES-DE só aceita as desta lista." },
-  { kind: "fontSize", label: "Fonte", hint: "Outro tamanho de fonte. O ES-DE só aceita os desta lista." },
-  { kind: "file", label: "Arquivo", hint: "Um arquivo sem elementos, para dividir o tema em partes menores." },
+  { kind: "variant", label: "Variant", hint: "Another design of the screens, which the user selects in the ES-DE menu." },
+  { kind: "colorScheme", label: "Colors", hint: "Another set of values for the variables of the theme." },
+  { kind: "aspectRatio", label: "Screen", hint: "Another aspect ratio. ES-DE accepts only those in this list." },
+  { kind: "fontSize", label: "Font", hint: "Another font size. ES-DE accepts only those in this list." },
+  { kind: "file", label: "File", hint: "A file without elements, to divide the theme into smaller parts." },
 ] as const;
 
 interface CreateDialogProps {
   preview: Preview;
-  /** Devolve a causa quando não deu. */
+  /** Returns the cause when it fails. */
   onCreate: (creation: Creation) => Promise<string | null>;
   onClose: () => void;
 }
 
-/** Cria uma opção do tema, vazia ou como cópia de outra, ou um arquivo. */
+/** Creates a theme option, empty or as a copy of another one, or a file. */
 export function CreateDialog({ preview, onCreate, onClose }: CreateDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
@@ -39,8 +39,8 @@ export function CreateDialog({ preview, onCreate, onClose }: CreateDialogProps) 
 
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby="create-title" onClose={onClose}>
-      <h2 id="create-title">Criar uma parte do tema</h2>
-      <div className="segmented" role="group" aria-label="O que criar">
+      <h2 id="create-title">Create a part of the theme</h2>
+      <div className="segmented" role="group" aria-label="What to create">
         {KINDS.map((each) => (
           <button
             key={each.kind}
@@ -81,10 +81,10 @@ function Actions({ busy, error, onCancel, disabled }: Omit<FormProps, "onCreate"
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onCancel}>
-          Cancelar
+          Cancel
         </button>
         <button className="btn btn-primary" disabled={disabled || busy}>
-          {busy ? "Conferindo o tema…" : "Criar"}
+          {busy ? "Checking the theme…" : "Create"}
         </button>
       </div>
     </>
@@ -113,7 +113,7 @@ function OptionForm({ kind, preview, onCreate, ...actions }: FormProps & { kind:
   return (
     <form className="create-form" onSubmit={submit}>
       <label className="form-field">
-        <span>Nome</span>
+        <span>Name</span>
         {unused ? (
           <select className="select-input" value={name} onChange={(e) => setName(e.target.value)}>
             {unused.map((each) => (
@@ -125,7 +125,7 @@ function OptionForm({ kind, preview, onCreate, ...actions }: FormProps & { kind:
             className="text-input"
             autoFocus
             spellCheck={false}
-            placeholder="Sem espaços, por exemplo big-list"
+            placeholder="No spaces, for example big-list"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -133,30 +133,30 @@ function OptionForm({ kind, preview, onCreate, ...actions }: FormProps & { kind:
       </label>
       {!unused && (
         <label className="form-field">
-          <span>Rótulo</span>
+          <span>Label</span>
           <input
             className="text-input"
-            placeholder="Como aparece no menu do ES-DE"
+            placeholder="As shown in the ES-DE menu"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
         </label>
       )}
       <label className="form-field">
-        <span>Começar</span>
+        <span>Start</span>
         <select className="select-input" value={source} onChange={(e) => setSource(e.target.value)}>
           {existing.map((each) => (
             <option key={each.name} value={each.name}>
-              Com uma cópia de {each.displayName}
+              With a copy of {each.displayName}
             </option>
           ))}
-          <option value="">Vazia</option>
+          <option value="">Empty</option>
         </select>
       </label>
       <p className="variables-note">
         {source
-          ? "A cópia é independente nos blocos do tema. Um arquivo que o bloco inclui continua sendo dos dois."
-          : "Só tem o que o tema mostra com todas as opções. Use Adicionar elemento para pôr mais."}
+          ? "The copy is independent in the blocks of the theme. Both use the same file if a block includes one."
+          : "It has only what the theme shows with all options. Use Add element to put more in it."}
       </p>
       <Actions {...actions} disabled={!name.trim()} />
     </form>
@@ -175,17 +175,17 @@ function FileForm({ destinations, onCreate, ...actions }: FormProps & { destinat
   return (
     <form className="create-form" onSubmit={submit}>
       <label className="form-field">
-        <span>Caminho</span>
+        <span>Path</span>
         <input
           className="text-input"
           autoFocus
           spellCheck={false}
-          placeholder="Por exemplo, parts/clock.xml"
+          placeholder="For example, parts/clock.xml"
           value={path}
           onChange={(e) => setPath(e.target.value)}
         />
       </label>
-      <p className="type-title">Quando o ES-DE lê o arquivo</p>
+      <p className="type-title">When ES-DE reads the file</p>
       <DestinationList destinations={destinations} chosen={destination} onChoose={setDestination} />
       <Actions {...actions} disabled={!path.trim() || !destination} />
     </form>

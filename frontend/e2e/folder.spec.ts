@@ -1,4 +1,4 @@
-// Abrir e salvar na pasta do tema, com arquivos de verdade no disco.
+// Open and save in the theme folder, with real files on the disk.
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,92 +18,92 @@ function createTheme(editor: Editor, name: string, xml = THEME) {
 
 const read = (folder: string) => readFileSync(join(folder, "theme.xml"), "utf8");
 const status = (editor: Editor) => editor.page.locator(".folder-status");
-const save = (editor: Editor) => editor.page.getByRole("button", { name: "Salvar", exact: true });
+const save = (editor: Editor) => editor.page.getByRole("button", { name: "Save", exact: true });
 
 async function openFolder(editor: Editor, name: string) {
   const { page } = editor;
-  await page.getByRole("button", { name: "Abrir pasta do tema" }).click();
-  await page.getByLabel("Caminho da pasta").fill(editor.folder);
-  await page.getByRole("button", { name: "Ir", exact: true }).click();
-  await page.getByRole("button", { name: `${name} tema` }).click();
-  await page.getByRole("button", { name: "Abrir este tema" }).click();
+  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await page.getByLabel("Folder path").fill(editor.folder);
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await page.getByRole("button", { name: `${name} theme` }).click();
+  await page.getByRole("button", { name: "Open this theme" }).click();
   await expect(status(editor)).toContainText(name);
 }
 
-test("abre a pasta com as imagens, salva e guarda o original", async ({ editor }) => {
+test("opens the folder with the images, saves and keeps the original", async ({ editor }) => {
   await expect(save(editor)).toBeDisabled();
-  const folder = createTheme(editor, "tema-a");
-  await openFolder(editor, "tema-a");
+  const folder = createTheme(editor, "theme-a");
+  await openFolder(editor, "theme-a");
   await editor.expectPixel(0.4, 0.4, RED);
-  await expect(status(editor)).toContainText("Salvo");
+  await expect(status(editor)).toContainText("Saved");
 
   await editor.drag([0.4, 0.4], [0.6, 0.6]);
-  await expect(status(editor)).not.toContainText("Salvo");
+  await expect(status(editor)).not.toContainText("Saved");
   await save(editor).click();
-  await expect(status(editor)).toContainText("Salvo");
+  await expect(status(editor)).toContainText("Saved");
 
   expect(read(folder)).toBe(THEME.replace("<pos>0.3 0.3</pos>", "<pos>0.50000 0.50000</pos>"));
   const backups = readdirSync(join(folder, ".esth-backup"));
   expect(backups).toHaveLength(1);
   expect(readFileSync(join(folder, ".esth-backup", backups[0]), "utf8")).toBe(THEME);
 
-  // Desfazer e salvar de novo devolve o arquivo original.
+  // Undo and another save give the original file back.
   await editor.undo.click();
   await save(editor).click();
-  await expect(status(editor)).toContainText("Salvo");
+  await expect(status(editor)).toContainText("Saved");
   expect(read(folder)).toBe(THEME);
   expect(editor.dialogs).toEqual([]);
 });
 
-test("desfazer a abertura volta para a pasta do tema anterior", async ({ editor }) => {
-  const a = createTheme(editor, "tema-a");
+test("an undo of the open goes back to the folder of the previous theme", async ({ editor }) => {
+  const a = createTheme(editor, "theme-a");
   const other = THEME.replace("./x.xml", "./other.xml");
-  const b = createTheme(editor, "tema-b", other);
-  await openFolder(editor, "tema-a");
+  const b = createTheme(editor, "theme-b", other);
+  await openFolder(editor, "theme-a");
   await editor.drag([0.4, 0.4], [0.6, 0.6]);
-  await openFolder(editor, "tema-b");
+  await openFolder(editor, "theme-b");
 
   await editor.undo.click();
-  await expect(status(editor)).toContainText("tema-a");
+  await expect(status(editor)).toContainText("theme-a");
   await save(editor).click();
-  await expect(status(editor)).toContainText("Salvo");
+  await expect(status(editor)).toContainText("Saved");
 
   expect(read(a)).toContain("<pos>0.50000 0.50000</pos>");
   expect(read(b)).toBe(other);
 });
 
-test("um arquivo mudado por outro programa só é trocado com confirmação", async ({ editor }) => {
-  const folder = createTheme(editor, "tema-a");
-  await openFolder(editor, "tema-a");
+test("a file changed by another program is replaced only after a confirmation", async ({ editor }) => {
+  const folder = createTheme(editor, "theme-a");
+  await openFolder(editor, "theme-a");
   await editor.drag([0.4, 0.4], [0.6, 0.6]);
   const other = THEME.replace("./x.xml", "./other.xml");
   writeFileSync(join(folder, "theme.xml"), other);
 
-  await save(editor).click(); // o teste aceita a pergunta
-  await expect(status(editor)).toContainText("Salvo");
+  await save(editor).click(); // the test accepts the question
+  await expect(status(editor)).toContainText("Saved");
 
-  expect(editor.dialogs.join()).toContain("outro programa mudou");
+  expect(editor.dialogs.join()).toContain("another program changed");
   const [backup] = readdirSync(join(folder, ".esth-backup"));
   expect(readFileSync(join(folder, ".esth-backup", backup), "utf8")).toBe(other);
 });
 
-test("depois de recarregar a página, ainda salva na mesma pasta", async ({ editor }) => {
-  const folder = createTheme(editor, "tema-a");
-  await openFolder(editor, "tema-a");
+test("after a reload of the page, it still saves in the same folder", async ({ editor }) => {
+  const folder = createTheme(editor, "theme-a");
+  await openFolder(editor, "theme-a");
   await editor.drag([0.4, 0.4], [0.6, 0.6]);
-  // Sem esperar: a última edição não pode se perder ao recarregar.
+  // No wait: the reload must not lose the last edit.
   await editor.page.reload();
 
   await editor.expectPixel(0.6, 0.6, RED);
   await save(editor).click();
-  await expect(status(editor)).toContainText("Salvo");
+  await expect(status(editor)).toContainText("Saved");
   expect(read(folder)).toContain("<pos>0.50000 0.50000</pos>");
   expect(editor.dialogs).toEqual([]);
 });
 
-test("um tema importado como arquivo não é gravado na pasta aberta antes", async ({ editor }) => {
-  createTheme(editor, "tema-a");
-  await openFolder(editor, "tema-a");
+test("a theme imported as a file is not written to the folder opened before", async ({ editor }) => {
+  createTheme(editor, "theme-a");
+  await openFolder(editor, "theme-a");
   await editor.importTheme(THEME.replace("./core/ção.png", "./blue.png"));
   await expect(status(editor)).toHaveCount(0);
   await expect(save(editor)).toBeDisabled();
@@ -111,13 +111,35 @@ test("um tema importado como arquivo não é gravado na pasta aberta antes", asy
   await editor.expectPixel(0.4, 0.4, BLUE);
 });
 
-test("um caminho errado mostra a causa na tela de escolha", async ({ editor }) => {
+test("a wrong path shows the cause in the folder chooser", async ({ editor }) => {
   const { page } = editor;
-  await page.getByRole("button", { name: "Abrir pasta do tema" }).click();
-  await expect(page.getByRole("list", { name: "Pastas" })).toBeVisible();
-  await page.getByLabel("Caminho da pasta").fill("/nao/existe");
-  await page.getByRole("button", { name: "Ir", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("não existe");
+  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await expect(page.getByRole("list", { name: "Folders" })).toBeVisible();
+  await page.getByLabel("Folder path").fill("/does/not/exist");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("does not exist");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the folder chooser does not move while the first list loads, and keeps the cause of an error", async ({ editor }) => {
+  const { page } = editor;
+  let release = () => {};
+  const late = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/folders$/, async (route) => {
+    await late;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Open theme folder" }).click();
+  const go = page.getByRole("button", { name: "Go", exact: true });
+  const before = await go.boundingBox();
+  await page.getByLabel("Folder path").fill("/does/not/exist");
+  await go.click();
+  await expect(page.getByRole("alert")).toContainText("does not exist");
+  release();
+  // A click on "Go" must not land on a folder that has just appeared there.
+  await expect(page.getByRole("button", { name: "Parent folder" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("does not exist");
+  await expect(page.getByLabel("Folder path")).toHaveValue("/does/not/exist");
+  expect(await go.boundingBox()).toEqual(before);
 });

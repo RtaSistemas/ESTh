@@ -1,48 +1,41 @@
 """
-Schema declarativo dos elementos de tema ES-DE.
+Declarative schema of the ES-DE theme elements.
 
-Fonte: THEMES.md real (baixado de
-gitlab.com/es-de/emulationstation-de/-/raw/master/THEMES.md) + tema Iconic
-(github.com/Siddy212/iconic-es-de) como referência de uso real.
+Source: the real THEMES.md (from
+gitlab.com/es-de/emulationstation-de/-/raw/master/THEMES.md) and the Iconic theme
+(github.com/Siddy212/iconic-es-de) as a reference of real use.
 
-Este é o ÚNICO lugar onde "o que é um elemento ES-DE e quais propriedades
-ele aceita" é definido no backend. O parser, o serializer e a validação
-leem daqui. Não deve haver conhecimento duplicado do schema em outro
-arquivo Python.
+This is the ONLY place that defines "what an ES-DE element is and which properties
+it accepts". The parser, the serializer and the validation read from here. No other
+Python file may have a copy of this knowledge.
 
-Escopo: elementos necessários para posicionar objetos visualmente, dos
-primários (`carousel`, `grid`, `textlist`) aos secundários mais comuns
+Scope: the elements that put objects on the screen, from the primary ones
+(`carousel`, `grid`, `textlist`) to the most common secondary ones
 (`image`, `text`, `video`, `badges`, `rating`, `datetime`, `gamelistinfo`)
-e especiais (`helpsystem`, `clock`, `systemstatus`).
+and the special ones (`helpsystem`, `clock`, `systemstatus`).
 
-NOTA DE PRECISÃO (validado contra o THEMES.md real, não por memória): os
-valores `default=` de `pos`/`size`/`origin`/`zIndex` abaixo foram
-conferidos um a um contra a documentação oficial. Achados relevantes:
-- Nem todo elemento tem default de `pos`/`size` — `image`, `video`,
-  `animation`, `text`, `datetime`, `gamelistinfo` **não têm nenhum**
-  (o THEMES.md não lista "Default is" para essas props nesses
-  elementos); `badges`/`rating` têm default de `size` mas não de `pos`.
-  Nesses casos o `default` fica `None` de propósito — não é uma lacuna,
-  é o próprio ES-DE que exige valor explícito no tema (normalmente vindo
-  de um arquivo de `<include>`/`<aspectRatio>`; ver compose.py).
-- `carousel`/`grid`/`textlist` (primários) têm `pos`+`size`+`origin`
-  default reais e distintos entre si — não é uma caixa genérica.
-- `helpsystem` é `instances_per_view="multiple"` (o THEMES.md diz
-  literalmente "Instances per view: unlimited" e descreve como dividir
-  entradas entre várias instâncias) — a suposição anterior de que seria
-  `single` estava errada, não confirmada contra a doc real na época.
-  Mesma correção vale por natureza para `clock`/`systemstatus`.
+ACCURACY (checked against the real THEMES.md, not from memory): the `default=`
+values of `pos`/`size`/`origin`/`zIndex` below were compared one by one with the
+official documentation. What matters:
+- Not every element has a default for `pos`/`size`. `image`, `video`,
+  `animation`, `text`, `datetime` and `gamelistinfo` have **none** (THEMES.md has
+  no "Default is" for these properties in these elements); `badges`/`rating` have a
+  default for `size` but not for `pos`. There the `default` is `None` on purpose:
+  ES-DE itself needs an explicit value in the theme (usually from an
+  `<include>`/`<aspectRatio>` file; see compose.py).
+- `carousel`/`grid`/`textlist` (primary) have real defaults for `pos`+`size`+
+  `origin`, different from each other: there is no generic box.
+- `helpsystem`, `clock` and `systemstatus` are `instances_per_view="multiple"`:
+  THEMES.md says "Instances per view: unlimited" and tells how to divide the
+  entries between more than one instance.
 
-`sound` fica de fora de propósito: só existe sob `<view name="all">`
-(navegação/sons globais), que o modelo interno não representa (só
-"system"/"gamelist") — antes de dar suporte, precisaria expandir o
-modelo pra ter uma terceira chave de view, e `sound` não tem posição
-visual nenhuma (só `path`), então nem se encaixa no "escopo" acima desta
-docstring.
+`sound` is left out on purpose: it exists only under `<view name="all">` (navigation
+and global sounds), which the internal model does not represent (only
+"system"/"gamelist"), and it has no position on the screen (only `path`).
 
-As propriedades de aparência (cores, fontes, recorte, opacidade...) estão
-aqui quando o preview as usa. As que só valem com o ES-DE em movimento
-(rolagem, transições, vídeo) ficam de fora.
+The appearance properties (colors, fonts, crop, opacity...) are here when the
+preview uses them. Those that count only when ES-DE is in motion (scroll,
+transitions, video) are left out.
 """
 
 from dataclasses import dataclass, replace
@@ -50,10 +43,10 @@ from enum import Enum
 
 
 class PropType(str, Enum):
-    NORMALIZED_PAIR = "NORMALIZED_PAIR"  # "x y", 0..1 (pode passar de 1)
+    NORMALIZED_PAIR = "NORMALIZED_PAIR"  # "x y", 0..1 (can be more than 1)
     PATH = "PATH"
     BOOLEAN = "BOOLEAN"
-    COLOR = "COLOR"                       # hex RGB ou RGBA
+    COLOR = "COLOR"                       # hex RGB or RGBA
     UNSIGNED_INTEGER = "UNSIGNED_INTEGER"
     FLOAT = "FLOAT"
     STRING = "STRING"
@@ -66,44 +59,42 @@ class PropertyDef:
     default: object
     min_value: float | None = None
     max_value: float | None = None
-    valid_values: tuple[str, ...] | None = None  # para STRING com enum fechado
-    only_when: str | None = None  # nota textual de restrição condicional (ex: "type == horizontalWheel")
+    valid_values: tuple[str, ...] | None = None  # for a STRING with a closed set of values
+    only_when: str | None = None  # note about a condition (example: "type == horizontalWheel")
 
 
 @dataclass(frozen=True)
 class ElementDef:
-    tag: str                    # nome da tag XML, ex: "carousel"
+    tag: str                    # name of the XML tag, example: "carousel"
     group: str                  # "primary" | "secondary"
-    views: tuple[str, ...]      # views onde pode aparecer: "system", "gamelist"
-    instances_per_view: str     # "single" (primário) ou "multiple" (secundário)
+    views: tuple[str, ...]      # views where it can appear: "system", "gamelist"
+    instances_per_view: str     # "single" (primary) or "multiple" (secondary)
     default_z_index: int
     properties: tuple[PropertyDef, ...]
-    # Propriedade repetida que muda um ícone por vez, e o atributo que diz qual:
-    # <customBadgeIcon badge="favorite">. O modelo não a representa; o preview, sim.
+    # A repeated property that changes one icon at a time, and the attribute that tells which:
+    # <customBadgeIcon badge="favorite">. The model does not represent it; the preview does.
     icon_property: tuple[str, str] | None = None
 
 
 # ---------------------------------------------------------------------------
-# Propriedades comuns a praticamente todo elemento visual (pos/size/origin).
+# Properties common to almost every visual element (pos/size/origin).
 #
-# `pos` e `size` NÃO têm default genérico real no ES-DE — cada elemento
-# documenta o seu (ou nenhum). Por isso ficam `None` aqui; cada ElementDef
-# sobrescreve com o `PropertyDef` real quando o THEMES.md documenta um
-# default para aquele elemento específico. `origin` é a única das quatro
-# que É consistentemente `0 0` em todo elemento com essa prop — por isso
-# fica fixa aqui.
+# `pos` and `size` have NO generic default in ES-DE: each element documents its own
+# (or none). So they are `None` here, and each ElementDef replaces them with the
+# real `PropertyDef` when THEMES.md documents a default for that element. `origin`
+# is the only one that is `0 0` in every element that has it, so it is fixed here.
 # ---------------------------------------------------------------------------
 COMMON_TRANSFORM_PROPS = (
     PropertyDef("pos", PropType.NORMALIZED_PAIR, default=None),
     PropertyDef("size", PropType.NORMALIZED_PAIR, default=None),
     PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                 min_value=0.0, max_value=1.0),
-    PropertyDef("zIndex", PropType.FLOAT, default=None),  # default varia por elemento
+    PropertyDef("zIndex", PropType.FLOAT, default=None),  # the default depends on the element
 )
 
 
 def _transform_props(size_min: float, size_max: float) -> tuple[PropertyDef, ...]:
-    """As comuns, com a faixa de `size` do elemento (0 em um eixo = automático)."""
+    """The common ones, with the `size` range of the element (0 on one axis = automatic)."""
     return tuple(
         replace(p, min_value=size_min, max_value=size_max) if p.name == "size" else p
         for p in COMMON_TRANSFORM_PROPS
@@ -118,10 +109,10 @@ def _fraction(name: str, default: float | None, low: float = 0.0, high: float = 
     return PropertyDef(name, PropType.FLOAT, default=default, min_value=low, max_value=high)
 
 
-# Quando o elemento aparece: `menu` só com o menu aberto, `none` nunca.
+# When the element appears: `menu` only with the menu open, `none` never.
 SCOPE = _choice("scope", "shared", "shared", "view", "menu", "none")
 
-# Grupos que se repetem com os mesmos nomes, faixas e defaults no THEMES.md.
+# Groups that repeat with the same names, ranges and defaults in THEMES.md.
 OPACITY = _fraction("opacity", 1.0)
 VISIBLE = PropertyDef("visible", PropType.BOOLEAN, default=True)
 FONT_PATH = PropertyDef("fontPath", PropType.PATH, default=None)
@@ -134,7 +125,7 @@ ROTATION_PROPS = (
                 min_value=0.0, max_value=1.0),
 )
 GRADIENT_PROPS = (
-    PropertyDef("colorEnd", PropType.COLOR, default=None),      # sem ela, igual a `color`
+    PropertyDef("colorEnd", PropType.COLOR, default=None),      # without it, the same as `color`
     _choice("gradientType", "horizontal", "horizontal", "vertical"),
 )
 BACKGROUND_PROPS = (
@@ -147,9 +138,9 @@ UNFOCUSED_PROPS = (
     _fraction("unfocusedItemSaturation", 1.0),
     _fraction("unfocusedItemDimming", 1.0),
 )
-# Item sem imagem (carousel e grid): o ES-DE escreve o nome no lugar.
+# Item without an image (carousel and grid): ES-DE writes the name in its place.
 ITEM_TEXT_PROPS = (
-    PropertyDef("text", PropType.STRING, default=None),         # sem ela, o nome do sistema
+    PropertyDef("text", PropType.STRING, default=None),         # without it, the name of the system
     _fraction("textRelativeScale", 1.0, 0.2, 1.0),
     PropertyDef("textColor", PropType.COLOR, default="000000FF"),
     PropertyDef("textBackgroundColor", PropType.COLOR, default="FFFFFF00"),
@@ -160,7 +151,7 @@ ITEM_TEXT_PROPS = (
 
 
 def _image_box_props(low: float, high: float) -> tuple[PropertyDef, ...]:
-    """As outras formas de dar o tamanho de uma imagem."""
+    """The other ways to give the size of an image."""
     return (
         PropertyDef("maxSize", PropType.NORMALIZED_PAIR, default=None, min_value=low, max_value=high),
         PropertyDef("cropSize", PropType.NORMALIZED_PAIR, default=None, min_value=low, max_value=high),
@@ -170,9 +161,8 @@ def _image_box_props(low: float, high: float) -> tuple[PropertyDef, ...]:
 
 
 # ---------------------------------------------------------------------------
-# carousel (primário) — subset das propriedades mais usadas para posicionamento
-# (o schema completo do THEMES-DEV.md tem ~40 propriedades; aqui priorizamos
-# geometria/posição, que é o escopo do item 1)
+# carousel (primary): a subset with the properties most used for position (the
+# complete schema of THEMES.md has about 40).
 # ---------------------------------------------------------------------------
 CAROUSEL = ElementDef(
     tag="carousel",
@@ -230,7 +220,7 @@ CAROUSEL = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# image (secundário)
+# image (secondary)
 # ---------------------------------------------------------------------------
 IMAGE = ElementDef(
     tag="image",
@@ -261,7 +251,7 @@ IMAGE = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# text (secundário)
+# text (secondary)
 # ---------------------------------------------------------------------------
 TEXT = ElementDef(
     tag="text",
@@ -284,7 +274,7 @@ TEXT = ElementDef(
                     valid_values=("top", "center", "bottom")),
         LETTER_CASE,
         *BACKGROUND_PROPS,
-        # O default é true quando `metadata` é "description".
+        # The default is true when `metadata` is "description".
         PropertyDef("container", PropType.BOOLEAN, default=None),
         _choice("containerType", "vertical", "vertical", "horizontal"),
         *ROTATION_PROPS,
@@ -294,7 +284,7 @@ TEXT = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# grid (primário) — geometria + parâmetros de layout de grade
+# grid (primary): geometry and layout parameters of the grid
 # ---------------------------------------------------------------------------
 GRID = ElementDef(
     tag="grid",
@@ -309,12 +299,12 @@ GRID = ElementDef(
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
         PropertyDef("zIndex", PropType.FLOAT, default=None),
-        # O ES-DE não tem `rows`/`columns`: calcula pelo tamanho dos itens.
+        # ES-DE has no `rows`/`columns`: it calculates them from the size of the items.
         PropertyDef("itemSize", PropType.NORMALIZED_PAIR, default=(0.15, 0.25),
                     min_value=0.05, max_value=1.0),
         PropertyDef("itemScale", PropType.FLOAT, default=1.05, min_value=0.5, max_value=2.0),
-        # O default depende de itemSize e itemScale, então não há um valor fixo.
-        # -1 em um eixo repete o espaço do outro.
+        # The default depends on itemSize and itemScale, so there is no fixed value.
+        # -1 on one axis repeats the spacing of the other.
         PropertyDef("itemSpacing", PropType.NORMALIZED_PAIR, default=None,
                     min_value=-1.0, max_value=0.1),
         PropertyDef("staticImage", PropType.PATH, default=None),
@@ -342,7 +332,7 @@ GRID = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# textlist (primário) — geometria + tipografia/seleção
+# textlist (primary): geometry, typography and selection
 # ---------------------------------------------------------------------------
 TEXTLIST = ElementDef(
     tag="textlist",
@@ -363,7 +353,7 @@ TEXTLIST = ElementDef(
                     valid_values=("left", "center", "right")),
         PropertyDef("primaryColor", PropType.COLOR, default="0000FFFF"),
         PropertyDef("selectorColor", PropType.COLOR, default="333333FF"),
-        _fraction("selectorWidth", None),                       # sem ela, a largura do elemento
+        _fraction("selectorWidth", None),                       # without it, the width of the element
         _fraction("selectorHorizontalOffset", 0.0, -1.0, 1.0),
         _fraction("selectorVerticalOffset", 0.0, -1.0, 1.0),
         PropertyDef("selectorImagePath", PropType.PATH, default=None),
@@ -382,7 +372,7 @@ TEXTLIST = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# video (secundário)
+# video (secondary)
 # ---------------------------------------------------------------------------
 VIDEO = ElementDef(
     tag="video",
@@ -406,7 +396,7 @@ VIDEO = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# badges (secundário)
+# badges (secondary)
 # ---------------------------------------------------------------------------
 BADGES = ElementDef(
     tag="badges",
@@ -424,7 +414,7 @@ BADGES = ElementDef(
         PropertyDef("zIndex", PropType.FLOAT, default=None),
         PropertyDef("direction", PropType.STRING, default="row", valid_values=("row", "column")),
         PropertyDef("itemsPerLine", PropType.UNSIGNED_INTEGER, default=4),
-        # -1 em um eixo repete a margem do outro
+        # -1 on one axis repeats the margin of the other
         PropertyDef("itemMargin", PropType.NORMALIZED_PAIR, default=(0.01, 0.01),
                     min_value=-1.0, max_value=0.2),
         _choice("horizontalAlignment", "left", "left", "center", "right"),
@@ -437,7 +427,7 @@ BADGES = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# rating (secundário)
+# rating (secondary)
 # ---------------------------------------------------------------------------
 RATING = ElementDef(
     tag="rating",
@@ -461,7 +451,7 @@ RATING = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# datetime (secundário)
+# datetime (secondary)
 # ---------------------------------------------------------------------------
 DATETIME = ElementDef(
     tag="datetime",
@@ -475,7 +465,7 @@ DATETIME = ElementDef(
         PropertyDef("metadata", PropType.STRING, default=None),
         PropertyDef("defaultValue", PropType.STRING, default=None),
         PropertyDef("format", PropType.STRING, default="%Y-%m-%d"),
-        # O default é true quando `metadata` é "lastplayed".
+        # The default is true when `metadata` is "lastplayed".
         PropertyDef("displayRelative", PropType.BOOLEAN, default=None),
         PropertyDef("horizontalAlignment", PropType.STRING, default="left",
                     valid_values=("left", "center", "right")),
@@ -491,7 +481,7 @@ DATETIME = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# gamelistinfo (secundário) — contador "X/Y jogos ocultos etc."
+# gamelistinfo (secondary): the counter "X/Y games, hidden, etc."
 # ---------------------------------------------------------------------------
 GAMELISTINFO = ElementDef(
     tag="gamelistinfo",
@@ -513,36 +503,27 @@ GAMELISTINFO = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# helpsystem (especial) — a barra de dicas de botão no rodapé.
+# helpsystem (special): the bar with the button help at the bottom.
 #
-# Valores conferidos contra o THEMES.md real (não por memória). Correções
-# em relação à versão anterior deste schema:
-# - `instances_per_view` era "single" — a doc real diz "unlimited" e
-#   descreve explicitamente como dividir entradas entre várias instâncias
-#   de helpsystem. Corrigido para "multiple".
-# - `pos`/`origin`/`posDimmed`/`originDimmed`/`fontSize`/`entrySpacing`/
-#   `iconTextSpacing` tinham valores estimados; substituídos pelos
-#   defaults documentados (a doc lista dois defaults, para telas na
-#   horizontal e na vertical — usamos o valor "horizontal", já que
-#   REFERENCE_RESOLUTION é 1920x1080).
-# Continua sem `size`/`zIndex` — o ES-DE real não tem essas props pra
-# este elemento (sempre desenha por cima de tudo, exceto o menu).
-# `customButtonIcon` (ícone por botão, um elemento repetido com atributo
-# `button`) existe no tema real mas não cabe no modelo de propriedade
-# plana usado aqui — fica de fora, cai como propriedade não suportada.
+# Values checked against the real THEMES.md. It has two defaults for some
+# properties, for horizontal and vertical screens; the horizontal one is used,
+# because REFERENCE_RESOLUTION is 1920x1080.
+# It has no `size`/`zIndex`: ES-DE always draws it on top of all but the menu.
+# `customButtonIcon` (one icon for each button, a repeated element with the
+# attribute `button`) does not fit in the flat property model used here.
 # ---------------------------------------------------------------------------
 HELPSYSTEM = ElementDef(
     tag="helpsystem",
     group="secondary",
     views=("system", "gamelist"),
     instances_per_view="multiple",
-    default_z_index=900,  # sem prop zIndex própria; alto só de referência (desenha por cima)
+    default_z_index=900,  # no zIndex property of its own; high only as a reference (drawn on top)
     icon_property=("customButtonIcon", "button"),
     properties=(
         PropertyDef("pos", PropType.NORMALIZED_PAIR, default=(0.012, 0.9515)),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        # As `*Dimmed` valem com um menu aberto; sem elas, o ES-DE usa a normal.
+        # The `*Dimmed` ones count when a menu is open; without them, ES-DE uses the normal one.
         PropertyDef("posDimmed", PropType.NORMALIZED_PAIR, default=None),
         PropertyDef("originDimmed", PropType.NORMALIZED_PAIR, default=None,
                     min_value=0.0, max_value=1.0),
@@ -564,11 +545,10 @@ HELPSYSTEM = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# clock (especial) — relógio/data. Sem `zIndex` própria (sempre desenha por
-# cima, igual helpsystem/systemstatus). `size` não tem default fixo no
-# ES-DE real: "0 0" tem semântica própria de auto-ajuste ao texto (não é
-# "sem valor", é um comportamento especial que este editor não simula) —
-# por isso fica `None` aqui, igual aos elementos sem default nenhum.
+# clock (special): clock/date. No `zIndex` of its own (always drawn on top, like
+# helpsystem/systemstatus). `size` has no fixed default in ES-DE: "0 0" means
+# "adjust to the text" (it is not "no value", and this editor does not simulate it),
+# so it is `None` here, like the elements without a default.
 # ---------------------------------------------------------------------------
 CLOCK = ElementDef(
     tag="clock",
@@ -596,10 +576,9 @@ CLOCK = ElementDef(
 )
 
 # ---------------------------------------------------------------------------
-# systemstatus (especial) — indicadores de bluetooth/wi-fi/bateria. Sem
-# `size` própria (largura é calculada automaticamente pelos ícones; altura
-# vem de `height`, análogo a `fontSize`) e sem `zIndex` (mesma razão do
-# helpsystem/clock).
+# systemstatus (special): bluetooth/wi-fi/battery indicators. No `size` of its own
+# (the icons give the width, and `height`, similar to `fontSize`, gives the height)
+# and no `zIndex` (for the same reason as helpsystem/clock).
 # ---------------------------------------------------------------------------
 SYSTEMSTATUS = ElementDef(
     tag="systemstatus",
@@ -631,7 +610,6 @@ ELEMENTS: dict[str, ElementDef] = {
     )
 }
 
-# Resolução de referência para converter normalizado <-> pixel no preview.
-# Full HD, conforme decidido para o editor (16:9 é o aspectRatio-alvo inicial,
-# espelhando o arquivo aspect-ratio-16-9-detailed.xml do tema Iconic).
+# Reference resolution to convert normalized <-> pixel in the preview: Full HD,
+# because 16:9 is the aspect ratio of most themes.
 REFERENCE_RESOLUTION = (1920, 1080)

@@ -1,10 +1,10 @@
 """
-Sistemas do ES-DE: nome, nome completo e nome no tema.
+ES-DE systems: name, full name and name in the theme.
 
-O tema de cada sistema recebe estes nomes em `${system.name}`,
-`${system.fullName}` e `${system.theme}`. Tirado do es_systems.xml do ES-DE
-(resources/systems/linux), na ordem em que o programa mostra: pelo nome
-completo.
+The theme of each system gets these names in `${system.name}`,
+`${system.fullName}` and `${system.theme}`. Taken from the es_systems.xml of ES-DE
+(resources/systems/linux), in the order in which the program shows them: by full
+name.
 """
 
 SYSTEMS: tuple[tuple[str, str, str], ...] = (

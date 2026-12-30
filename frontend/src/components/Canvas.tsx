@@ -7,7 +7,7 @@ import { drawOrder, editTarget, type Item } from "../items";
 import { isHidden, drawElement, elementSize, type Scene } from "../render/elements";
 import type { Schema } from "../schema/types";
 
-/** Nova posição de um elemento e, se ele mudou de tamanho, a propriedade do tamanho. */
+/** New position of an element and, if its size changed, the size property. */
 export interface Placement {
   id: string;
   pos: [number, number];
@@ -19,32 +19,31 @@ interface CanvasProps {
   schema: Schema;
   scene: Scene;
   selected: string[];
-  // additive = shift pressionado (adiciona/remove do conjunto); sem
-  // shift, substitui a seleção inteira por esse único elemento.
+  // additive = shift pressed (adds to/removes from the set); without shift, this
+  // element replaces the whole selection.
   onSelect: (id: string, additive: boolean) => void;
   onDeselect: () => void;
-  // Um passo só no Desfazer, com um elemento ou com um grupo.
+  // One Undo step, for one element or for a group.
   onPlace: (placements: Placement[]) => void;
-  /** Pixels da página por pixel do ES-DE. */
+  /** Page pixels for each ES-DE pixel. */
   scale: number;
-  /** Distância entre as linhas da grade, em fração da tela; null sem grade. */
+  /** Distance between the grid lines, as a fraction of the screen; null without a grid. */
   grid: number | null;
 }
 
-// Só os tons que aparecem na referência de esquema de cores do app
-// ($primary): nada de laranja/amarelo/magenta/verde/vermelho inventados.
-// Cada hex checado com validate_palette.js `contrast()` contra
-// --bg-canvas #141620 — as 3 primeiras >= 3.84:1, a 4ª (usada só como
-// contorno de seleção, nunca como fill) em 7.16:1.
+// Only the blue tones of the app, so that the marks do not compete with the
+// colors of the theme. Each one was checked against the canvas background
+// (#141620): the first three have a contrast of 3.84:1 or more, and the fourth,
+// used only as the selection outline and never as a fill, 7.16:1.
 const CANVAS_HEX = {
-  slateBlue: "#5d80ab", // contraste 4.41
-  teal: "#458487", // contraste 4.21
-  indigo: "#6272a5", // contraste 3.84
-  lightBlue: "#4a90ff", // reservado pro contorno de seleção
+  slateBlue: "#5d80ab", // contrast 4.41
+  teal: "#458487", // contrast 4.21
+  indigo: "#6272a5", // contrast 3.84
+  lightBlue: "#4a90ff", // only for the selection outline
 } as const;
 
-// No modo do arquivo, uma cor de fundo mostra a área de cada elemento mesmo
-// sem imagem ou texto. Só 3 matizes: os tipos diferenciam por opacidade.
+// In the file mode, a background color shows the area of each element even without
+// an image or a text. Only 3 hues: the types differ by opacity.
 const FALLBACK_COLOR: Record<string, string> = {
   carousel: `${CANVAS_HEX.indigo}66`,
   grid: `${CANVAS_HEX.teal}66`,
@@ -64,16 +63,15 @@ const FALLBACK_COLOR: Record<string, string> = {
 const SELECTION_COLOR = CANVAS_HEX.lightBlue;
 
 // ---------------------------------------------------------------------------
-// Resize por arraste: 4 handles nos cantos do elemento selecionado. Move
-// o canto oposto ao que está sendo arrastado fica fixo; o canto arrastado
-// vira o novo x/y ou x+width/y+height, conforme o caso — dá pra calcular
-// os dois a partir só do ponto fixo + ponto arrastado, sem se importar
-// qual canto é qual.
+// Resize by drag: 4 handles in the corners of the selected element. The corner
+// opposite to the dragged one stays fixed; the dragged corner becomes the new x/y
+// or x+width/y+height. Both come from the fixed point and the dragged point,
+// whichever corner it is.
 // ---------------------------------------------------------------------------
 
 type Corner = "nw" | "ne" | "sw" | "se";
 
-const MIN_BOX_PX = 12; // tamanho mínimo em pixels de referência, evita size 0
+const MIN_BOX_PX = 12; // minimum size in reference pixels, prevents size 0
 
 function cornerPoint(corner: Corner, box: PixelBox): { x: number; y: number } {
   switch (corner) {
@@ -103,10 +101,10 @@ function boxFromTwoCorners(a: { x: number; y: number }, b: { x: number; y: numbe
   };
 }
 
-// Alguns elementos (image, video, text... ver es_de_elements.py) não têm um
-// `pos` padrão no ES-DE. Empilhar todos em 0 0 os deixaria iguais; em vez
-// disso cada um ganha um lugar, com contorno tracejado para mostrar que não é
-// a posição real do tema.
+// Some elements (image, video, text... see es_de_elements.py) have no default
+// `pos` in ES-DE. All of them at 0 0 would hide each other; so each one gets its
+// own place, with a dashed outline to show that it is not the real position in
+// the theme.
 const UNPOSITIONED_COLUMNS = 6;
 const UNPOSITIONED_STEP = 0.05;
 function fallbackPos(index: number): [number, number] {
@@ -144,14 +142,14 @@ function place(item: Item, index: number, scene: Scene): Placed {
     item,
     origin,
     positioned: pair("pos") != null || !scene.placeholders,
-    // No tema completo, o que não tem `pos` fica em 0 0, como no ES-DE.
+    // In the full theme, what has no `pos` is at 0 0, as in ES-DE.
     box: resolveElementBox(pair("pos") ?? (scene.placeholders ? fallbackPos(index) : [0, 0]), size, origin, scene.reference),
     rotation: (properties.rotation as number) ?? 0,
     rotationOrigin: pair("rotationOrigin") ?? [0.5, 0.5],
   };
 }
 
-/** A propriedade que dá o tamanho; null se o tipo não tem uma ou se vem de outro arquivo. */
+/** The property that gives the size; null if the type has none or if it comes from another file. */
 function sizeProperty(item: Item, schema: Schema): string | null {
   const known = schema.elements[item.element.type]?.properties.map(({ name }) => name) ?? [];
   if (!known.includes("size")) return null;
@@ -161,9 +159,9 @@ function sizeProperty(item: Item, schema: Schema): string | null {
 
 const isMovable = (item: Item) => editTarget(item, "pos") !== null;
 
-// Posição/tamanho de um membro do grupo como fração da caixa delimitadora
-// do grupo inteiro — assim, redimensionar o grupo é só reaplicar essas
-// frações sobre a nova caixa, sem casos especiais pra 1 ou N elementos.
+// Position/size of a group member as a fraction of the box around the whole
+// group: so a group resize only applies these fractions to the new box, without
+// special cases for 1 or N elements.
 interface ResizeMember {
   placed: Placed;
   property: string;
@@ -200,7 +198,7 @@ export function Canvas({
   const [refW, refH] = reference;
   const [resizeState, setResizeState] = useState<ResizeState | null>(null);
 
-  /** O ponto da grade mais próximo, em pixels. */
+  /** The nearest point of the grid, in pixels. */
   const snap = ({ x, y }: { x: number; y: number }) =>
     grid === null
       ? { x, y }
@@ -209,18 +207,18 @@ export function Canvas({
   const drawn = drawOrder(items, schema)
     .map((item) => {
       const placed = place(item, items.indexOf(item), scene);
-      // Durante o resize, cada membro segue a caixa do grupo ao vivo.
+      // During the resize, each member follows the box of the group live.
       const member = resizeState?.members.find(({ placed: { item: { id } } }) => id === item.id);
       return member ? { ...placed, box: relativeBoxToAbsolute(resizeState!.box, member.rel) } : placed;
     })
-    // Um elemento oculto, escolhido na lista, aparece só com o contorno.
+    // A hidden element, chosen in the list, appears only with its outline.
     .filter(({ item }) => scene.placeholders || !isHidden(item.element) || selected.includes(item.id));
 
   const chosen = drawn.filter(({ item }) => selected.includes(item.id));
 
   function handleDragEnd(dragged: Placed, topLeft: { x: number; y: number }) {
     const move = { x: topLeft.x - dragged.box.x, y: topLeft.y - dragged.box.y };
-    // Arrastar um membro do grupo move o grupo inteiro pela mesma distância.
+    // Dragging a group member moves the whole group by the same distance.
     const isGroup = chosen.length > 1 && chosen.includes(dragged);
     const moved = isGroup ? chosen.filter(({ item }) => isMovable(item)) : [dragged];
     onPlace(
@@ -272,7 +270,7 @@ export function Canvas({
     onPlace(
       resizeState.members.map(({ placed: { item, origin }, property, rel }) => {
         const { pos, size } = boxToPosAndSize(relativeBoxToAbsolute(groupBox, rel), origin, reference);
-        // `0.2 0` continua sendo "largura 0.2, altura pela proporção".
+        // `0.2 0` stays "width 0.2, height from the ratio".
         const before = item.element.properties[property] as [number, number] | undefined;
         const value: [number, number] =
           before && (before[0] === 0) !== (before[1] === 0)
@@ -294,7 +292,7 @@ export function Canvas({
       onClick={(e) => e.target === e.target.getStage() && onDeselect()}
     >
       <Layer>
-        {/* O ES-DE começa com a tela preta. */}
+        {/* ES-DE starts with a black screen. */}
         {!scene.placeholders && <Rect width={refW} height={refH} fill="#000000" listening={false} />}
         {drawn.map((placed) => {
           const { item, box, rotation, rotationOrigin, positioned } = placed;
@@ -323,7 +321,7 @@ export function Canvas({
               }}
               onDragEnd={(e) => {
                 const at = { x: e.target.x() - pivot.x, y: e.target.y() - pivot.y };
-                // Se a edição não mudar nada, o elemento volta ao lugar.
+                // If the edit changes nothing, the element goes back to its place.
                 e.target.position({ x: box.x + pivot.x, y: box.y + pivot.y });
                 handleDragEnd(placed, at);
               }}
@@ -331,7 +329,7 @@ export function Canvas({
               <Rect
                 width={box.width}
                 height={box.height}
-                // Transparente ainda recebe o clique: a área inteira do elemento.
+                // Transparent still gets the click: the whole area of the element.
                 fill={empty ? FALLBACK_COLOR[element.type] ?? "#88888855" : "#00000000"}
                 cornerRadius={empty ? 4 / displayScale : 0}
               />
@@ -371,8 +369,8 @@ export function Canvas({
             }}
           />
         )}
-        {/* Rótulo acima do elemento; sem espaço, abaixo; se ocupa a tela toda, dentro.
-            Com o tema completo, só o selecionado tem rótulo. */}
+        {/* Label above the element; without space, below it; if it fills the screen, inside.
+            With the full theme, only the selected one has a label. */}
         {(scene.placeholders ? drawn : chosen).map(({ item, box, positioned }) => {
           const isSelected = selected.includes(item.id);
           const { type, name } = item.element;
@@ -386,7 +384,7 @@ export function Canvas({
             <Label key={`label-${item.id}`} x={Math.max(0, box.x)} y={y} listening={false}>
               <Tag fill={isSelected ? SELECTION_COLOR : "#0b0c0fcc"} cornerRadius={3 / displayScale} />
               <KonvaText
-                text={positioned ? `${type}:${name}` : `${type}:${name} · sem pos real`}
+                text={positioned ? `${type}:${name}` : `${type}:${name} · no real pos`}
                 fontSize={fontSize}
                 fontFamily="Inter Variable, sans-serif"
                 padding={4 / displayScale}

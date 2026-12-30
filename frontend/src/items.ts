@@ -1,6 +1,6 @@
-// O que o canvas mostra. No modo "Só o theme.xml", são os elementos do
-// arquivo. No modo "Tema completo", são os elementos que o backend montou com
-// os includes e as variantes; cada propriedade diz em que arquivo se grava.
+// What the canvas shows. In the "Only theme.xml" mode, the elements of the file.
+// In the "Full theme" mode, the elements that the backend built with the includes
+// and the variants; each property tells in which file it is written.
 
 import { fileProperties, THEME_FILE } from "./model";
 import { resolveVariable } from "./schema/types";
@@ -10,32 +10,32 @@ import type { Drawable, SystemEntry } from "./render/elements";
 
 export interface Source {
   file: string;
-  /** Posição em `model.views[view]`, se está em uma <view> direta do theme.xml. */
+  /** Position in `model.views[view]`, if it is in a direct <view> of theme.xml. */
   index: number | null;
-  /** Senão, posição do elemento no arquivo, ou a chave dele se é novo; null quando não dá para editar. */
+  /** If not, position of the element in the file, or its key if it is new; null when it cannot be edited. */
   place?: number | string | null;
-  /** Os blocos em volta: `variant "list"`. */
+  /** The blocks around it: `variant "list"`. */
   block?: string;
-  /** O que está escrito, quando não é igual ao valor final. */
+  /** What is written, when it is not the same as the final value. */
   raw?: string;
-  /** As definições de variáveis que ele usa, em `Preview.variables`. */
+  /** The variable definitions that it uses, in `Preview.variables`. */
   uses?: number[];
 }
 
-/** Onde uma edição é gravada: no modelo, ou em um lugar de um arquivo. */
+/** Where an edit is written: in the model, or in a place of a file. */
 export type Target = { index: number } | { file: string; place: number | string } | { file: string; variable: number | string };
 
-/** Um bloco em que um elemento novo pode ficar. */
+/** A block in which a new element can go. */
 export interface Destination {
   file: string;
-  /** Posição do bloco no arquivo; o 0 do theme.xml é a parte principal, que está no modelo. */
+  /** Position of the block in the file; 0 of theme.xml is the main part, which is in the model. */
   container: number;
   block: string;
 }
 
 export const isMain = ({ file, container }: Destination) => file === THEME_FILE && container === 0;
 
-/** Um lugar do tema em que o elemento está definido. */
+/** A place of the theme that defines the element. */
 export interface Home {
   target: Target;
   label: string;
@@ -44,26 +44,26 @@ export interface Home {
 export interface ComposedElement extends Drawable {
   sources: Record<string, Source>;
   indices: number[];
-  /** Onde mais o elemento é definido, na ordem em que o ES-DE lê. */
+  /** Where else the element is defined, in the order in which ES-DE reads. */
   places?: Source[];
 }
 
 export interface Preview {
   options: Record<"variants" | "colorSchemes" | "systems", Array<{ name: string; displayName: string }>> &
     Record<"fontSizes" | "aspectRatios", string[]> &
-    // Os que o ES-DE aceita e o tema ainda não tem.
+    // Those that ES-DE accepts and the theme does not have yet.
     Partial<Record<"unusedFontSizes" | "unusedAspectRatios", string[]>>;
   selected: PreviewOptions;
   reference: [number, number];
   views: Record<ViewName, ComposedElement[]>;
   systemEntries: SystemEntry[];
-  /** Texto dos includes. */
+  /** Text of the includes. */
   files?: Record<string, string>;
-  /** Os blocos que valem para as opções escolhidas. */
+  /** The blocks that apply to the chosen options. */
   destinations?: Destination[];
-  /** Os outros blocos dos mesmos arquivos, como os de outra variante. */
+  /** The other blocks of the same files, such as those of another variant. */
   otherDestinations?: Destination[];
-  /** Todas as definições de variáveis lidas, e a que vale no fim para cada nome. */
+  /** All variable definitions read, and the one that counts at the end for each name. */
   variables?: VariableDefinition[];
   currentVariables?: number[];
   warnings: string[];
@@ -79,21 +79,21 @@ export interface PreviewOptions {
 
 export interface Item {
   id: string;
-  /** Para desenhar: valores finais, com os padrões do schema. */
+  /** To draw: final values, with the defaults of the schema. */
   element: Drawable;
-  /** Para o painel: os valores como estão no arquivo. */
+  /** For the panel: the values as they are in the file. */
   edited: ThemeElement;
   indices: number[];
-  /** Os lugares em que ele é definido, na ordem em que o ES-DE lê; vazio no modo "Só o theme.xml". */
+  /** The places that define it, in the order in which ES-DE reads; empty in the "Only theme.xml" mode. */
   locations: string[];
-  /** Onde o elemento começa, se ele não está no modelo. */
+  /** Where the element starts, if it is not in the model. */
   place: Source | null;
   sources: Record<string, Source>;
-  /** De onde ele pode ser removido; vazio enquanto não dá para saber. */
+  /** Where it can be removed from; empty while this is not known. */
   homes: Home[];
 }
 
-/** Os elementos do fundo para a frente. Um empate fica na ordem do tema. */
+/** The elements from back to front. A tie keeps the order of the theme. */
 export function drawOrder(items: Item[], schema: Schema): Item[] {
   const zIndexOf = ({ element }: Item) =>
     (element.properties.zIndex as number) ?? schema.elements[element.type]?.defaultZIndex ?? 0;
@@ -103,24 +103,24 @@ export function drawOrder(items: Item[], schema: Schema): Item[] {
 const targetOf = ({ index, file, place }: Source): Target | null =>
   index != null ? { index } : place != null ? { file, place } : null;
 
-/** De onde vem o valor; uma propriedade que ninguém definiu vai para o elemento do theme.xml, ou para o primeiro lugar. */
+/** Where the value comes from; a property that nobody defined goes to the element of theme.xml, or to the first place. */
 function sourceOf(item: Item, property: string): Source | null {
   if (item.sources[property]) return item.sources[property];
   if (item.indices.length) return { file: THEME_FILE, index: item.indices[item.indices.length - 1] };
   return item.place;
 }
 
-/** O que uma edição altera; null enquanto não dá para saber. */
+/** What an edit changes; null while this is not known. */
 export function editTarget(item: Item, property: string): Target | null {
   const source = sourceOf(item, property);
   return source && targetOf(source);
 }
 
-/** Por que uma propriedade não pode ser editada; undefined quando pode. */
+/** Why a property cannot be edited; undefined when it can. */
 export function lockReason(item: Item, property: string): string | undefined {
   if (editTarget(item, property)) return undefined;
   const file = item.sources[property]?.file;
-  return file ? `O editor não consegue gravar em ${file}.` : "O preview está sendo atualizado.";
+  return file ? `The editor cannot write to ${file}.` : "The preview is being updated.";
 }
 
 export interface Origin {
@@ -128,17 +128,17 @@ export interface Origin {
   detail: string;
 }
 
-/** Onde a edição é gravada, quando não é em uma <view> direta do theme.xml. */
+/** Where the edit is written, when it is not in a direct <view> of theme.xml. */
 export function originOf(item: Item, property: string): Origin | undefined {
   const source = sourceOf(item, property);
   if (!source || source.index !== null || source.place == null) return undefined;
   const { raw } = source;
   const label = locationOf(source);
   const detail = [
-    `${item.sources[property] ? "Está" : "Vai ser gravado"} em ${label}.`,
-    "A mudança vale para tudo o que usa este trecho, como outros sistemas ou variantes.",
+    `${item.sources[property] ? "It is" : "It will be written"} in ${label}.`,
+    "The change applies to all that use this piece, such as other systems or variants.",
   ];
-  if (raw?.includes("${")) detail.push(`No arquivo: ${raw}.`);
+  if (raw?.includes("${")) detail.push(`In the file: ${raw}.`);
   return { label, detail: detail.join(" ") };
 }
 
@@ -151,7 +151,7 @@ function withDefaults(element: Drawable, schema: Schema): Drawable {
   return { ...element, properties };
 }
 
-/** Um campo de texto ou de cor mostra o que está escrito; os outros, o valor final. */
+/** A text or color field shows what is written; the others, the final value. */
 const isText = ({ type }: PropertyDef) => type === "STRING" || type === "PATH" || type === "COLOR";
 
 export function fileItems(model: ThemeModel, view: ViewName, schema: Schema, variables: Record<string, string>): Item[] {
@@ -161,14 +161,14 @@ export function fileItems(model: ThemeModel, view: ViewName, schema: Schema, var
     for (const [name, value] of Object.entries(element.properties)) {
       const definition = definitions.get(name);
       const text = typeof value === "string" ? resolveVariable(value, variables) : undefined;
-      // Sem o valor da variável, um número fica com o padrão do ES-DE.
+      // Without the value of the variable, a number has the default of ES-DE.
       if (text !== undefined && definition && !isText(definition)) properties[name] = text.includes("${") ? undefined : fromText(text, definition);
       else properties[name] = text ?? value;
     }
     return {
       id: String(index),
       element: withDefaults({ ...element, properties }, schema),
-      // Um campo de número não mostra `${tamanho}`: fica o valor dela.
+      // A number field does not show `${size}`: it has the value of the variable.
       edited: {
         ...element,
         properties: Object.fromEntries(
@@ -191,9 +191,9 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
 const names = (elements: ThemeElement[]) => elements.map(({ type, name }) => `${type} ${name}`).join("\n");
 
 /**
- * *base* é o modelo de que o preview foi feito. Enquanto o próximo não chega,
- * as edições feitas depois aparecem por cima. Se elementos entraram ou saíram,
- * as posições já não valem: nada é editável até o próximo.
+ * *base* is the model that the preview was made from. Until the next one arrives,
+ * the edits made later appear on top. If elements came in or left, the positions
+ * are no longer valid: nothing can be edited until the next one.
  */
 export function composedItems(
   preview: Preview,
@@ -204,7 +204,7 @@ export function composedItems(
 ): Item[] {
   const elements = model.views[view];
   const stale = names(elements) !== names(base.views[view]) || model.source !== base.source;
-  // O mesmo para um include que mudou no disco desde a edição.
+  // The same for an include that changed on the disk after the edit.
   const isKnown = (file: string) =>
     file === THEME_FILE || (model.files?.[file]?.source ?? preview.files?.[file]) === preview.files?.[file];
   const place = (source: Source): Source =>
@@ -220,7 +220,7 @@ export function composedItems(
       const isText = typeof composed.properties[name] === "string";
       if (source.index === null && source.raw !== undefined && isText) raw[name] = source.raw;
     }
-    // Uma variável editada depois do preview muda todos os valores que a usam.
+    // A variable edited after the preview changes all the values that use it.
     for (const definition of schema.elements[composed.type]?.properties ?? []) {
       const { name } = definition;
       const [variable] = sources[name] ? chainOf(sources[name], variables) : [];
@@ -233,7 +233,7 @@ export function composedItems(
     const textual = new Set(schema.elements[composed.type]?.properties.filter(isText).map(({ name }) => name));
     const show = (name: string, value: unknown) => {
       if (typeof value !== "string" || textual.has(name)) raw[name] = value;
-      // Uma referência só o backend resolve: fica o valor anterior.
+      // Only the backend resolves a reference: the previous value stays.
       if (!(typeof value === "string" && value.includes("${"))) properties[name] = value;
     };
     for (const where of places.map(place)) {
@@ -258,7 +258,7 @@ export function composedItems(
             sources[name] = { file: THEME_FILE, index };
             show(name, value);
           } else if (textual.has(name)) {
-            // Um número que é variável fica com o valor final.
+            // A number that is a variable has the final value.
             raw[name] = value;
           }
         }
@@ -286,8 +286,8 @@ export function composedItems(
 export const sameTarget = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * O que mais sai do tema com estes lugares: `<view name="system, gamelist">` e
- * `name="a, b"` são um trecho só para vários elementos.
+ * What else leaves the theme with these places: `<view name="system, gamelist">` and
+ * `name="a, b"` are one piece of text for more than one element.
  */
 export function alsoRemoved(preview: Preview, view: ViewName, removed: Item[], targets: Target[]): string[] {
   const gone = new Set(removed.map(({ id }) => `${view} ${id}`));

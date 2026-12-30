@@ -1,4 +1,4 @@
-"""Criar uma variável e usá-la, sem deixar o tema sem valor em nenhuma opção."""
+"""Create a variable and use it, without leaving the theme without a value in any option."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,7 +16,7 @@ CAPABILITIES = """<themeCapabilities>
   <fontSize>medium</fontSize><fontSize>large</fontSize>
 </themeCapabilities>"""
 THEME = """<theme>
-  <!-- autor -->
+  <!-- author -->
   <include>./colors.xml</include>
   <view name="gamelist">
     <text name="t"><color>FF0000</color><fontSize>0.1</fontSize></text>
@@ -64,7 +64,7 @@ def test_a_variable_for_the_whole_theme_goes_to_the_start_and_nothing_else_chang
         "<theme>", "<theme>\n  <variables>\n    <accent>00FF00</accent>\n  </variables>", 1
     ).replace("<color>FF0000</color>", "<color>${accent}</color>")
     assert [shown(result, colorScheme=scheme) for scheme in ("dark", "blue")] == ["00FF00", "00FF00"]
-    # A segunda entra no mesmo bloco.
+    # The second one goes into the same block.
     again = create_variable(result, {}, "other", "x", "theme")["model"]
     assert written(again).count("<variables>") == 1
 
@@ -82,7 +82,7 @@ def test_a_theme_without_blocks(model, source, tmp_path):
 
 def test_each_color_scheme_can_have_its_value(model):
     result = create_variable(model, {}, "accent", "00FF00", "colorScheme", link())["model"]
-    # Um bloco para cada esquema, com os de menos nomes primeiro; todos têm valor, então o theme.xml não precisa.
+    # One block for each scheme, those with fewer names first; all have a value, so theme.xml does not need one.
     assert "<variables>" not in written(result)
     assert written(result, "colors.xml") == COLORS.replace(
         "<main>111111</main>", "<main>111111</main><accent>00FF00</accent>"
@@ -90,7 +90,7 @@ def test_each_color_scheme_can_have_its_value(model):
         '<colorScheme name="blue"/>',
         '<colorScheme name="blue">\n    <variables>\n      <accent>00FF00</accent>\n    </variables>\n  </colorScheme>')
 
-    # Uma variável nova se edita pela chave dela, antes de salvar.
+    # A new variable is edited by its key, before it is saved.
     preview = preview_theme(result, {"colorScheme": "blue"})
     [variable] = [each for each in preview["variables"] if each["name"] == "accent"]
     assert set(variable) == {"name", "value", "raw", "uses", "file", "place", "block"}
@@ -122,9 +122,9 @@ def test_a_variable_that_already_exists_can_be_used(model):
 
 
 @pytest.mark.parametrize("name, cause", [
-    ("only", "o esquema de cores light, o esquema de cores blue"),      # o ES-DE recusaria o tema nos dois
-    ("none", "as opções escolhidas agora"),
-    ("word", "não tem valor"),
+    ("only", "the color scheme light, the color scheme blue"),      # ES-DE would reject the theme in both
+    ("none", "the options chosen now"),
+    ("word", "has no value"),
 ])
 def test_a_variable_without_a_value_in_some_option_is_refused(model, name, cause):
     with pytest.raises(ChangeError, match=cause):
@@ -132,16 +132,16 @@ def test_a_variable_without_a_value_in_some_option_is_refused(model, name, cause
 
 
 def test_a_value_of_the_wrong_type_is_refused(model):
-    with pytest.raises(ChangeError, match="não é uma cor"):
+    with pytest.raises(ChangeError, match="is not a color"):
         create_variable(model, {}, "accent", "abc", "theme", link())
-    with pytest.raises(ChangeError, match="fora da faixa"):
+    with pytest.raises(ChangeError, match="outside the range"):
         create_variable(model, {}, "accent", "9", "theme", link("fontSize"))
 
 
 def test_a_value_that_uses_a_variable_that_does_not_exist_yet_is_refused(model):
-    with pytest.raises(ChangeError, match="outra que o valor dela usa"):
+    with pytest.raises(ChangeError, match="another one that its value uses"):
         create_variable(model, {}, "path", "./${main}/x.png", "theme")
-    # No bloco do esquema, `main` já foi lida; `system.theme` existe sempre.
+    # In the block of the scheme, `main` was already read; `system.theme` always exists.
     model["files"] = {}
     assert create_variable(model, {}, "path", "./${system.theme}/x.png", "theme")
 
@@ -156,7 +156,7 @@ def test_a_variable_only_for_some_systems_is_refused(model, tmp_path):
     (tmp_path / "snes.xml").write_bytes("<theme><variables><mine>00FF00</mine></variables></theme>".encode())
     (tmp_path / "theme.xml").write_bytes(THEME.replace("./colors.xml", "./${system.theme}.xml").encode())
     model = open_theme(str(tmp_path))["model"]
-    with pytest.raises(ChangeError, match="o sistema 3do"):
+    with pytest.raises(ChangeError, match="the system 3do"):
         use_variable(model, {}, "mine", link())
 
 
@@ -175,7 +175,7 @@ def test_the_api(model):
 
 
 def test_only_the_blocks_at_the_start_of_a_file_get_the_variable(model, tmp_path):
-    """Um bloco dentro de uma variante é lido depois; `<fontSize>` em um elemento é uma propriedade."""
+    """A block inside a variant is read later; `<fontSize>` in an element is a property."""
     theme = THEME.replace("</theme>", '<fontSize name="medium, large"><variables><x>1</x></variables></fontSize></theme>')
     theme = theme.replace('<variant name="grid">', '<variant name="grid"><fontSize name="large"/>')
     (tmp_path / "theme.xml").write_bytes(theme.encode())
@@ -185,7 +185,7 @@ def test_only_the_blocks_at_the_start_of_a_file_get_the_variable(model, tmp_path
 
 
 def test_the_place_of_a_new_variable_does_not_count_the_font_size_property(model):
-    # Posições: 0 é o tema; 1, a variante. O <fontSize> do elemento não conta.
+    # Positions: 0 is the theme; 1, the variant. The <fontSize> of the element does not count.
     model["files"] = {"theme.xml": {"edits": {}, "newVariables": {"new1": {"container": 1, "name": "a", "text": "1"}}}}
     assert '<variant name="grid"><variables>' in "".join(line.strip() for line in written(model).splitlines())
 
@@ -199,5 +199,5 @@ def test_a_variant_that_reads_the_property_before_the_variable_is_refused(model,
              f'<variant name="list">{first.replace("${mine}", "FF0000")}</variant></theme>')
     (tmp_path / "theme.xml").write_bytes(theme.encode())
     model = open_theme(str(tmp_path))["model"]
-    with pytest.raises(ChangeError, match="a variante grid"):
+    with pytest.raises(ChangeError, match="the variant grid"):
         use_variable(model, {"variant": "list"}, "mine", link(file="theme.xml", place=0))

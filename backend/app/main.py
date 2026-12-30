@@ -1,14 +1,14 @@
 """
-API do editor de temas ES-DE.
+API of the ES-DE theme editor.
 
-Endpoints (escopo item 1):
-  GET  /schema        -> schema declarativo dos elementos suportados (para o frontend
-                          construir o inspetor de propriedades dinamicamente)
-  POST /theme/parse    -> recebe theme.xml, devolve modelo interno (JSON)
-  POST /theme/serialize -> recebe modelo interno (JSON), devolve theme.xml
-  /folders, /folder/... -> pasta do tema no disco (theme_folder.py)
+Endpoints:
+  GET  /schema        -> declarative schema of the supported elements (the frontend
+                          builds the property inspector from it)
+  POST /theme/parse    -> takes theme.xml, returns the internal model (JSON)
+  POST /theme/serialize -> takes the internal model (JSON), returns theme.xml
+  /folders, /folder/... -> theme folder on the disk (theme_folder.py)
 
-Se o frontend já foi construído (npm run build), entrega também a página.
+If the frontend is built (npm run build), it also serves the page.
 """
 
 import logging
@@ -48,33 +48,33 @@ DEV_SERVER = "http://localhost:5173"
 app = FastAPI(title="ES-DE Theme Editor API", version="0.1.0")
 
 
-# Registrado antes do CORS para ficar por dentro dele: o tratamento padrão de
-# erro responde sem os cabeçalhos, e o navegador esconde a resposta da página.
+# Registered before CORS, to be inside it: the default error handling
+# responds without the headers, and the browser hides the response from the page.
 @app.middleware("http")
 async def guard_request(request: Request, call_next):
-    # O CORS só impede um site de LER a resposta; o pedido seria executado, e
-    # este programa grava arquivos. Por isso, pedido de outro site é recusado.
+    # CORS only prevents a site from READING the response; the request would still
+    # run, and this program writes files. So a request from another site is refused.
     origin = request.headers.get("origin")
     if origin and origin not in (DEV_SERVER, f"http://{request.headers.get('host')}"):
-        return JSONResponse({"detail": "Pedido de outro site recusado."}, status_code=403)
+        return JSONResponse({"detail": "Request from another site refused."}, status_code=403)
     try:
         return await call_next(request)
     except Exception:
-        logging.getLogger("uvicorn.error").exception("erro em %s", request.url.path)
+        logging.getLogger("uvicorn.error").exception("error in %s", request.url.path)
         return JSONResponse(
-            {"detail": "Erro interno do backend. A causa está no terminal do backend."}, status_code=500
+            {"detail": "Internal error in the backend. The cause is in the backend terminal."}, status_code=500
         )
 
 
-# CORS liberado para o dev server do frontend (Vite, porta padrão 5173).
-# Restringir antes de qualquer deploy além de uso local.
+# CORS is open to the dev server of the frontend (Vite, default port 5173).
+# Restrict it before any deployment beyond local use.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[DEV_SERVER],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-# Um site pode apontar o próprio nome para 127.0.0.1; o Host denuncia.
+# A site can point its own name to 127.0.0.1; the Host header gives it away.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 
@@ -154,7 +154,7 @@ class PreviewRequest(BaseModel):
 
 class SaveRequest(BaseModel):
     model: dict
-    revisions: dict[str, str] = {}      # caminho no tema -> versão
+    revisions: dict[str, str] = {}      # path in the theme -> version
     force: bool = False
 
 
@@ -307,15 +307,15 @@ def get_font(folder: str, path: str):
 
 def _theme_file(file: Path) -> FileResponse:
     return FileResponse(file, headers={
-        "Cache-Control": "no-cache",            # o arquivo pode mudar no disco
+        "Cache-Control": "no-cache",            # the file can change on the disk
         "X-Content-Type-Options": "nosniff",
-        # Um SVG de terceiros pode conter script; aberto direto, ele não roda.
+        # An SVG from a third party can contain a script; opened directly, it does not run.
         "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
     })
 
 
-# Por último: a página ocupa "/", e as rotas acima têm precedência.
-_bundle = getattr(sys, "_MEIPASS", None)        # pasta interna do executável
+# Last: the page takes "/", and the routes above have precedence.
+_bundle = getattr(sys, "_MEIPASS", None)        # internal folder of the executable
 PAGE = Path(_bundle) / "frontend" if _bundle else Path(__file__).parents[2] / "frontend" / "dist"
 if PAGE.is_dir():
     app.mount("/", StaticFiles(directory=PAGE, html=True), name="page")

@@ -1,4 +1,4 @@
-// Imagens como o ES-DE as desenha (ImageComponent.cpp).
+// Images as ES-DE draws them (ImageComponent.cpp).
 
 import { css, parseColor } from "./color";
 
@@ -14,16 +14,16 @@ export interface ImageStyle {
   cornerRadius?: number; // pixels
   flipHorizontal?: boolean;
   flipVertical?: boolean;
-  crop?: Pair; // cropPos; presente = recortar para preencher
+  crop?: Pair; // cropPos; present = crop to fill
   tile?: { size: Pair; right: boolean; bottom: boolean };
 }
 
-/** Tamanho original. Um SVG sem medidas tem naturalWidth 0 em alguns navegadores. */
+/** Original size. An SVG without dimensions has naturalWidth 0 in some browsers. */
 export function sourceSize(image: HTMLImageElement): Pair {
   return [image.naturalWidth || 1, image.naturalHeight || 1];
 }
 
-/** `size` com um eixo em zero: o outro sai da proporção da imagem. */
+/** `size` with one axis at zero: the other comes from the ratio of the image. */
 export function fitAxis([width, height]: Pair, [w, h]: Pair): Pair {
   if (!width && !height) return [w, h];
   if (!width) return [(height / h) * w, height];
@@ -31,7 +31,7 @@ export function fitAxis([width, height]: Pair, [w, h]: Pair): Pair {
   return [width, height];
 }
 
-/** `maxSize`: o maior tamanho que cabe, na proporção da imagem. */
+/** `maxSize`: the largest size that fits, in the ratio of the image. */
 export function fitInside([maxWidth, maxHeight]: Pair, [w, h]: Pair): Pair {
   const scale = Math.min(maxWidth / w, maxHeight / h);
   return [w * scale, h * scale];
@@ -71,8 +71,8 @@ export function drawImage(
     ctx.drawImage(image, x, y, width, height);
     return;
   }
-  // O resultado é feito à parte, já na escala da tela, e guardado: arrastar um
-  // elemento redesenha todos os outros.
+  // The result is made separately, at the scale of the screen, and kept: dragging
+  // one element draws all the others again.
   const { a, b } = ctx.getTransform();
   const scale = Math.min(4, Math.hypot(a, b) || 1);
   const key = JSON.stringify([idOf(image), width, height, scale, style]);
@@ -131,7 +131,7 @@ function render(
   return canvas;
 }
 
-/** Multiplica cada ponto pela cor, sem pintar o que é transparente. */
+/** Multiplies each pixel by the color, without painting what is transparent. */
 function tint(ctx: CanvasRenderingContext2D, width: number, height: number, style: ImageStyle) {
   const start = parseColor(style.color ?? "FFFFFFFF");
   const end = style.colorEnd ? parseColor(style.colorEnd) : start;
@@ -169,8 +169,8 @@ function drawTiles(
   height: number,
   { size: [w, h], right, bottom }: NonNullable<ImageStyle["tile"]>
 ) {
-  // Imagens de 1 ponto cobririam a tela com milhões de cópias: estica-se uma
-  // só, que dá o mesmo desenho.
+  // Images of 1 pixel would cover the screen with millions of copies: one is
+  // stretched, which gives the same drawing.
   if (sourceSize(image)[0] === 1 && sourceSize(image)[1] === 1) {
     ctx.drawImage(image, 0, 0, width, height);
     return;

@@ -17,7 +17,7 @@ const define = (name: string, raw: string, value: string, uses: number[], place:
   name, raw, value, uses, place, file: "colors.xml", block: 'colorScheme "dark"',
 });
 const source = (raw: string, uses: number[]) => ({ file: "theme.xml", index: null, place: 0, raw, uses });
-// main -> title; title e main são usadas; spot é um par; mix junta duas.
+// main -> title; title and main are used; spot is a pair; mix joins two.
 const PREVIEW = {
   files: { "colors.xml": "<theme/>" },
   variables: [
@@ -47,15 +47,15 @@ const withVariables = (variables: Record<string, string>, text = "<theme/>"): Th
 });
 const names = (list: Array<{ name: string }>) => list.map(({ name }) => name);
 
-describe("variáveis do tema", () => {
-  it("a cadeia vai da variável mais próxima à mais distante, só para um valor que é uma variável inteira", () => {
+describe("variables of the theme", () => {
+  it("the chain goes from the nearest variable to the farthest, only for a value that is one whole variable", () => {
     const variables = variablesOf(PREVIEW, BASE, BASE);
     expect(names(chainOf(source("${title}", [1]), variables))).toEqual(["title", "main"]);
     expect(chainOf(source("./${main}/${title}.png", [0, 1]), variables)).toEqual([]);
     expect(chainOf(source("${system.name}", []), variables)).toEqual([]);
   });
 
-  it("um texto livre se edita como está escrito", () => {
+  it("a free text is edited as it is written", () => {
     const variables = variablesOf(PREVIEW, BASE, BASE);
     const [item] = composedItems(PREVIEW, BASE, BASE, "gamelist", SCHEMA);
     const linked = (name: string) => names(linkedVariables(item, PROPS.find((p) => p.name === name), variables));
@@ -65,30 +65,30 @@ describe("variáveis do tema", () => {
     expect(names(linkedVariables(item, prop("text", "STRING", ["x"]), variables))).toEqual(["main"]);
   });
 
-  it("conta os usos diretos e por outra variável, uma vez por valor", () => {
+  it("counts the direct uses and those through another variable, once for each value", () => {
     expect(countUses(PREVIEW)).toEqual([3, 2, 1]);
   });
 
-  it("uma edição aparece em tudo o que usa a variável, antes do próximo preview", () => {
+  it("an edit appears in all that uses the variable, before the next preview", () => {
     const model = withVariables({ 0: "0000FF", 2: "0.5 0.6" });
     const [main, title] = variablesOf(PREVIEW, BASE, model);
     expect([main.value, title.value, title.raw]).toEqual(["0000FF", "0000FF", "${main}"]);
     const [item] = composedItems(PREVIEW, BASE, model, "gamelist", SCHEMA);
     expect(item.element.properties).toMatchObject({ color: "0000FF", pos: [0.5, 0.6], text: "0000FF" });
     expect(item.edited.properties).toMatchObject({ color: "${title}", pos: [0.5, 0.6] });
-    // O preview já mostra a edição: nada mais a sobrepor.
+    // The preview already shows the edit: nothing more to put on top.
     expect(variablesOf(PREVIEW, model, model)[0].changed).toBe(false);
   });
 
-  it("não edita se o arquivo ou o theme.xml não é mais o do preview", () => {
+  it("does not edit if the file or theme.xml is not that of the preview any more", () => {
     const places = (model: ThemeModel) => variablesOf(PREVIEW, BASE, model).map(({ place }) => place);
     expect(places(BASE)).toEqual([0, 1, 2]);
-    expect(places(withVariables({ 0: "0000FF" }, "<outro/>"))).toEqual([null, null, null]);
+    expect(places(withVariables({ 0: "0000FF" }, "<other/>"))).toEqual([null, null, null]);
     expect(places({ ...BASE, source: "b" })).toEqual([null, null, null]);
   });
 });
 
-it("texto e valor se convertem nos dois sentidos", () => {
+it("text and value convert in both directions", () => {
   expect([toText([0.1, 0.25]), toText(0.1 + 0.2), toText(true), toText("a")]).toEqual(["0.10000 0.25000", "0.3", "true", "a"]);
   const [, pair] = PROPS;
   expect([fromText("0.1  0.25", pair), fromText("0.1", pair), fromText("x y", pair)]).toEqual([[0.1, 0.25], undefined, undefined]);
@@ -97,15 +97,15 @@ it("texto e valor se convertem nos dois sentidos", () => {
   expect(fromText("a.png", prop("p", "PATH"))).toBeUndefined();
 });
 
-it("escolher uma cor mantém a transparência", () => {
+it("the choice of a color keeps the transparency", () => {
   expect([pickColor("#00ff00", "FF000080"), pickColor("#00ff00", "FF0000"), pickColor("#00ff00", "${x}")]).toEqual([
     "00FF0080", "00FF00", "00FF00FF",
   ]);
   expect([isColor("FF00"), isColor("FF0000"), isColor("0.5 0.5")]).toEqual([false, true, false]);
 });
 
-describe("variáveis novas", () => {
-  it("só oferece as que servem para a propriedade", () => {
+describe("new variables", () => {
+  it("offers only those that are correct for the property", () => {
     const cases: Array<[string, PropertyDef, boolean]> = [
       ["FF0000", prop("c", "COLOR"), true],
       ["abc", prop("c", "COLOR"), false],
@@ -122,13 +122,13 @@ describe("variáveis novas", () => {
     for (const [text, definition, expected] of cases) expect([text, fits(text, definition)]).toEqual([text, expected]);
   });
 
-  it("começa com o valor final, mas um caminho fica como está escrito", () => {
+  it("starts with the final value, but a path stays as it is written", () => {
     const [item] = composedItems(PREVIEW, BASE, BASE, "gamelist", SCHEMA);
     const text = (name: string) => textForVariable(item, PROPS.find((each) => each.name === name)!);
     expect([text("color"), text("pos"), text("path")]).toEqual(["FF0000", "0.10000 0.20000", "./${main}/${title}.png"]);
   });
 
-  it("se editam pela chave, antes de salvar", () => {
+  it("are edited by their key, before a save", () => {
     const preview = {
       ...PREVIEW, variables: [{ ...PREVIEW.variables![0], place: "new1" }, ...PREVIEW.variables!.slice(1)],
     };
@@ -141,7 +141,7 @@ describe("variáveis novas", () => {
   });
 });
 
-it("um número ou par que é variável aparece com o valor dela, ou com o padrão", () => {
+it("a number or pair that is a variable appears with its value, or with the default", () => {
   const model: ThemeModel = {
     ...BASE,
     views: { system: [], gamelist: [{ type: "text", name: "a", properties: { pos: "${spot}", color: "${main}" } }] },

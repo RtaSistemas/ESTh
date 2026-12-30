@@ -93,7 +93,7 @@ frontend/src/
 ├── components/ElementList.tsx  lista de elementos, da frente para o fundo
 ├── components/Viewport.tsx     zoom, rolagem e barra da grade
 ├── components/DraftInput.tsx   campo que guarda o texto incompleto
-├── components/Menu.tsx         menu Arquivo
+├── components/Menu.tsx         menu File
 ├── components/Icon.tsx         ícones SVG (nunca emoji ou letra no lugar de ícone)
 ├── components/AddDialog.tsx    tipo e destino de um elemento novo
 ├── components/DestinationList.tsx  lista de lugares do tema
@@ -207,6 +207,9 @@ frontend/src/
 - Elementos são desenhados no canvas **ordenados por `zIndex`**, não pela
   ordem do array do modelo (bug já corrigido uma vez — não reintroduzir).
 
+- **O programa é todo em inglês simples**: tela, mensagens, comentários, testes e
+  README. `test_docs.py` acusa português no código. Só este arquivo e os commits
+  são em português.
 - **Aparência**: cores, raios e fontes só pelas variáveis do topo de
   `styles.css`. A interface é neutra e o azul marca só ação e seleção, para não
   competir com o tema editado. Mudou a tela: olhe capturas de mais de um tema.

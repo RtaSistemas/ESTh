@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
 
-// Os testes abrem o editor de verdade: backend + frontend, nas portas que o
-// CORS do backend e o api.ts exigem.
+// The tests open the real editor: backend + frontend, on the ports that the
+// CORS of the backend and api.ts need.
 const venv = ["../backend/.venv/bin/python", "../backend/.venv/Scripts/python.exe"].find((p) =>
   existsSync(new URL(p, import.meta.url))
 );
@@ -12,20 +12,20 @@ export default defineConfig({
   testDir: "./e2e",
   timeout: 20_000,
   forbidOnly: !!process.env.CI,
-  // Sem repetição automática: um teste que só passa na segunda vez esconde um defeito.
+  // No automatic retry: a test that passes only the second time hides a defect.
   retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: "http://localhost:5173",
-    // Nesta janela a tela do ES-DE cabe com 50%: um pixel do mouse são dois dela.
+    // In this window the ES-DE screen fits at 50%: one mouse pixel is two of its pixels.
     viewport: { width: 1582, height: 1000 },
-    // 1 pixel de tela = 1 pixel do canvas: os testes leem cores do canvas.
+    // 1 screen pixel = 1 canvas pixel: the tests read colors of the canvas.
     deviceScaleFactor: 1,
     actionTimeout: 5_000,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  // Nunca reaproveita um servidor aberto: ele pode estar com código antigo.
+  // Never reuses an open server: it can have old code.
   webServer: [
     {
       command: `"${python}" -m uvicorn app.main:app --port 8000`,

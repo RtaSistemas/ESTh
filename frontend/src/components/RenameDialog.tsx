@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 interface RenameDialogProps {
   name: string;
-  /** Devolve a causa quando o nome não serve. */
+  /** Returns the cause when the name is not correct. */
   onRename: (name: string) => Promise<string | null>;
   onClose: () => void;
 }
@@ -23,12 +23,12 @@ export function RenameDialog({ name, onRename, onClose }: RenameDialogProps) {
 
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby="rename-title" onClose={onClose}>
-      <h2 id="rename-title">Mudar o nome de {name}</h2>
-      <p>O nome muda em todo o tema, também nas variantes e nos arquivos que não estão na tela agora.</p>
+      <h2 id="rename-title">Rename {name}</h2>
+      <p>The name changes in the whole theme, also in the variants and files that are not on the screen now.</p>
       <form onSubmit={submit}>
         <input
           className="text-input"
-          aria-label="Nome novo"
+          aria-label="New name"
           autoFocus
           value={text}
           onFocus={(e) => e.target.select()}
@@ -41,10 +41,10 @@ export function RenameDialog({ name, onRename, onClose }: RenameDialogProps) {
         )}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={() => dialog.current?.close()}>
-            Cancelar
+            Cancel
           </button>
           <button className="btn btn-primary" disabled={busy || !text.trim() || text.trim() === name}>
-            Mudar o nome
+            Rename
           </button>
         </div>
       </form>

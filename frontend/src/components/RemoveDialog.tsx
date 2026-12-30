@@ -10,13 +10,13 @@ interface RemoveDialogProps {
   onClose: () => void;
 }
 
-/** De que lugares tirar um elemento que não está só na parte principal do theme.xml. */
+/** Which places to remove an element from, when it is not only in the main part of theme.xml. */
 export function RemoveDialog({ items, preview, view, onRemove, onClose }: RemoveDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   const [kept, setKept] = useState<string[]>([]);
 
-  // Dois blocos do mesmo arquivo podem ter o mesmo título: ficam em uma linha.
+  // Two blocks of the same file can have the same title: they are one line.
   const places = new Map<string, { label: string; name: string; targets: Target[] }>();
   for (const { element, homes } of items) {
     for (const { target, label } of homes) {
@@ -29,7 +29,7 @@ export function RemoveDialog({ items, preview, view, onRemove, onClose }: Remove
   const targets: Target[] = [];
   for (const [key, place] of places) {
     if (kept.includes(key)) continue;
-    // `name="a, b"` é um trecho só para dois elementos.
+    // `name="a, b"` is one piece of text for two elements.
     for (const target of place.targets) if (!targets.some((each) => sameTarget(each, target))) targets.push(target);
   }
   const others = alsoRemoved(preview, view, items, targets);
@@ -37,11 +37,11 @@ export function RemoveDialog({ items, preview, view, onRemove, onClose }: Remove
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby="remove-title" onClose={onClose}>
       <h2 id="remove-title">
-        {items.length === 1 ? `Remover ${items[0].element.name}?` : `Remover ${items.length} elementos?`}
+        {items.length === 1 ? `Remove ${items[0].element.name}?` : `Remove ${items.length} elements?`}
       </h2>
       <p>
-        O tema o define nestes lugares. Outras variantes, telas ou sistemas que usam o mesmo trecho também mudam. Desfazer
-        traz tudo de volta.
+        The theme defines it in these places. Other variants, screens or systems that use the same part also change. Undo
+        puts all of it back.
       </p>
       <div className="destination-list">
         {[...places].map(([key, { label, name, targets: here }]) => (
@@ -54,7 +54,7 @@ export function RemoveDialog({ items, preview, view, onRemove, onClose }: Remove
             <span>
               <strong>{label}</strong>
               <small>
-                {[items.length > 1 && name, here.length > 1 && `${here.length} trechos`].filter(Boolean).join(", ")}
+                {[items.length > 1 && name, here.length > 1 && `${here.length} parts`].filter(Boolean).join(", ")}
               </small>
             </span>
           </label>
@@ -62,15 +62,15 @@ export function RemoveDialog({ items, preview, view, onRemove, onClose }: Remove
       </div>
       {others.length > 0 && (
         <p className="dialog-warning" role="alert">
-          O mesmo trecho define outros elementos, que também saem: {others.join(", ")}.
+          The same part defines other elements, which also leave: {others.join(", ")}.
         </p>
       )}
       <div className="dialog-actions">
         <button className="btn" onClick={() => dialog.current?.close()}>
-          Cancelar
+          Cancel
         </button>
         <button className="btn btn-danger" disabled={targets.length === 0} onClick={() => onRemove(targets)}>
-          Remover
+          Remove
         </button>
       </div>
     </dialog>

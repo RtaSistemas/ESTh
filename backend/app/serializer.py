@@ -1,13 +1,13 @@
 """
-Serializer: modelo interno -> theme.xml (ES-DE).
+Serializer: internal model -> theme.xml (ES-DE).
 
-- Tema importado (o modelo tem `source`): altera só o que foi editado no
-  texto original (source_patch.py) e confere o resultado antes de devolver.
-- Tema criado no editor: gera o XML inteiro, indentado.
-- Outro arquivo do tema (`serialize_file`): também só as mudanças, pela posição
-  de cada elemento, variável ou bloco no original.
+- Imported theme (the model has `source`): changes only what was edited in the
+  original text (source_patch.py) and checks the result before it returns it.
+- Theme created in the editor: makes the complete XML, indented.
+- Another theme file (`serialize_file`): also only the changes, by the position of
+  each element, variable or block in the original.
 
-Um valor inválido impede a gravação e a mensagem diz qual é.
+An invalid value prevents the write, and the message tells which one it is.
 """
 
 import re
@@ -35,7 +35,7 @@ from .xml_input import (
 
 _BOM = "\ufeff"
 _VARIABLE_NAME = re.compile(r"(?!xml)[A-Za-z_][\w.-]*", re.ASCII | re.IGNORECASE)
-Ids = tuple[list[int | str], list[int | str]]       # dos elementos e das variáveis
+Ids = tuple[list[int | str], list[int | str]]       # of the elements and of the variables
 
 
 class ThemeSerializeError(Exception):
@@ -44,14 +44,14 @@ class ThemeSerializeError(Exception):
 
 @dataclass
 class _FileChanges:
-    """As mudanças de um arquivo fora do modelo, pelo `ref` de cada nó no original."""
+    """The changes of a file outside the model, by the `ref` of each node in the original."""
 
-    texts: dict[int, dict[str, str | None]]     # elemento -> propriedade -> texto; None = remover
+    texts: dict[int, dict[str, str | None]]     # element -> property -> text; None = remove
     variables: dict[int, str]
     removed: set[int]
-    # (chave, `ref` do bloco, view, tipo, nome, filhos)
+    # (key, `ref` of the block, view, type, name, children)
     added: list[tuple[str, int, str, str, str, list[Child]]]
-    # (chave, `ref` do bloco, nome, texto)
+    # (key, `ref` of the block, name, text)
     new_variables: list[tuple[str, int, str, str]]
 
     def __bool__(self) -> bool:
@@ -68,26 +68,26 @@ def serialize_theme(model: dict) -> bytes:
 def _check_structure(model: dict) -> None:
     views = model.get("views")
     if not isinstance(views, dict) or not all(isinstance(elements, list) for elements in views.values()):
-        raise ThemeSerializeError("o modelo não tem uma lista de elementos por view")
+        raise ThemeSerializeError("the model has no list of elements for each view")
     for elements in views.values():
         for element in elements:
             if not (isinstance(element, dict) and isinstance(element.get("name"), str)
                     and isinstance(element.get("properties"), dict)):
-                raise ThemeSerializeError("o modelo tem um elemento sem nome ou sem propriedades")
+                raise ThemeSerializeError("the model has an element without a name or without properties")
             if element.get("type") not in ELEMENTS:
-                raise ThemeSerializeError(f"tipo de elemento desconhecido: {element.get('type')!r}")
+                raise ThemeSerializeError(f"unknown element type: {element.get('type')!r}")
 
 
 def serialize_file(source: str, file: dict) -> bytes:
     """
-    O conteúdo de um include com as mudanças de *file*:
+    The content of an include with the changes of *file*:
 
-    - `names`: posição em `placed_elements` -> texto do atributo `name`;
-    - `edits`: posição em `placed_elements` -> propriedade -> valor;
-    - `variables`: posição em `variable_nodes` -> texto;
-    - `removed`: posições em `placed_elements`;
-    - `added`: chave -> elemento novo, com a posição do bloco em `view_containers`;
-    - `newVariables`: chave -> variável nova, com a posição do bloco em `variable_containers`.
+    - `names`: position in `placed_elements` -> text of the `name` attribute;
+    - `edits`: position in `placed_elements` -> property -> value;
+    - `variables`: position in `variable_nodes` -> text;
+    - `removed`: positions in `placed_elements`;
+    - `added`: key -> new element, with the position of the block in `view_containers`;
+    - `newVariables`: key -> new variable, with the position of the block in `variable_containers`.
     """
     source_bytes, root = _read_source(source)
     changes = _file_changes(root, file, is_theme=False)
@@ -102,8 +102,8 @@ def serialize_file(source: str, file: dict) -> bytes:
 
 def place_ids(source: str, file: dict, is_theme: bool) -> Ids:
     """
-    Quem é cada um dos `placed_elements` e dos `variable_nodes` do arquivo já com
-    as mudanças: a posição no original, ou a chave de um novo.
+    What each of the `placed_elements` and `variable_nodes` is in the file that already
+    has the changes: the position in the original, or the key of a new one.
     """
     _, root = _read_source(source)
     return _changed_tree(root, _file_changes(root, file, is_theme), is_theme)[1]
@@ -114,9 +114,9 @@ def _read_source(source: str):
         source_bytes = encode_source(source)
         root = parse_root(source_bytes)
     except (AttributeError, TypeError, LookupError, UnicodeError, XmlInputError) as exc:
-        raise ThemeSerializeError(f"o texto original não pode ser lido: {exc}") from exc
+        raise ThemeSerializeError(f"cannot read the original text: {exc}") from exc
     if root.tag != "theme":
-        raise ThemeSerializeError(f"a raiz é <{root.tag}>, e não <theme>")
+        raise ThemeSerializeError(f"the root is <{root.tag}>, not <theme>")
     return source_bytes, root
 
 
@@ -146,17 +146,17 @@ def _patch_file(patcher: SourcePatcher, changes: _FileChanges) -> None:
 
 def _file_changes(root, file: dict, is_theme: bool) -> _FileChanges:
     refs = {node: ref for ref, node in enumerate(root.iter("*"))}
-    # Vem de JSON: a posição que é chave de um objeto é texto.
+    # It comes from JSON: a position used as an object key is a text.
     placed = {str(position): node for position, node in enumerate(placed_elements(root, is_theme))}
     try:
         removed = {placed[str(position)] for position in file.get("removed") or []}
     except (KeyError, TypeError) as exc:
-        raise ThemeSerializeError("um elemento removido não corresponde ao arquivo") from exc
+        raise ThemeSerializeError("a removed element does not match the file") from exc
     texts = _placed_changes(refs, placed, file.get("edits") or {}, removed)
     for position, name in (file.get("names") or {}).items():
         node = placed.get(position)
         if node is None or not isinstance(name, str) or not split_names(name):
-            raise ThemeSerializeError(f"o nome do elemento {position} não corresponde ao arquivo")
+            raise ThemeSerializeError(f"the name of the element {position} does not match the file")
         if node not in removed and name != node.get("name", ""):
             texts.setdefault(refs[node], {})[NAME] = name
     return _FileChanges(
@@ -169,7 +169,7 @@ def _file_changes(root, file: dict, is_theme: bool) -> _FileChanges:
 
 
 def is_variable_name(name) -> bool:
-    """Um nome que serve de tag; `system.` é do ES-DE."""
+    """A name that is valid as a tag; `system.` belongs to ES-DE."""
     return isinstance(name, str) and bool(_VARIABLE_NAME.fullmatch(name)) and not name.startswith("system.")
 
 
@@ -180,24 +180,24 @@ def _new_variables(root, refs: dict, added: dict[str, dict]) -> list:
         try:
             container, name, text = refs[containers[variable["container"]]], variable["name"], variable["text"]
         except (KeyError, TypeError) as exc:
-            raise ThemeSerializeError(f"a variável nova {key} não tem um destino no arquivo") from exc
+            raise ThemeSerializeError(f"the new variable {key} has no destination in the file") from exc
         if not is_variable_name(name):
-            raise ThemeSerializeError(f"{name!r} não serve de nome para uma variável")
+            raise ThemeSerializeError(f"{name!r} is not a valid name for a variable")
         if not isinstance(text, str) or is_empty(text):
-            raise ThemeSerializeError(f"a variável {name} não pode ficar sem valor")
+            raise ThemeSerializeError(f"the variable {name} cannot be without a value")
         found.append((key, container, name, text.strip()))
     return found
 
 
 def _variable_changes(root, refs: dict, edits: dict[str, str]) -> dict[int, str]:
-    """`ref` da variável -> texto novo, só das que mudam."""
+    """`ref` of the variable -> new text, only of those that change."""
     nodes = {str(position): node for position, node in enumerate(variable_nodes(root))}
     changes = {}
     for position, text in edits.items():
         if (node := nodes.get(position)) is None or not isinstance(text, str):
-            raise ThemeSerializeError(f"a edição da variável {position} não corresponde ao arquivo")
+            raise ThemeSerializeError(f"the edit of the variable {position} does not match the file")
         if is_empty(text):
-            raise ThemeSerializeError(f"a variável {node.tag} não pode ficar sem valor")
+            raise ThemeSerializeError(f"the variable {node.tag} cannot be without a value")
         if text.strip() != (node.text or "").strip():
             changes[refs[node]] = text.strip()
     return changes
@@ -205,7 +205,7 @@ def _variable_changes(root, refs: dict, edits: dict[str, str]) -> dict[int, str]
 
 def _placed_changes(refs: dict, placed: dict[str, object], edits: dict[str, dict[str, object]],
                     removed: set) -> dict[int, dict[str, str | None]]:
-    """Só o que muda, e só nos elementos que ficam."""
+    """Only what changes, and only in the elements that stay."""
     changes = {}
     for position, properties in edits.items():
         try:
@@ -213,7 +213,7 @@ def _placed_changes(refs: dict, placed: dict[str, object], edits: dict[str, dict
             definitions = {p.name: p for p in ELEMENTS[node.tag].properties}
             element = {"type": node.tag, "name": node.get("name", ""), "properties": dict(properties)}
         except (KeyError, TypeError, ValueError) as exc:
-            raise ThemeSerializeError(f"a edição do elemento {position} não corresponde ao arquivo") from exc
+            raise ThemeSerializeError(f"the edit of the element {position} does not match the file") from exc
         if node in removed:
             continue
         _check_properties(element)
@@ -229,7 +229,7 @@ def _placed_changes(refs: dict, placed: dict[str, object], edits: dict[str, dict
 def _added_elements(root, refs: dict, added: dict[str, dict], is_theme: bool) -> list:
     containers = dict(enumerate(view_containers(root)))
     if is_theme:
-        del containers[0]       # a parte principal do theme.xml está em `views`
+        del containers[0]       # the main part of theme.xml is in `views`
     found = []
     for key, element in added.items():
         try:
@@ -237,16 +237,16 @@ def _added_elements(root, refs: dict, added: dict[str, dict], is_theme: bool) ->
             tag, name, view, properties = (element[field] for field in ("type", "name", "view", "properties"))
             fits = view in ELEMENTS[tag].views and split_names(name) and isinstance(properties, dict)
         except (KeyError, TypeError) as exc:
-            raise ThemeSerializeError(f"o elemento novo {key} não tem um destino no arquivo") from exc
+            raise ThemeSerializeError(f"the new element {key} has no destination in the file") from exc
         if not fits:
-            raise ThemeSerializeError(f"<{tag}> não pode ser criado na view {view}")
+            raise ThemeSerializeError(f"<{tag}> cannot be created in the view {view}")
         _check_properties(element)
         found.append((key, container, view, tag, name, _new_children(element)))
     return found
 
 
 def read_base(element_type: str, base: list[Child]) -> dict[str, object]:
-    """Os valores que o editor entende em *base*; repetida, vale a última."""
+    """The values that the editor understands in *base*; if repeated, the last one counts."""
     definitions = {definition.name: definition for definition in ELEMENTS[element_type].properties}
     values = {}
     for tag, text, _ in base:
@@ -255,27 +255,27 @@ def read_base(element_type: str, base: list[Child]) -> dict[str, object]:
             try:
                 values[tag] = limit_to_range(parse_value(text, definitions[tag]), definitions[tag])
             except InvalidValueError:
-                pass        # como `${tamanho}` em um número: só o texto vale
+                pass        # such as `${size}` in a number: only the text counts
     return values
 
 
 def _new_children(element: dict) -> list[Child]:
     """
-    Os filhos de um elemento novo. Um elemento movido ou copiado tem `base`, o
-    texto que veio do tema: ele só muda onde a propriedade mudou depois.
+    The children of a new element. A moved or copied element has `base`, the text that
+    came from the theme: it changes only where the property changed later.
     """
     texts = _property_texts(element)
     try:
         base = [(str(tag), str(text), {str(k): str(v) for k, v in attributes.items()})
                 for tag, text, attributes in element.get("base") or []]
     except (AttributeError, TypeError, ValueError) as exc:
-        raise ThemeSerializeError(f"<{element['type']}>: texto original inválido") from exc
+        raise ThemeSerializeError(f"<{element['type']}>: invalid original text") from exc
     values, last = read_base(element["type"], base), {tag: index for index, (tag, _, _) in enumerate(base)}
     children = []
     for index, (tag, text, attributes) in enumerate(base):
         value = element["properties"].get(tag)
         if tag in values and is_empty(value) or tag in element["properties"] and is_empty(value):
-            continue                                    # apagada depois
+            continue                                    # deleted later
         if index == last[tag] and tag in texts and not (tag in values and _same(values[tag], value)):
             text = texts[tag]
         children.append((tag, text, attributes))
@@ -285,11 +285,11 @@ def _new_children(element: dict) -> list[Child]:
 def _check_properties(element: dict) -> None:
     known = {definition.name for definition in ELEMENTS[element["type"]].properties}
     if unknown := element["properties"].keys() - known:
-        raise ThemeSerializeError(f"<{element['type']}> não tem a propriedade {', '.join(sorted(unknown))}")
+        raise ThemeSerializeError(f"<{element['type']}> does not have the property {', '.join(sorted(unknown))}")
 
 
 def _is_written(value, text: str | None, definition) -> bool:
-    """O arquivo já diz isso, talvez escrito de outro jeito: fica como o autor escreveu."""
+    """The file already says this, perhaps written in another way: it stays as the author wrote it."""
     if text is None or is_empty(value):
         return text is None and is_empty(value)
     try:
@@ -299,7 +299,7 @@ def _is_written(value, text: str | None, definition) -> bool:
 
 
 def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, Ids]:
-    """A árvore que o arquivo tem que ter depois das mudanças, e a chave de cada parte dela."""
+    """The tree that the file must have after the changes, and the key of each part of it."""
     tree = deepcopy(root)
     nodes = list(tree.iter("*"))
     keys: dict[object, int | str] = {node: place for place, node in enumerate(placed_elements(tree, is_theme))}
@@ -326,8 +326,8 @@ def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, 
         variable = etree.SubElement(blocks[-1], name)
         try:
             variable.text = text
-        except ValueError as exc:   # caractere que o XML não permite
-            raise ThemeSerializeError(f"texto que não pode ser gravado em XML: {exc}") from exc
+        except ValueError as exc:   # a character that XML does not allow
+            raise ThemeSerializeError(f"text that cannot be written in XML: {exc}") from exc
         keys[variable] = key
     for key, container, view_name, tag, name, children in changes.added:
         views = [view for view in nodes[container].findall("view")
@@ -337,8 +337,8 @@ def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, 
             element = etree.SubElement(view, tag, name=name)
             for prop, text, attributes in children:
                 etree.SubElement(element, prop, attributes).text = text
-        except ValueError as exc:   # caractere que o XML não permite
-            raise ThemeSerializeError(f"texto que não pode ser gravado em XML: {exc}") from exc
+        except ValueError as exc:   # a character that XML does not allow
+            raise ThemeSerializeError(f"text that cannot be written in XML: {exc}") from exc
         keys[element] = key
     for ref in changes.removed:
         nodes[ref].getparent().remove(nodes[ref])
@@ -347,27 +347,27 @@ def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, 
 
 
 def _verify_file(root, changes: _FileChanges, result: bytes, is_theme: bool) -> None:
-    """Relê o resultado: as mudanças estão lá e nada mais mudou."""
+    """Reads the result again: the changes are there and nothing else changed."""
     def shape(node, is_root: bool = False):
-        # As <view> diretas do theme.xml são do modelo: quem confere é `_verify`.
+        # The direct <view> blocks of theme.xml belong to the model: `_verify` checks them.
         children = [child for child in child_elements(node) if not (is_root and is_theme and child.tag == "view")]
         return node.tag, dict(node.attrib), (node.text or "").strip(), [shape(child) for child in children]
 
     try:
         found = parse_root(result)
     except XmlInputError as exc:
-        raise ThemeSerializeError(f"a gravação foi cancelada: {exc}") from exc
+        raise ThemeSerializeError(f"the save was canceled: {exc}") from exc
     expected, _ = _changed_tree(root, changes, is_theme)
     if shape(expected, True) != shape(found, True):
-        raise ThemeSerializeError("a gravação foi cancelada: o resultado não corresponde ao que está na tela")
+        raise ThemeSerializeError("the save was canceled: the result does not match what is on the screen")
 
 
 def _property_texts(element: dict, only: set[str] | None = None) -> dict[str, str]:
     """
-    Propriedade -> texto do XML, sem as que não têm valor.
+    Property -> XML text, without those that have no value.
 
-    Com *only*, confere e devolve só essas. Propriedades fora do schema
-    ficam de fora: o ES-DE não as aceitaria.
+    With *only*, checks and returns only these. Properties outside the schema are left
+    out: ES-DE would not accept them.
     """
     texts, problems = {}, []
     for prop_def in ELEMENTS[element["type"]].properties:
@@ -375,7 +375,7 @@ def _property_texts(element: dict, only: set[str] | None = None) -> dict[str, st
         if is_empty(value) or (only is not None and prop_def.name not in only):
             continue
         if problem := value_problem(value, prop_def):
-            problems.append(f"<{prop_def.name}> de <{element['type']} name=\"{element['name']}\">: {problem}")
+            problems.append(f"<{prop_def.name}> of <{element['type']} name=\"{element['name']}\">: {problem}")
         else:
             texts[prop_def.name] = format_value(value, prop_def)
     if problems:
@@ -399,8 +399,8 @@ def _build_new(model: dict) -> bytes:
                 element_node = etree.SubElement(view_node, element["type"], name=element["name"])
                 for name, text, attributes in _new_children(element):
                     etree.SubElement(element_node, name, attributes).text = text
-    except ValueError as exc:   # caractere que o XML não permite
-        raise ThemeSerializeError(f"texto que não pode ser gravado em XML: {exc}") from exc
+    except ValueError as exc:   # a character that XML does not allow
+        raise ThemeSerializeError(f"text that cannot be written in XML: {exc}") from exc
 
     return etree.tostring(root, pretty_print=True, xml_declaration=False, encoding="UTF-8")
 
@@ -410,15 +410,15 @@ def _patch_source(model: dict) -> bytes:
         source_bytes = encode_source(model["source"])
         baseline = parse_theme_xml(source_bytes)
     except (AttributeError, TypeError, LookupError, UnicodeError, ThemeParseError) as exc:
-        raise ThemeSerializeError(f"o texto original do tema não pode ser lido: {exc}") from exc
+        raise ThemeSerializeError(f"cannot read the original text of the theme: {exc}") from exc
 
     if (model.get("variables") or {}) != baseline["variables"]:
-        raise ThemeSerializeError("alterar as variáveis de um tema importado ainda não é suportado")
+        raise ThemeSerializeError("changing the variables of an imported theme is not supported here")
 
     states, added = {}, {}
     for view_name, elements in model["views"].items():
         originals = {element["ref"]: element for element in baseline["views"].get(view_name, [])}
-        states.update({(view_name, ref): None for ref in originals})   # até prova em contrário, removido
+        states.update({(view_name, ref): None for ref in originals})   # removed, until shown otherwise
         for element in elements:
             ref = element.get("ref")
             if ref is None:
@@ -430,7 +430,7 @@ def _patch_source(model: dict) -> bytes:
             if (original is None or states[view_name, ref] is not None
                     or original["type"] != element["type"] or not split_names(element["name"])):
                 raise ThemeSerializeError(
-                    f"<{element['type']} name=\"{element['name']}\"> não corresponde ao arquivo importado"
+                    f"<{element['type']} name=\"{element['name']}\"> does not match the imported file"
                 )
             states[view_name, ref] = _changes(original, element)
             if original["name"] != element["name"]:
@@ -470,7 +470,7 @@ def _same(a, b) -> bool:
 
 
 def _content(model: dict) -> Counter:
-    """O que o tema mostra, sem depender da ordem nem do que é default."""
+    """What the theme shows, whatever the order or the defaults."""
     found = Counter()
     for view_name, elements in model["views"].items():
         for element in elements:
@@ -483,11 +483,11 @@ def _content(model: dict) -> Counter:
 
 
 def _verify(model: dict, result: bytes) -> None:
-    """Lê o resultado de novo: melhor recusar do que entregar um tema errado."""
+    """Reads the result again: it is better to refuse than to deliver a wrong theme."""
     try:
         if _content(parse_theme_xml(result)) == _content(model):
             return
-        cause = "o resultado não corresponde ao que está na tela"
+        cause = "the result does not match what is on the screen"
     except ThemeParseError as exc:
         cause = str(exc)
-    raise ThemeSerializeError(f"a gravação foi cancelada: {cause}")
+    raise ThemeSerializeError(f"the save was canceled: {cause}")

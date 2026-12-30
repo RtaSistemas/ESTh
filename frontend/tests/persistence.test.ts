@@ -35,28 +35,28 @@ afterEach(() => {
 });
 
 describe("loadPersistedProject", () => {
-  it("retorna null quando não há nada salvo", () => {
+  it("returns null when nothing is stored", () => {
     expect(loadPersistedProject()).toBeNull();
   });
 
-  it("retorna null se o JSON salvo estiver corrompido — nunca deve quebrar o editor", () => {
-    localStorage.setItem("esth:project:v1", "{ isso não é json válido");
+  it("returns null if the stored JSON is damaged: it must never stop the editor", () => {
+    localStorage.setItem("esth:project:v1", "{ this is not valid json");
     expect(loadPersistedProject()).toBeNull();
   });
 
-  it("retorna null se o objeto salvo não tiver um model.views válido", () => {
+  it("returns null if the stored object has no valid model.views", () => {
     localStorage.setItem("esth:project:v1", JSON.stringify({ view: "gamelist" }));
     expect(loadPersistedProject()).toBeNull();
   });
 
-  it("recupera exatamente o que foi salvo", () => {
+  it("gets exactly what was stored", () => {
     savePersistedProject(SAMPLE_PROJECT);
     expect(loadPersistedProject()).toEqual(SAMPLE_PROJECT);
   });
 });
 
 describe("clearPersistedProject", () => {
-  it("remove o projeto salvo", () => {
+  it("removes the stored project", () => {
     savePersistedProject(SAMPLE_PROJECT);
     clearPersistedProject();
     expect(loadPersistedProject()).toBeNull();

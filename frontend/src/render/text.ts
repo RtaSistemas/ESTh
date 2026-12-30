@@ -1,5 +1,5 @@
-// Texto como o ES-DE o dispõe (Font.cpp e TextComponent.cpp): a linha tem a
-// altura da fonte vezes o espaçamento, e a letra "S" fica no centro dela.
+// Text as ES-DE lays it out (Font.cpp and TextComponent.cpp): the line has the
+// height of the font times the spacing, and the letter "S" is in its center.
 
 export interface TextStyle {
   family: string;
@@ -25,7 +25,7 @@ export function changeCase(text: string, letterCase: unknown): string {
   return text;
 }
 
-/** Quebra em palavras. Passou de *maxLines*, a última linha termina em "…". */
+/** Breaks at words. Beyond *maxLines*, the last line ends with "…". */
 export function wrapText(text: string, maxWidth: number, maxLines: number, measure: Measure, ellipsis = true): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
@@ -57,15 +57,15 @@ function shorten(text: string, maxWidth: number, measure: Measure): string {
 }
 
 /**
- * O tamanho decide a disposição: `0 0` é uma linha do tamanho do texto; `w 0`
- * quebra em *w* e cresce para baixo; `w h` corta o que passa da caixa.
+ * The size decides the layout: `0 0` is one line with the size of the text; `w 0`
+ * breaks at *w* and grows down; `w h` crops what goes beyond the box.
  */
 export function layoutText(
   text: string,
   size: [number, number],
   style: TextStyle,
   measure: Measure,
-  // Um container rola o texto em vez de cortá-lo com "…".
+  // A container scrolls the text and does not crop it with "…".
   scrolls = false
 ): TextLayout {
   const lineHeight = Math.round(style.size) * style.lineSpacing;
@@ -102,7 +102,7 @@ export function measureWith(style: Pick<TextStyle, "family" | "size">): Measure 
   };
 }
 
-/** Desenha as linhas em uma caixa; *color* já inclui a transparência. */
+/** Draws the lines in a box; *color* already includes the transparency. */
 export function drawLines(
   ctx: CanvasRenderingContext2D,
   layout: TextLayout,
@@ -117,7 +117,7 @@ export function drawLines(
   const letter = ctx.measureText("S").actualBoundingBoxAscent;
   const textHeight = layout.lines.length * layout.lineHeight;
   const free = box.height - textHeight;
-  // Uma linha mais alta que a caixa fica centralizada nela.
+  // A line higher than the box is centered in it.
   const top =
     free < 0 && layout.lines.length > 1 ? 0
     : free < 0 || style.verticalAlign === "center" ? free / 2

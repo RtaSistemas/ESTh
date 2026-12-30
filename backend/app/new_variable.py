@@ -1,10 +1,10 @@
 """
-Variáveis novas, e o uso de uma variável em uma propriedade.
+New variables, and the use of a variable in a property.
 
-Como em change_element.py, nada é gravado aqui: o resultado é outro modelo.
+As in change_element.py, nothing is written here: the result is another model.
 
-Uma variável sem valor deixa a propriedade vazia, e o ES-DE recusa o tema. Por
-isso toda mudança é conferida com cada opção do tema antes de ser aceita.
+A variable without a value leaves the property empty, and ES-DE rejects the theme.
+So each change is checked with each option of the theme before it is accepted.
 """
 
 from copy import deepcopy
@@ -23,19 +23,19 @@ _SHOWN_GAPS = 4
 def create_variable(model: dict, options: dict[str, str], name: str, value: str, scope: str,
                     link: dict | None = None) -> dict:
     """
-    Cria a variável *name*. Com *scope* `colorScheme` ou `fontSize`, ela fica em
-    cada bloco desse tipo, com o mesmo valor, para ser mudada em cada um.
+    Creates the variable *name*. With *scope* `colorScheme` or `fontSize`, it goes into
+    each block of that type, with the same value, to be changed in each one.
 
-    *link* diz a propriedade que passa a usá-la: `view`, `type`, `name`,
-    `property` e `target` (o mesmo de uma edição na tela).
+    *link* tells the property that starts to use it: `view`, `type`, `name`,
+    `property` and `target` (the same as in an edit on the screen).
     """
     if not is_variable_name(name):
-        raise ChangeError("o nome da variável começa com uma letra e só tem letras sem acento, números, _, - e ponto")
+        raise ChangeError("the name of a variable starts with a letter and has only letters without accents, numbers, _, - and dots")
     if not value.strip():
-        raise ChangeError("a variável precisa de um valor")
+        raise ChangeError("the variable needs a value")
     model = deepcopy(model)
     if name in _defined_names(model):
-        raise ChangeError(f'o tema já tem uma variável com o nome "{name}"')
+        raise ChangeError(f'the theme already has a variable with the name "{name}"')
     before = compose_model(model, options)
     variable = {"name": name, "text": value.strip()}
     if scope == "theme":
@@ -44,11 +44,11 @@ def create_variable(model: dict, options: dict[str, str], name: str, value: str,
         file, source, containers = _scheme_blocks(model, before, scope)
         for container in containers:
             _add(model, file, source, container, variable)
-        # Uma opção sem bloco, ou um arquivo que nem sempre é lido: o theme.xml tem o valor.
+        # An option without a block, or a file that is not always read: theme.xml has the value.
         if _gaps(model, options, name, None):
             _add(model, THEME_FILE, "", 0, variable)
     if gaps := _gaps(model, options, name, None):
-        raise ChangeError(f"a variável, ou outra que o valor dela usa, ficaria sem valor com {_listed(gaps)}")
+        raise ChangeError(f"the variable, or another one that its value uses, would have no value with {_listed(gaps)}")
     if link:
         _link(model, before, link, name)
         _check(model, options, link, name)
@@ -56,7 +56,7 @@ def create_variable(model: dict, options: dict[str, str], name: str, value: str,
 
 
 def use_variable(model: dict, options: dict[str, str], name: str, link: dict) -> dict:
-    """A propriedade de *link* passa a ter o valor da variável *name*."""
+    """The property of *link* gets the value of the variable *name*."""
     model = deepcopy(model)
     _link(model, compose_model(model, options), link, name)
     _check(model, options, link, name)
@@ -64,7 +64,7 @@ def use_variable(model: dict, options: dict[str, str], name: str, link: dict) ->
 
 
 def _defined_names(model: dict) -> set[str]:
-    """As variáveis de todo o tema, também as de arquivos que não estão na tela."""
+    """The variables of the whole theme, also of files that are not on the screen."""
     names = {node.tag for source in theme_sources(model).values()
              for node in variable_nodes(parse_root(encode_source(source)))}
     return names | {variable["name"] for file in (model.get("files") or {}).values()
@@ -80,7 +80,7 @@ def _add(model: dict, file: str, source: str, container: int, variable: dict) ->
 
 
 def _scheme_blocks(model: dict, before: dict, tag: str) -> tuple[str, str, list[int]]:
-    """O arquivo com os blocos *tag* do tema, e a posição dos que bastam para todas as opções dele."""
+    """The file with the *tag* blocks of the theme, and the position of those that cover all options in it."""
     chosen = before["selected"][tag]
     for file, source in {THEME_FILE: model.get("source") or "<theme/>", **before["files"]}.items():
         root = parse_root(encode_source(source))
@@ -91,13 +91,13 @@ def _scheme_blocks(model: dict, before: dict, tag: str) -> tuple[str, str, list[
             continue
         covered: set[str] = set()
         needed = []
-        # Primeiro os blocos de menos opções: assim cada uma pode ter o seu valor.
+        # First the blocks with fewer options: so each option can have its own value.
         for names, position in sorted(blocks, key=lambda block: len(block[0])):
             if not covered.issuperset(names):
                 covered.update(names)
                 needed.append(position)
         return file, source, sorted(needed)
-    raise ChangeError(f"o tema não tem blocos <{tag}> para as opções escolhidas")
+    raise ChangeError(f"the theme has no <{tag}> blocks for the chosen options")
 
 
 def _link(model: dict, before: dict, link: dict, name: str) -> None:
@@ -113,28 +113,28 @@ def _link(model: dict, before: dict, link: dict, name: str) -> None:
             added = (entry.get("added") or {}).get(place)
             properties = added["properties"] if added else entry["edits"].setdefault(place, {})
     except (KeyError, IndexError, TypeError) as exc:
-        raise ChangeError("a propriedade não está no tema") from exc
+        raise ChangeError("the property is not in the theme") from exc
     properties[prop] = f"${{{name}}}"
 
 
 def _check(model: dict, options: dict[str, str], link: dict, name: str) -> None:
     if gaps := _gaps(model, options, name, (link["type"], link["name"], link["property"])):
-        raise ChangeError(f"a variável {name} não tem valor com {_listed(gaps)}, e o ES-DE recusaria o tema")
+        raise ChangeError(f"the variable {name} has no value with {_listed(gaps)}, and ES-DE would reject the theme")
     after = compose_model(model, options)
     values = [each["value"] for each in after["variables"] if each["name"] == name]
     if not values:
-        raise ChangeError(f"{name} não é uma variável do tema")
+        raise ChangeError(f"{name} is not a variable of the theme")
     definition = next(each for each in ELEMENTS[link["type"]].properties if each.name == link["property"])
     try:
         problem = value_problem(parse_value(values[-1], definition), definition)
     except InvalidValueError as exc:
         problem = str(exc)
     if problem:
-        raise ChangeError(f"o valor da variável {name} não serve para {definition.name}: {problem}")
+        raise ChangeError(f"the value of the variable {name} is not correct for {definition.name}: {problem}")
     source = next((element["sources"].get(link["property"]) for element in after["views"][link["view"]]
                    if (element["type"], element["name"]) == (link["type"], link["name"])), None)
     if not source or source.get("raw") != f"${{{name}}}":
-        raise ChangeError("outro lugar do tema define esta propriedade depois")
+        raise ChangeError("another place of the theme defines this property later")
 
 
 def _gaps(model: dict, options: dict[str, str], name: str, user: tuple[str, str, str] | None) -> list[str]:
@@ -144,4 +144,4 @@ def _gaps(model: dict, options: dict[str, str], name: str, user: tuple[str, str,
 
 def _listed(gaps: list[str]) -> str:
     rest = len(gaps) - _SHOWN_GAPS
-    return ", ".join(gaps[:_SHOWN_GAPS]) + (f" e mais {rest}" if rest > 0 else "")
+    return ", ".join(gaps[:_SHOWN_GAPS]) + (f" and {rest} more" if rest > 0 else "")

@@ -1,5 +1,5 @@
-"""Testes de API (main.py) via TestClient — cobre o contrato dos endpoints
-que o frontend consome (GET /schema, POST /theme/parse|serialize, etc)."""
+"""API tests (main.py) with TestClient: the endpoints that the frontend uses
+(GET /schema, POST /theme/parse|serialize, etc)."""
 
 import io
 
@@ -44,11 +44,11 @@ def test_theme_serialize_invalid_value_returns_422_with_the_cause():
 
     assert res.status_code == 422
     assert "itemScale" in res.json()["detail"]
-    assert "0.2 a 3" in res.json()["detail"]
+    assert "0.2 to 3" in res.json()["detail"]
 
 
 def test_every_new_element_from_the_schema_can_be_exported():
-    # O frontend cria o elemento com os defaults de GET /schema.
+    # The frontend creates the element with the defaults of GET /schema.
     for tag, element in client.get("/schema").json()["elements"].items():
         properties = {p["name"]: p["default"] for p in element["properties"]}
         model = {"views": {element["views"][0]: [{"type": tag, "name": "new", "properties": properties}]}}
@@ -87,8 +87,8 @@ def test_variables_parse():
 
 
 def test_an_internal_error_can_be_read_by_the_page(monkeypatch):
-    # Sem o cabeçalho de CORS, o navegador esconde a resposta e o editor diria
-    # que o backend não está rodando.
+    # Without the CORS header, the browser hides the response and the editor would
+    # say that the backend is not running.
     def broken(_model):
         raise RuntimeError("defeito")
 

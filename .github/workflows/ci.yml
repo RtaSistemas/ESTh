@@ -5,7 +5,7 @@ on: push
 permissions:
   contents: read
 
-# Um push novo na mesma branch cancela a execução anterior.
+# A new push on the same branch cancels the previous run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -18,11 +18,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A mais antiga que o README promete e a usada no desenvolvimento.
+        # The oldest that the README promises and the one used in development.
         python: ["3.10", "3.13"]
         os: [ubuntu-latest]
         include:
-          # Gravar e trocar arquivos funciona de outro modo no Windows.
+          # Files are written and replaced in another way on Windows.
           - python: "3.13"
             os: windows-latest
     defaults:
@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: "22.22.2" # a mais antiga que o README promete
+          node-version: "22.22.2" # the oldest that the README promises
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -57,7 +57,7 @@ jobs:
       - run: npm run build
 
   browser:
-    name: Navegador
+    name: Browser
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -79,7 +79,7 @@ jobs:
         working-directory: frontend
       - run: npm run e2e
         working-directory: frontend
-      # Só em caso de falha: telas e passos do teste que falhou.
+      # Only after a failure: screens and steps of the test that failed.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -88,7 +88,7 @@ jobs:
           retention-days: 7
 
   executable:
-    name: Executável (${{ matrix.os }})
+    name: Executable (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:

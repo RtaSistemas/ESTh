@@ -1,4 +1,4 @@
-"""Testes de variables.py — parser de arquivo de variáveis por colorScheme."""
+"""Tests of variables.py: the variables file, by colorScheme."""
 
 import pytest
 
@@ -33,11 +33,10 @@ def test_malformed_xml_raises():
         parse_variables_xml(b"<theme>")
 
 
-# Formato real do colors.xml do tema Iconic (CC0,
-# github.com/Siddy212/iconic-es-de): múltiplos <colorScheme> com nomes
-# separados por vírgula, cada um com seu próprio <variables> aninhado —
-# incompatível com a suposição original de "um <variables> só por arquivo",
-# que fazia esse formato falhar (nenhum <variables> direto sob <theme>).
+# Real format of the colors.xml of the Iconic theme
+# (github.com/Siddy212/iconic-es-de): many <colorScheme> with names separated by
+# commas, each with its own <variables> inside, and no <variables> directly under
+# <theme>.
 MULTI_SCHEME_XML = b"""
 <theme>
   <colorScheme name="dark-modern,dark-custom,dark-default">

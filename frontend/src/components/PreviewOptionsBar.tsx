@@ -4,20 +4,20 @@ import type { ColorSchemeInfo, ViewName } from "../schema/types";
 interface PreviewOptionsBarProps {
   view: ViewName;
   onViewChange: (view: ViewName) => void;
-  /** O tema veio de uma pasta: dá para mostrar o tema completo. */
+  /** The theme came from a folder: the full theme can be shown. */
   hasFolder: boolean;
-  /** Os esquemas importados, para o modo do arquivo. */
+  /** The imported schemes, for the file mode. */
   schemes: ColorSchemeInfo[];
   scheme: string;
   onSchemeChange: (name: string) => void;
   full: boolean;
   onFullChange: (full: boolean) => void;
-  /** Ausente até o tema ser montado pela primeira vez. */
+  /** Absent until the theme is built for the first time. */
   preview: Preview | undefined;
   onChange: (option: keyof PreviewOptions, value: string) => void;
 }
 
-/** O que o usuário escolhe no menu do ES-DE. Só muda o preview, não o tema. */
+/** What the user chooses in the ES-DE menu. It changes only the preview, not the theme. */
 export function PreviewOptionsBar({
   view,
   onViewChange,
@@ -39,7 +39,7 @@ export function PreviewOptionsBar({
     choices.length > 0 && (
       <label className="preview-option">
         <span>{label}</span>
-        <select value={value} onChange={(e) => choose(e.target.value)}>
+        <select aria-label={label} value={value} onChange={(e) => choose(e.target.value)}>
           {choices.map(({ name, displayName }) => (
             <option key={name} value={name}>
               {displayName}
@@ -54,12 +54,12 @@ export function PreviewOptionsBar({
 
   return (
     <div className="preview-options">
-      <div className="segmented" role="group" aria-label="View do tema">
+      <div className="segmented" role="group" aria-label="Theme view">
         {(["system", "gamelist"] as const).map((name) => (
           <button
             key={name}
             aria-pressed={view === name}
-            title={name === "system" ? "A tela dos sistemas" : "A tela dos jogos de um sistema"}
+            title={name === "system" ? "The screen of the systems" : "The screen of the games of a system"}
             onClick={() => onViewChange(name)}
           >
             {name}
@@ -68,21 +68,21 @@ export function PreviewOptionsBar({
       </div>
       {hasFolder && (
         <label className="preview-option">
-          <span>Mostrar</span>
-          <select value={full ? "full" : "file"} onChange={(e) => onFullChange(e.target.value === "full")}>
-            <option value="full">Tema completo</option>
-            <option value="file">Só o theme.xml</option>
+          <span>Show</span>
+          <select aria-label="Show" value={full ? "full" : "file"} onChange={(e) => onFullChange(e.target.value === "full")}>
+            <option value="full">Full theme</option>
+            <option value="file">Only theme.xml</option>
           </select>
         </label>
       )}
-      {!full && select("Cores", scheme, schemes, onSchemeChange)}
+      {!full && select("Colors", scheme, schemes, onSchemeChange)}
       {full && preview && (
         <>
-          {option("Variante", "variant", preview.options.variants)}
-          {option("Cores", "colorScheme", preview.options.colorSchemes)}
-          {option("Fonte", "fontSize", plain(preview.options.fontSizes))}
-          {option("Tela", "aspectRatio", plain(preview.options.aspectRatios))}
-          {option("Sistema", "system", preview.options.systems)}
+          {option("Variant", "variant", preview.options.variants)}
+          {option("Colors", "colorScheme", preview.options.colorSchemes)}
+          {option("Font", "fontSize", plain(preview.options.fontSizes))}
+          {option("Screen", "aspectRatio", plain(preview.options.aspectRatios))}
+          {option("System", "system", preview.options.systems)}
         </>
       )}
     </div>

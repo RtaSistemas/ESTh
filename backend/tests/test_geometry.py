@@ -1,10 +1,9 @@
 """
-Testes de geometry.py — conversão normalizado <-> pixel.
+Tests of geometry.py: normalized <-> pixel conversion.
 
-Cobre o princípio central documentado no módulo: resolve_element_box e
-box_top_left_to_pos precisam ser exatamente inversas uma da outra pra não
-acumular erro de arredondamento ao alternar entre editar visualmente e
-editar valor numérico.
+The central rule: resolve_element_box and box_top_left_to_pos must be the exact
+inverse of each other, so that no rounding error accumulates when the user
+alternates between the canvas and the numbers.
 """
 
 import pytest
@@ -24,7 +23,7 @@ def test_resolve_element_box_origin_top_left():
 
 
 def test_resolve_element_box_origin_center():
-    # origin (0.5, 0.5) com pos (0.5, 0.5) centraliza o elemento na tela —
+    # origin (0.5, 0.5) with pos (0.5, 0.5) centers the element on the screen:
     # comportamento documentado no THEMES-DEV.md.
     box = resolve_element_box(pos=(0.5, 0.5), size=(0.2, 0.2), origin=(0.5, 0.5), reference=REFERENCE)
 

@@ -1,6 +1,6 @@
-// O canvas desenhado de verdade. Os testes leem a cor de pontos escolhidos em
-// vez de comparar a tela inteira com uma foto: a letra dos rótulos muda de um
-// computador para outro, a posição de um elemento não pode mudar.
+// The canvas as it is really drawn. The tests read the color of chosen points and do
+// not compare the screen with a photo: the letters of the labels change from one
+// computer to another, the position of an element must not.
 
 import { BLUE, expect, png, RED, test, type Rgba } from "./editor";
 
@@ -11,20 +11,20 @@ const image = (name: string, color: "red" | "blue", rest: string) =>
 const theme = (...elements: string[]) =>
   `<theme><view name="gamelist">${elements.join("")}</view></theme>`;
 
-test("desenha a imagem em pos, com size e origin", async ({ editor }) => {
+test("draws the image at pos, with size and origin", async ({ editor }) => {
   await editor.importTheme(
     theme(image("a", "red", "<pos>0.5 0.6</pos><size>0.4 0.2</size><origin>0.5 1</origin>"))
   );
   await editor.importAssets(ASSETS);
 
-  // origin 0.5 1: a base do elemento fica em y = 0.6 e o centro em x = 0.5.
+  // origin 0.5 1: the base of the element is at y = 0.6 and the center at x = 0.5.
   for (const [x, y] of [[0.31, 0.42], [0.69, 0.42], [0.31, 0.58], [0.69, 0.58]]) {
     await editor.expectPixel(x, y, RED);
   }
   for (const [x, y] of [[0.29, 0.5], [0.71, 0.5], [0.5, 0.62]]) await editor.expectEmpty(x, y);
 });
 
-test("zIndex decide quem fica por cima, não a ordem no arquivo", async ({ editor }) => {
+test("zIndex decides what is on top, not the order in the file", async ({ editor }) => {
   const box = "<pos>0.3 0.3</pos><size>0.4 0.4</size>";
   await editor.importTheme(
     theme(
@@ -37,7 +37,7 @@ test("zIndex decide quem fica por cima, não a ordem no arquivo", async ({ edito
   await editor.expectPixel(0.5, 0.5, BLUE);
 });
 
-test("arrastar move o elemento e grava o novo pos", async ({ editor }) => {
+test("a drag moves the element and writes the new pos", async ({ editor }) => {
   await editor.importTheme(
     theme(image("a", "red", "<pos>0.3 0.4</pos><size>0.2 0.2</size><origin>0.5 0.5</origin>"))
   );
@@ -51,7 +51,7 @@ test("arrastar move o elemento e grava o novo pos", async ({ editor }) => {
   expect(await editor.exportTheme()).toContain("<pos>0.60000 0.60000</pos>");
 });
 
-test("arrastar um canto muda o tamanho e deixa o canto oposto parado", async ({ editor }) => {
+test("a drag of a corner changes the size and keeps the opposite corner still", async ({ editor }) => {
   await editor.importTheme(theme(image("a", "red", "<pos>0.2 0.2</pos><size>0.2 0.2</size>")));
   await editor.importAssets(ASSETS);
   await editor.expectPixel(0.3, 0.3, RED);
@@ -61,11 +61,11 @@ test("arrastar um canto muda o tamanho e deixa o canto oposto parado", async ({ 
 
   await editor.expectPixel(0.68, 0.78, RED);
   const xml = await editor.exportTheme();
-  expect(xml).toContain("<pos>0.2 0.2</pos>"); // não mudou: fica como o autor escreveu
+  expect(xml).toContain("<pos>0.2 0.2</pos>"); // did not change: it stays as the author wrote it
   expect(xml).toContain("<size>0.50000 0.60000</size>");
 });
 
-test("um grupo move junto e volta com um só Desfazer", async ({ editor }) => {
+test("a group moves together and goes back with one Undo", async ({ editor }) => {
   await editor.importTheme(
     theme(
       image("a", "red", "<pos>0.1 0.3</pos><size>0.1 0.1</size>"),
@@ -87,9 +87,9 @@ test("um grupo move junto e volta com um só Desfazer", async ({ editor }) => {
   await editor.expectPixel(0.35, 0.55, BLUE);
 });
 
-test("o grid desenha as linhas e colunas que cabem na área", async ({ editor }) => {
-  // Largura 0.66 com itens de 0.15 e espaço de 0.05: cabem 3. Altura 0.5
-  // com itens de 0.2 e espaço de 0.05: cabem 2.
+test("the grid draws the rows and columns that fit in the area", async ({ editor }) => {
+  // Width 0.66 with items of 0.15 and a spacing of 0.05: 3 fit. Height 0.5 with
+  // items of 0.2 and a spacing of 0.05: 2 fit.
   await editor.importTheme(
     theme(
       '<grid name="g"><pos>0.1 0.3</pos><size>0.66 0.5</size><itemSize>0.15 0.2</itemSize>' +
@@ -98,21 +98,21 @@ test("o grid desenha as linhas e colunas que cabem na área", async ({ editor })
   );
   await expect.poll(async () => (await editor.pixel(0.275, 0.4))[3]).toBeGreaterThan(0);
 
-  const area = await editor.pixel(0.275, 0.4); // espaço entre a 1ª e a 2ª coluna
+  const area = await editor.pixel(0.275, 0.4); // space between columns 1 and 2
   const columns = [0.175, 0.375, 0.575];
   for (const y of [0.4, 0.65]) {
-    for (const x of columns) expect(await editor.pixel(x, y), `item em ${x} ${y}`).not.toEqual(area);
-    expect(await editor.pixel(0.73, y), "sobra à direita").toEqual(area);
-    expect(await editor.pixel(0.475, y), "espaço entre colunas").toEqual(area);
+    for (const x of columns) expect(await editor.pixel(x, y), `item at ${x} ${y}`).not.toEqual(area);
+    expect(await editor.pixel(0.73, y), "rest at the right").toEqual(area);
+    expect(await editor.pixel(0.475, y), "space between columns").toEqual(area);
   }
-  expect(await editor.pixel(0.175, 0.525), "espaço entre linhas").toEqual(area);
+  expect(await editor.pixel(0.175, 0.525), "space between rows").toEqual(area);
 });
 
-test("um elemento sem pos aparece com contorno tracejado", async ({ editor }) => {
-  // O ES-DE não define um valor padrão para a pos de uma imagem.
+test("an element without pos appears with a dashed outline", async ({ editor }) => {
+  // ES-DE has no default for the pos of an image.
   await editor.importTheme('<theme><view name="gamelist"><image name="a"/></view></theme>');
-  // Uma linha horizontal logo acima da base da caixa (0.02 + 0.1): dentro do
-  // contorno, a cor alterna entre o traço claro e o vão.
+  // A horizontal line just above the base of the box (0.02 + 0.1): inside the
+  // outline, the color alternates between the light dash and the gap.
   const lightness = () =>
     editor.canvas.evaluate((node) => {
       const canvas = node as HTMLCanvasElement;
@@ -126,7 +126,7 @@ test("um elemento sem pos aparece com contorno tracejado", async ({ editor }) =>
   await expect.poll(lightness).toBeGreaterThan(30);
 });
 
-test("cada tipo de elemento do schema aparece e pode ser exportado", async ({ editor, request }) => {
+test("each element type of the schema appears and can be exported", async ({ editor, request }) => {
   const schema = await (await request.get("http://localhost:8000/schema")).json();
   const pixels = () => editor.canvas.evaluate((node) => (node as HTMLCanvasElement).toDataURL());
 
@@ -138,7 +138,7 @@ test("cada tipo de elemento do schema aparece e pode ser exportado", async ({ ed
       const before = await pixels();
       await editor.addElement(type);
       await expect(editor.page.locator(".inspector-name")).toHaveText(`${type}1`);
-      await expect.poll(pixels, { message: `${type} em ${view}` }).not.toBe(before);
+      await expect.poll(pixels, { message: `${type} in ${view}` }).not.toBe(before);
     }
   }
 
@@ -147,7 +147,7 @@ test("cada tipo de elemento do schema aparece e pode ser exportado", async ({ ed
   expect(editor.dialogs).toEqual([]);
 });
 
-test("a cor de uma variável vale só para o preview", async ({ editor }) => {
+test("the color of a variable applies only to the preview", async ({ editor }) => {
   const xml =
     "<theme><variables><mark>00FF00FF</mark></variables>" +
     '<view name="gamelist"><text name="t"><pos>0.1 0.3</pos><size>0.8 0.4</size>' +

@@ -1,5 +1,5 @@
-// Ícones da tela, desenhados em 24x24 só com traço. O de um tipo de elemento é
-// enfeite: um tipo sem desenho próprio fica com o genérico.
+// Icons of the screen, drawn in 24x24 with strokes only. The one of an element type
+// is decoration: a type without its own drawing has the generic one.
 
 const PATHS = {
   undo: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",

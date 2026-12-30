@@ -1,6 +1,6 @@
-// Desenho de cada tipo de elemento, com as contas do código do ES-DE
-// (CarouselComponent, GridComponent, TextListComponent...). Tudo em pixels da
-// tela de referência; o elemento começa em 0,0.
+// Drawing of each element type, with the calculations of the ES-DE code
+// (CarouselComponent, GridComponent, TextListComponent...). All in pixels of the
+// reference screen; the element starts at 0,0.
 
 import type { ThemeElement, ViewName } from "../schema/types";
 import { css, parseColor } from "./color";
@@ -28,20 +28,20 @@ export interface Scene {
   view: ViewName;
   reference: Pair;
   system: SampleSystem;
-  /** Lista da view `system`; o escolhido é o do meio. */
+  /** List of the `system` view; the chosen one is in the middle. */
   systemEntries: SystemEntry[];
-  /** null: não existe ou ainda não carregou. */
+  /** null: it does not exist or did not load yet. */
   image(path: string): HTMLImageElement | null;
-  /** Nome CSS da fonte; sem ela, uma fonte comum do computador. */
+  /** CSS name of the font; without it, a common font of the computer. */
   font(path: string): string;
-  /** Mostra também o que está vazio, para dar algo a editar. */
+  /** Also shows what is empty, to have something to edit. */
   placeholders: boolean;
 }
 
-/** Elemento com os valores padrão do schema já preenchidos. */
+/** Element with the defaults of the schema already filled in. */
 export type Drawable = ThemeElement & { icons?: Record<string, string> };
 
-/** Sem `size` nem conteúdo que dê um tamanho. */
+/** Without `size` or a content that gives a size. */
 export const UNKNOWN_SIZE: Pair = [0.2, 0.1];
 
 type Ctx = CanvasRenderingContext2D;
@@ -55,9 +55,9 @@ const pair = (props: Props, name: string): Pair | null =>
 const scaled = (value: Pair, [w, h]: Pair): Pair => [value[0] * w, value[1] * h];
 const words = (value: string) => value.split(/[\s,]+/).filter(Boolean);
 
-// ── Mídia de jogo ────────────────────────────────────────────────────────
+// ── Game media ───────────────────────────────────────────────────────────
 
-// Proporção comum de cada tipo: o editor não tem as imagens dos jogos.
+// Common ratio of each type: the editor does not have the images of the games.
 const MEDIA_SHAPE: Record<string, Pair> = {
   marquee: [400, 150],
   cover: [300, 400],
@@ -91,9 +91,9 @@ function drawMedia(ctx: Ctx, x: number, y: number, [width, height]: Pair, label:
   ctx.restore();
 }
 
-// ── Tamanho ──────────────────────────────────────────────────────────────
+// ── Size ───────────────────────────────────────────────────────────────
 
-/** Tamanho em pixels, como o ES-DE o calcula a partir do conteúdo. */
+/** Size in pixels, as ES-DE calculates it from the content. */
 export function elementSize(element: Drawable, scene: Scene): Pair {
   const props = element.properties;
   const size = pair(props, "size");
@@ -120,8 +120,8 @@ export function elementSize(element: Drawable, scene: Scene): Pair {
     case "datetime":
     case "gamelistinfo":
     case "clock": {
-      // Sem size, o ES-DE usa uma linha do tamanho do texto. No modo do
-      // arquivo, a caixa serve só para dar algo a editar.
+      // Without size, ES-DE uses one line with the size of the text. In the file
+      // mode, the box is only there to have something to edit.
       if (!size && scene.placeholders && element.type !== "clock") return unknown;
       const { width, height } = layoutOf(element, pixels ?? [0, 0], scene).layout;
       return [Math.max(width, 1), height];
@@ -139,7 +139,7 @@ export function elementSize(element: Drawable, scene: Scene): Pair {
   }
 }
 
-/** Não aparece na tela: o editor não mostra o menu do ES-DE. */
+/** Not on the screen: the editor does not show the menu of ES-DE. */
 export const isHidden = ({ properties }: Drawable) =>
   properties.visible === false || properties.scope === "menu" || properties.scope === "none";
 
@@ -169,7 +169,7 @@ const DRAW: Record<string, (ctx: Ctx, element: Drawable, size: Pair, scene: Scen
 
 // ── image, video ─────────────────────────────────────────────────────────
 
-/** O que um image/video mostra: um arquivo do tema ou a mídia de um jogo. */
+/** What an image/video shows: a file of the theme or the media of a game. */
 function pictureOf(element: Drawable, scene: Scene): { image: HTMLImageElement | null; size: Pair } | null {
   const props = element.properties;
   const path = str(props, "path");
@@ -177,7 +177,7 @@ function pictureOf(element: Drawable, scene: Scene): { image: HTMLImageElement |
     const image = scene.image(path);
     return image && { image, size: sourceSize(image) };
   }
-  // Com imageType, o jogo de exemplo tem a mídia, então `default` não aparece.
+  // With imageType, the sample game has the media, so `default` does not appear.
   if (str(props, "imageType")) return { image: null, size: mediaShape(str(props, "imageType")) };
   const fallback = str(props, "defaultImage") || str(props, "default");
   const image = fallback ? scene.image(fallback) : null;
@@ -243,7 +243,7 @@ function contentOf(element: Drawable, scene: Scene): string {
 function styleOf(props: Props, scene: Scene): TextStyle {
   return {
     family: scene.font(str(props, "fontPath")),
-    // Em tela vertical, o tamanho vem da largura.
+    // On a vertical screen, the size comes from the width.
     size: num(props, "fontSize", 0.045) * Math.min(...scene.reference),
     lineSpacing: num(props, "lineSpacing", 1.5),
     align: (str(props, "horizontalAlignment") || "left") as TextStyle["align"],
@@ -255,7 +255,7 @@ function layoutOf(element: Drawable, size: Pair, scene: Scene) {
   const props = element.properties;
   const style = styleOf(props, scene);
   const text = changeCase(contentOf(element, scene), props.letterCase);
-  // Um container corta em linhas inteiras e começa sempre no topo.
+  // A container crops at complete lines and always starts at the top.
   const container =
     element.type === "text" && size[1] > 0 && props.containerType !== "horizontal" &&
     ((props.container as boolean | null) ?? props.metadata === "description");
@@ -297,16 +297,16 @@ function fillGradient(ctx: Ctx, width: number, height: number, props: Props) {
   ctx.fillRect(0, 0, width, height);
 }
 
-// ── Itens de carousel e grid ─────────────────────────────────────────────
+// ── Carousel and grid items ──────────────────────────────────────────────
 
 interface Entry {
   name: string;
   image: string;
-  /** Tipo de mídia, quando o item é um jogo. */
+  /** Media type, when the item is a game. */
   media: string;
 }
 
-/** O item *offset* posições depois do selecionado. A lista dá a volta. */
+/** The item *offset* positions after the selected one. The list goes around. */
 function entryAt(offset: number, props: Props, scene: Scene): Entry {
   if (scene.view === "system") {
     const entries = scene.systemEntries;
@@ -323,7 +323,7 @@ function entryAt(offset: number, props: Props, scene: Scene): Entry {
   return { name, image: "", media: media === "none" ? "" : media };
 }
 
-/** Desenha um item com o centro em 0,0. */
+/** Draws an item with its center at 0,0. */
 function drawEntry(ctx: Ctx, entry: Entry, item: Pair, scale: number, selected: boolean, props: Props, scene: Scene) {
   const image = entry.image ? scene.image(entry.image) : null;
   const relative = num(props, image || entry.media ? "imageRelativeScale" : "textRelativeScale", 1);
@@ -359,7 +359,7 @@ function drawEntry(ctx: Ctx, entry: Entry, item: Pair, scale: number, selected: 
   drawLines(ctx, layout, { x: -width / 2, y: -height / 2, width, height }, style, css(parseColor(color)));
 }
 
-/** Começo de algo com *size* em uma caixa de *box* centrada em zero. */
+/** Start of something with *size* in a box *box* centered at zero. */
 function aligned(size: number, box: number, value: unknown, start: string, end: string): number {
   if (value === start) return -box / 2;
   if (value === end) return box / 2 - size;
@@ -389,7 +389,7 @@ function drawCarousel(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
   const reach = Math.ceil(count / 2) + 2;
   const before = isWheel ? num(props, "itemsBeforeCenter", 8) : reach;
   const after = isWheel ? num(props, "itemsAfterCenter", 8) : reach;
-  // De fora para dentro: o selecionado fica por cima.
+  // From the outside to the inside: the selected one is on top.
   const offsets = Array.from({ length: before + after + 1 }, (_, i) => i - before).sort(
     (a, b) => Math.abs(b) - Math.abs(a)
   );
@@ -402,7 +402,7 @@ function drawCarousel(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
     const [size, free, wheelAlign, itemAlign] = isHorizontal
       ? [item[1], height, str(props, "wheelVerticalAlignment"), verticalAlign]
       : [item[0], width, str(props, "wheelHorizontalAlignment"), horizontalAlign];
-    // Quanto o item selecionado cresce para cada lado, conforme o alinhamento.
+    // How much the selected item grows to each side, depending on the alignment.
     const grown = size * itemScale - size;
     const start = itemAlign === "left" || itemAlign === "top" ? 0 : itemAlign === "right" || itemAlign === "bottom" ? grown : grown / 2;
     let at = (free - size) / 2 + (start - grown / 2);
@@ -433,7 +433,7 @@ function drawCarousel(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
     if (isWheel) {
       const angle = radians(num(props, "itemRotation", 7.5) * offset);
       if (isHorizontal) {
-        // A roda deitada: o centro dela fica abaixo (ou acima) dos itens.
+        // The wheel on its side: its center is below (or above) the items.
         const center: Pair = [x + item[0] / 2, y + item[1] / 2 - (originX - 0.5) * item[0]];
         ctx.translate(...center);
         ctx.rotate(angle);
@@ -452,7 +452,7 @@ function drawCarousel(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
       ctx.translate(isHorizontal ? x + along : x, isHorizontal ? y : y + along);
     }
     if (selected) ctx.translate(...shift);
-    // O item cresce a partir do lado em que está alinhado.
+    // The item grows from the side to which it is aligned.
     const anchor = (value: string, start: string, end: string, size: number) =>
       value === start ? (size * scale) / 2 : value === end ? size - (size * scale) / 2 : size / 2;
     ctx.translate(
@@ -464,21 +464,21 @@ function drawCarousel(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
   }
 }
 
-/** Linhas e colunas que cabem, e a margem que o item em foco precisa para crescer. */
+/** Rows and columns that fit, and the margin that the focused item needs to grow. */
 export function gridLayout(props: Props, [width, height]: Pair, reference: Pair) {
   const item = scaled(pair(props, "itemSize") ?? [0.15, 0.25], reference);
   const itemScale = num(props, "itemScale", 1.05);
   const grow = (size: number) => Math.max(0, (size * itemScale - size) / 2);
   const normalized = pair(props, "itemSpacing");
-  // Sem itemSpacing, só o espaço para o item em foco crescer. -1 em um eixo
-  // repete, em pixels, o espaço do outro.
+  // Without itemSpacing, only the space for the focused item to grow. -1 on one
+  // axis repeats, in pixels, the spacing of the other.
   const spacing: Pair = normalized ? scaled(normalized, reference) : [grow(item[0]), grow(item[1])];
   if (normalized && normalized[0] < 0) spacing[0] = Math.max(0, spacing[1]);
   if (normalized && normalized[1] < 0) spacing[1] = Math.max(0, spacing[0]);
   const margin: Pair = props.scaleInwards === true ? [0, 0] : [grow(item[0]), grow(item[1])];
   const fitting = (axis: 0 | 1, area: number) =>
     (area - 2 * margin[axis] + spacing[axis]) / (item[axis] + spacing[axis]) + 1e-6;
-  // O limite só evita desenhar milhares de itens muito pequenos.
+  // The limit only prevents the drawing of thousands of very small items.
   const limit = (value: number) => Math.min(30, Math.max(1, value));
   return {
     item,
@@ -502,7 +502,7 @@ function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
     let x = margin[0] + item[0] * (column + 0.5) + spacing[0] * column;
     let y = margin[1] + item[1] * (row + 0.5) + spacing[1] * row;
     if (props.scaleInwards === true) {
-      // O item em foco é o do canto: cresce para dentro.
+      // The focused item is the one in the corner: it grows inward.
       x += (item[0] * (scale - 1)) / 2;
       y += (item[1] * (scale - 1)) / 2;
     }
@@ -532,7 +532,7 @@ function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
     selector("top");
     ctx.restore();
   };
-  // O item em foco por último, por cima dos vizinhos.
+  // The focused item last, on top of its neighbors.
   for (let index = rows * columns - 1; index >= 0; index--) cell(index);
 }
 
@@ -568,7 +568,7 @@ function drawTextlist(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
   const left = margin - background[0];
   clipTo(ctx, left, 0, width - margin * 2 + background[0] + background[1], height);
 
-  // O espaço entre as linhas segue lineSpacing; a altura de cada texto, não.
+  // The distance between the lines follows lineSpacing; the height of each text does not.
   const textHeight = style.size * 1.5;
   const measure = measureWith(style);
   names.slice(0, rows).forEach((name, index) => {
@@ -625,10 +625,10 @@ function starPath(ctx: Ctx, x: number, y: number, radius: number) {
 }
 
 const BADGES = ["collection", "folder", "favorite", "completed", "kidgame", "broken", "controller", "altemulator", "manual"];
-/** Os selos do jogo de exemplo. */
+/** The badges of the sample game. */
 const ACTIVE_BADGES = ["favorite", "completed", "controller", "manual"];
 
-/** Selos a mostrar, na ordem do tema. Sem `slots`, o ES-DE não mostra nenhum. */
+/** Badges to show, in the order of the theme. Without `slots`, ES-DE shows none. */
 export function badgesOf(slots: string): string[] {
   const named = words(slots);
   const all = named.includes("all") ? [...named, ...BADGES] : named;
@@ -659,7 +659,7 @@ function drawBadges(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: S
   const images = badges.map((badge) => (element.icons?.[badge] ? scene.image(element.icons[badge]) : null));
   const sizes = images.map((image) => fitInside(limit, image ? sourceSize(image) : [1, 1]));
   const cell: Pair = [Math.max(...sizes.map(([w]) => w)), Math.max(...sizes.map(([, h]) => h))];
-  // Na última linha, só os itens que sobraram são alinhados.
+  // In the last line, only the remaining items are aligned.
   badges.forEach((badge, index) => {
     const line = Math.floor(index / perLine);
     const inLine = index % perLine;
@@ -688,7 +688,7 @@ const BUTTONS: Record<string, string[]> = {
   "up/down": ["dpad_updown"],
   thumbstickclick: ["thumbstick_click"],
 };
-/** Letra desenhada quando o tema não traz o ícone do botão. */
+/** Letter drawn when the theme does not have the icon of the button. */
 const LETTERS: Record<string, string> = {
   a: "A", b: "B", x: "X", y: "Y", start: "≡", back: "▣", "left/right": "✥", "up/down": "✥", thumbstickclick: "◉",
 };
@@ -698,7 +698,7 @@ function helpLayout(element: Drawable, scene: Scene) {
   const style: TextStyle = { ...styleOf(props, scene), align: "left", verticalAlign: "center" };
   const wanted = words(str(props, "entries") || "all");
   const measure = measureWith(style);
-  // Os ícones têm a altura da letra "S" com 25% a mais.
+  // The icons have the height of the letter "S" plus 25%.
   const height = style.size * 0.72 * 1.25;
   const [refW] = scene.reference;
   const gap = num(props, "iconTextSpacing", 0.00416) * refW;
@@ -738,7 +738,7 @@ function drawBadgeLetter(ctx: Ctx, x: number, size: number, letter: string, colo
   ctx.beginPath();
   ctx.arc(x + size / 2, size / 2, size * 0.45, 0, 2 * Math.PI);
   if (letter === "✥") {
-    // Direcional: uma cruz.
+    // Directional pad: a cross.
     const [arm, from] = [size * 0.3, x + size * 0.05];
     ctx.fillRect(from, (size - arm) / 2, size * 0.9, arm);
     ctx.fillRect(x + (size - arm) / 2, size * 0.05, arm, size * 0.9);
@@ -753,7 +753,7 @@ function drawBadgeLetter(ctx: Ctx, x: number, size: number, letter: string, colo
   ctx.restore();
 }
 
-/** O computador de exemplo tem Wi-Fi e bateria. */
+/** The sample computer has Wi-Fi and a battery. */
 const STATUS: Record<string, string> = { wifi: "icon_wifi", battery: "icon_battery_high" };
 
 function statusLayout(element: Drawable, scene: Scene) {

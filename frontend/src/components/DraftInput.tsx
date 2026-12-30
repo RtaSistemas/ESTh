@@ -2,24 +2,24 @@ import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 
 interface DraftInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> {
   value: string;
-  /** Recebe só um texto que serve: um campo de número vazio, ou no meio de `-1`, não muda nada. */
+  /** Gets only a correct text: a number field that is empty, or in the middle of `-1`, changes nothing. */
   onCommit: (text: string) => void;
-  /** Só manda o valor no fim: Enter, sair do campo ou fechar a escolha de cor. */
+  /** Sends the value only at the end: Enter, leaving the field or closing the color chooser. */
   atEnd?: boolean;
-  /** Um texto vazio também é um valor. */
+  /** An empty text is also a value. */
   allowEmpty?: boolean;
 }
 
-/** Um campo que mantém o que a pessoa digita, mesmo quando ainda não é um valor. */
+/** A field that keeps what the user types, even when it is not a value yet. */
 export function DraftInput({ value, onCommit, atEnd = false, allowEmpty = false, ...rest }: DraftInputProps) {
   const input = useRef<HTMLInputElement>(null);
-  // O texto só vale enquanto o valor é o que ele deixou: um Desfazer o descarta.
+  // The text counts only while the value is the one it left: an Undo discards it.
   const [draft, setDraft] = useState<{ text: string; value: string } | null>(null);
   const isNumber = rest.type === "number";
   const isValid = (text: string) => (text === "" ? allowEmpty && !isNumber : !isNumber || Number.isFinite(Number(text)));
   const sameValue = (a: string, b: string) => a === b || (isNumber && a !== "" && b !== "" && Number(a) === Number(b));
 
-  // O `onChange` do React avisa a cada tecla; o evento `change` do navegador, no fim.
+  // The `onChange` of React fires on each key; the `change` event of the browser, at the end.
   const finish = useRef<(text: string) => void>(() => {});
   finish.current = (text) => {
     if (!atEnd) return;

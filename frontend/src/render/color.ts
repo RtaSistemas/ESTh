@@ -1,4 +1,4 @@
-// Cores do ES-DE: RRGGBB ou RRGGBBAA.
+// ES-DE colors: RRGGBB or RRGGBBAA.
 
 const HEX = /^[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$/;
 
@@ -7,7 +7,7 @@ export interface Color {
   alpha: number; // 0..1
 }
 
-/** Valor que não é cor: em geral, uma ${variavel} que não foi resolvida. */
+/** A value that is not a color: usually a ${variable} that was not resolved. */
 const UNKNOWN: Color = { rgb: "#999999", alpha: 1 };
 
 export function parseColor(value: unknown): Color {

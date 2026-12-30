@@ -1,5 +1,5 @@
-// No desenvolvimento, a página vem do Vite; no programa pronto, vem do próprio
-// backend, em qualquer porta.
+// In development, the page comes from Vite; in the built program, from the
+// backend itself, on any port.
 const API_BASE = import.meta.env.DEV ? "http://localhost:8000" : "";
 
 export class ApiError extends Error {
@@ -8,19 +8,19 @@ export class ApiError extends Error {
   }
 }
 
-// Falha com uma mensagem para o usuário. Quem chama só recebe a resposta
-// quando ela deu certo — um corpo de erro nunca pode virar um theme.xml.
+// Fails with a message for the user. The caller gets the response only when it
+// succeeded: an error body can never become a theme.xml.
 export async function request(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, init);
   } catch {
-    throw new Error("O backend não respondeu. Verifique se ele está rodando.");
+    throw new Error("The backend did not respond. Check that it is running.");
   }
   if (res.ok) return res;
   const body = await res.json().catch(() => null);
   throw new ApiError(
-    typeof body?.detail === "string" ? body.detail : `Erro interno do backend (código ${res.status}).`,
+    typeof body?.detail === "string" ? body.detail : `Internal error in the backend (code ${res.status}).`,
     res.status
   );
 }
@@ -39,7 +39,7 @@ export function postJson(path: string, body: unknown): Promise<Response> {
   });
 }
 
-/** Endereço de uma imagem do tema, lida da pasta dele. */
+/** Address of a theme image, read from its folder. */
 export function folderImageUrl(folder: string, path: string): string {
   return `${API_BASE}/folder/image?${new URLSearchParams({ folder, path })}`;
 }

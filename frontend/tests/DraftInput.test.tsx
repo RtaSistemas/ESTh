@@ -5,41 +5,41 @@ import { shortcutOf } from "../src/keys";
 
 afterEach(cleanup);
 
-const type = (text: string) => fireEvent.input(screen.getByLabelText("campo"), { target: { value: text } });
-const field = () => screen.getByLabelText("campo") as HTMLInputElement;
+const type = (text: string) => fireEvent.input(screen.getByLabelText("field"), { target: { value: text } });
+const field = () => screen.getByLabelText("field") as HTMLInputElement;
 
 describe("DraftInput", () => {
-  it("manda cada valor que serve, e nunca um número vazio", () => {
+  it("sends each correct value, and never an empty number", () => {
     const onCommit = vi.fn();
-    render(<DraftInput aria-label="campo" type="number" value="1" onCommit={onCommit} />);
+    render(<DraftInput aria-label="field" type="number" value="1" onCommit={onCommit} />);
     type("");
     expect(field().value).toBe("");
     type("0.5");
     expect(onCommit.mock.calls).toEqual([["0.5"]]);
   });
 
-  it("mantém o texto digitado enquanto o valor é o mesmo, e o troca quando o valor muda", () => {
-    const { rerender } = render(<DraftInput aria-label="campo" type="number" value="1" onCommit={() => {}} />);
+  it("keeps the typed text while the value is the same, and replaces it when the value changes", () => {
+    const { rerender } = render(<DraftInput aria-label="field" type="number" value="1" onCommit={() => {}} />);
     type("0.50");
-    rerender(<DraftInput aria-label="campo" type="number" value="0.5" onCommit={() => {}} />);
+    rerender(<DraftInput aria-label="field" type="number" value="0.5" onCommit={() => {}} />);
     expect(field().value).toBe("0.50");
-    rerender(<DraftInput aria-label="campo" type="number" value="1" onCommit={() => {}} />);
+    rerender(<DraftInput aria-label="field" type="number" value="1" onCommit={() => {}} />);
     expect(field().value).toBe("1");
   });
 
-  it("um texto vazio só vale se o campo aceita", () => {
+  it("an empty text is valid only if the field accepts it", () => {
     const onCommit = vi.fn();
-    const { rerender } = render(<DraftInput aria-label="campo" value="a" onCommit={onCommit} />);
+    const { rerender } = render(<DraftInput aria-label="field" value="a" onCommit={onCommit} />);
     type("");
     expect(onCommit).not.toHaveBeenCalled();
-    rerender(<DraftInput aria-label="campo" value="b" allowEmpty onCommit={onCommit} />);
+    rerender(<DraftInput aria-label="field" value="b" allowEmpty onCommit={onCommit} />);
     type("");
     expect(onCommit.mock.calls).toEqual([[""]]);
   });
 
-  it("com atEnd, manda uma vez, no fim, e só se mudou", () => {
+  it("with atEnd, sends once, at the end, and only if it changed", () => {
     const onCommit = vi.fn();
-    render(<DraftInput aria-label="campo" type="number" value="1" atEnd onCommit={onCommit} />);
+    render(<DraftInput aria-label="field" type="number" value="1" atEnd onCommit={onCommit} />);
     type("0");
     type("0.5");
     expect(onCommit).not.toHaveBeenCalled();
@@ -51,7 +51,7 @@ describe("DraftInput", () => {
   });
 });
 
-it("o nome do atalho não depende do sistema nem do teclado", () => {
+it("the name of the shortcut does not depend on the system or the keyboard", () => {
   const name = (key: string, modifiers: KeyboardEventInit = {}) => shortcutOf(new KeyboardEvent("keydown", { key, ...modifiers }));
   expect([name("Z", { metaKey: true, shiftKey: true }), name("s", { ctrlKey: true })]).toEqual(["ctrl+shift+z", "ctrl+s"]);
   expect([name("+", { shiftKey: true }), name("+"), name("ArrowUp", { shiftKey: true })]).toEqual(["+", "+", "shift+arrowup"]);

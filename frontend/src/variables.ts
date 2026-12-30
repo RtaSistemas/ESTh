@@ -1,26 +1,26 @@
-// As variáveis do tema: de onde vem cada uma, quem a usa, e o que muda quando
-// ela é editada.
+// The variables of the theme: where each one comes from, who uses it, and what
+// changes when it is edited.
 
 import type { Item, Preview, Source } from "./items";
 import { THEME_FILE } from "./model";
 import type { PropertyDef, ThemeModel } from "./schema/types";
 
-/** Uma definição que o ES-DE leu. A mesma variável pode ter várias; vale a última. */
+/** A definition that ES-DE read. The same variable can have more than one; the last one counts. */
 export interface VariableDefinition {
   name: string;
-  /** O valor final, e o texto escrito no arquivo. */
+  /** The final value, and the text written in the file. */
   value: string;
   raw: string;
-  /** As definições que o texto usa. */
+  /** The definitions that the text uses. */
   uses: number[];
   file: string;
-  /** Posição da variável no arquivo, ou a chave dela se é nova; null quando não dá para editar. */
+  /** Position of the variable in the file, or its key if it is new; null when it cannot be edited. */
   place: number | string | null;
   block: string;
 }
 
 export interface Variable extends VariableDefinition {
-  /** O valor já não é o do preview. */
+  /** The value is no longer that of the preview. */
   changed: boolean;
 }
 
@@ -28,7 +28,7 @@ const REFERENCE = /^\$\{[^}]+\}$/;
 
 export const locationOf = ({ file, block }: Pick<Source, "file" | "block">) => (block ? `${file} › ${block}` : file);
 
-/** As definições do preview com as edições feitas depois dele. */
+/** The definitions of the preview with the edits made after it. */
 export function variablesOf(preview: Preview, base: ThemeModel, model: ThemeModel): Variable[] {
   const found: Variable[] = [];
   for (const definition of preview.variables ?? []) {
@@ -41,13 +41,13 @@ export function variablesOf(preview: Preview, base: ThemeModel, model: ThemeMode
     const edit = isKnown ? textIn(model) : undefined;
     const changed = edit !== undefined && edit !== textIn(base);
     const raw = changed ? edit : definition.raw;
-    // Uma variável que só aponta para outra (`${x}`) muda junto com ela.
+    // A variable that only points to another one (`${x}`) changes with it.
     const linked = !changed && REFERENCE.test(raw) && definition.uses.length === 1 ? found[definition.uses[0]] : null;
     found.push({
       ...definition,
       place: isKnown ? place : null,
       raw,
-      // Uma referência nova só o backend resolve.
+      // Only the backend resolves a new reference.
       value: linked?.changed ? linked.value : changed && !raw.includes("${") ? raw : definition.value,
       changed: changed || !!linked?.changed,
     });
@@ -56,8 +56,8 @@ export function variablesOf(preview: Preview, base: ThemeModel, model: ThemeMode
 }
 
 /**
- * As variáveis que decidem este valor, da mais próxima à mais distante. Vazia
- * se o valor não é exatamente uma variável do tema.
+ * The variables that decide this value, from the nearest to the farthest. Empty if
+ * the value is not exactly one variable of the theme.
  */
 export function chainOf({ raw, uses }: Pick<Source, "raw" | "uses">, variables: Variable[]): Variable[] {
   if (!raw || !REFERENCE.test(raw) || uses?.length !== 1) return [];
@@ -65,16 +65,16 @@ export function chainOf({ raw, uses }: Pick<Source, "raw" | "uses">, variables: 
   return next ? [next, ...chainOf(next, variables)] : [];
 }
 
-/** Um texto livre se edita como está escrito, com a variável dentro. */
+/** A free text is edited as it is written, with the variable in it. */
 export const isWritten = ({ type, validValues }: PropertyDef) => type === "PATH" || (type === "STRING" && !validValues);
 
-/** As variáveis que uma edição desta propriedade pode mudar. */
+/** The variables that an edit of this property can change. */
 export function linkedVariables(item: Item, property: PropertyDef | undefined, variables: Variable[]): Variable[] {
   const source = item.sources[property?.name ?? ""];
   return !property || !source || isWritten(property) ? [] : chainOf(source, variables);
 }
 
-/** Quantos valores das duas telas usam cada definição, direto ou por outra variável. */
+/** How many values of the two screens use each definition, directly or through another variable. */
 export function countUses(preview: Preview): number[] {
   const definitions = preview.variables ?? [];
   const counts = definitions.map(() => 0);
@@ -93,13 +93,13 @@ export function countUses(preview: Preview): number[] {
   return counts;
 }
 
-/** O valor como se escreve no arquivo; o mesmo formato do backend. */
+/** The value as it is written in the file; the same format as the backend. */
 export function toText(value: unknown): string {
   if (Array.isArray(value)) return value.map((part: number) => part.toFixed(5)).join(" ");
   return typeof value === "number" ? String(Number(value.toFixed(5))) : String(value ?? "");
 }
 
-/** O valor de um texto; undefined se só o backend sabe (um caminho de arquivo). */
+/** The value of a text; undefined if only the backend knows it (a file path). */
 export function fromText(text: string, { type }: PropertyDef): unknown {
   if (type === "PATH") return undefined;
   if (type === "NORMALIZED_PAIR") {
@@ -111,7 +111,7 @@ export function fromText(text: string, { type }: PropertyDef): unknown {
   return text;
 }
 
-/** O texto serve de valor para a propriedade? Um caminho ou texto livre sempre serve. */
+/** Is the text a correct value for the property? A path or a free text always is. */
 export function fits(text: string, definition: PropertyDef): boolean {
   if (definition.type === "COLOR") return isColor(text);
   if (definition.type === "BOOLEAN") return /^(true|false|yes|no|0|1)$/i.test(text);
@@ -120,9 +120,9 @@ export function fits(text: string, definition: PropertyDef): boolean {
 }
 
 /**
- * O valor de uma propriedade como texto de uma variável nova: o que está escrito,
- * ou o valor final quando ele já usa uma variável, que talvez ainda não exista
- * no começo do tema.
+ * The value of a property as the text of a new variable: what is written, or the
+ * final value when it already uses a variable, which perhaps does not exist yet at
+ * the start of the theme.
  */
 export function textForVariable(item: Item, definition: PropertyDef): string {
   const source = item.sources[definition.name];
@@ -132,6 +132,6 @@ export function textForVariable(item: Item, definition: PropertyDef): string {
 
 export const isColor = (text: string) => /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(text);
 
-/** A cor escolhida, com a transparência da anterior; sem ela, se o autor não a escreveu. */
+/** The chosen color, with the transparency of the previous one; without it, if the author did not write it. */
 export const pickColor = (picked: string, before: string) =>
   picked.slice(1).toUpperCase() + (isColor(before) ? before.slice(6) : "FF");

@@ -1,6 +1,6 @@
-"""O README.md e o CLAUDE.md descrevem o programa que existe.
+"""README.md and CLAUDE.md describe the program that exists.
 
-O tutorial do README é executado em frontend/e2e/files.spec.ts.
+The tutorial of the README runs in frontend/e2e/files.spec.ts.
 """
 
 import json
@@ -16,7 +16,7 @@ from app.serializer import serialize_theme
 ROOT = Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 CLAUDE = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-# Dentro de um bloco de código, `# texto` é um comentário e não um título.
+# Inside a code block, `# text` is a comment and not a title.
 PROSE = re.sub(r"```.*?```", "", README, flags=re.S)
 
 
@@ -25,7 +25,7 @@ def _section(title: str) -> str:
 
 
 def _tree(text: str) -> set[str]:
-    """Caminhos dos arquivos de uma árvore desenhada com ├── e │."""
+    """Paths of the files of a tree drawn with ├── and │."""
     paths, folders = set(), []
     for line in text.splitlines():
         match = re.match(r"^((?:[│ ]   )*)(?:[├└]── )?([\w./-]+)", line)
@@ -40,7 +40,7 @@ def _tree(text: str) -> set[str]:
 
 def _source_files() -> set[str]:
     files = [*(ROOT / "backend/app").rglob("*.py"), *(ROOT / "frontend/src").rglob("*.*")]
-    # Sem conteúdo próprio: pontos de entrada e marcadores de pacote.
+    # No content of their own: entry points and package markers.
     ignored = {"__init__.py", "main.tsx", "vite-env.d.ts"}
     return {f.relative_to(ROOT).as_posix() for f in files if f.name not in ignored}
 
@@ -101,15 +101,15 @@ def test_the_files_in_claude_md_exist():
 
 def test_the_example_of_the_internal_model_is_valid():
     model = json.loads(re.search(r"```json\n(.*?)```", _section("Internal model"), re.S)[1])
-    # O exemplo mostra os campos de um tema importado, mas não o arquivo inteiro.
+    # The example shows the fields of an imported theme, but not the whole file.
     del model["source"], model["views"]["gamelist"][0]["ref"]
     assert b'<image name="frame1">' in serialize_theme(model)
 
 
 @pytest.mark.parametrize("button", [
-    "Abrir pasta do tema", "Salvar", "Desfazer", "Refazer", "Novo tema", "Adicionar elemento", "Remover selecionado", "Esquerda", "Topo",
-    "Centro H", "Centro V", "Importar theme.xml", "Exportar theme.xml", "Importar capabilities.xml",
-    "Importar variáveis", "Importar pasta de assets", "Arquivo", "Criar variante ou arquivo", "Grade", "Ajustar",
+    "Open theme folder", "Save", "Undo", "Redo", "New theme", "Add element", "Remove selected", "Left", "Top",
+    "Center H", "Center V", "Import theme.xml", "Export theme.xml", "Import capabilities.xml",
+    "Import variables", "Import assets folder", "File", "Create variant or file", "Grid", "Fit",
 ])
 def test_the_buttons_have_the_names_of_the_readme(button):
     screen = README.split("\n## The screen\n")[1].split("\n## ")[0]
@@ -118,7 +118,7 @@ def test_the_buttons_have_the_names_of_the_readme(button):
     assert any(button in (ROOT / "frontend/src" / page).read_text(encoding="utf-8") for page in pages)
 
 
-@pytest.mark.parametrize("name", ["Mostrar", "Tema completo", "Só o theme.xml", "Variante", "Cores", "Fonte", "Tela", "Sistema"])
+@pytest.mark.parametrize("name", ["Show", "Full theme", "Only theme.xml", "Variant", "Colors", "Font", "Screen", "System"])
 def test_the_preview_options_have_the_names_of_the_readme(name):
     assert f"**{name}**" in _section("Preview options")
     assert name in (ROOT / "frontend/src/components/PreviewOptionsBar.tsx").read_text(encoding="utf-8")
@@ -130,3 +130,13 @@ def test_the_versions_in_the_readme_are_the_versions_of_the_ci():
     node = re.search(r"Node\.js (\d+\.\d+\.\d+) or", README)[1]
     assert f'"{python}"' in ci
     assert f'"{node}"' in ci
+
+
+def test_the_program_is_in_english():
+    files = [*(ROOT / "backend/app").rglob("*.py"), ROOT / "backend/esth.py", ROOT / "frontend/index.html",
+             *(f for f in (ROOT / "frontend/src").rglob("*.*") if f.suffix in (".ts", ".tsx", ".css"))]
+    # Without accents, these words are not English and not names used in the code.
+    word = re.compile(r"[áàâãéêíóôõúç]|\b(?:abrir|arquivo|cores|criar|elemento|mudar|pasta|para|salvar|tema|valor|variante)s?\b", re.I)
+    found = [f"{file.name}:{number}: {line.strip()}" for file in files if file.name != "systems.py"     # Coupé, Pokémon
+             for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1) if word.search(line)]
+    assert not found

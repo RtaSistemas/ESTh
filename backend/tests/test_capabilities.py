@@ -1,4 +1,4 @@
-"""Testes de capabilities.py — parser de <colorScheme> em capabilities.xml."""
+"""Tests of capabilities.py: the options of capabilities.xml."""
 
 import pytest
 
@@ -24,10 +24,8 @@ def test_parse_color_schemes_with_and_without_display_name():
 
 
 def test_parse_color_scheme_with_label_tag():
-    # Achado testando com o capabilities.xml real do tema Iconic (CC0,
-    # github.com/Siddy212/iconic-es-de): usa <label>, não <displayName> —
-    # antes disso, todo colorScheme do tema caía no fallback (nome cru em
-    # vez do rótulo legível).
+    # The real themes use <label>, not <displayName>. Without support for it, each
+    # colorScheme would show its raw name in place of the label.
     xml = b"""
     <themeCapabilities>
       <colorScheme name="light-default">

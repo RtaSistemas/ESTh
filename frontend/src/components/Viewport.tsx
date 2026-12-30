@@ -4,26 +4,26 @@ import { isAsking, isTyping, shortcutOf } from "../keys";
 
 export const GRIDS = [0.01, 0.025, 0.05, 0.1];
 
-// Mais que 200% faria um canvas grande demais para a memória do navegador.
+// More than 200% would make a canvas too large for the memory of the browser.
 const [MIN_ZOOM, MAX_ZOOM] = [0.1, 2];
 const STEP = 1.25;
 const limit = (zoom: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 
 interface ViewportProps {
-  /** Tamanho da tela do ES-DE, em pixels. */
+  /** Size of the ES-DE screen, in pixels. */
   reference: [number, number];
-  /** Distância entre as linhas, em fração da tela; null sem grade. */
+  /** Distance between the lines, as a fraction of the screen; null without a grid. */
   grid: number | null;
   onGridChange: (grid: number | null) => void;
   children: (scale: number) => ReactNode;
 }
 
-/** A área do canvas: cabe na janela até a pessoa escolher um zoom. */
+/** The canvas area: it fits in the window until the user chooses a zoom. */
 export function Viewport({ reference, grid, onGridChange, children }: ViewportProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<[number, number] | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
-  // O ponto do canvas que fica parado na tela durante um zoom.
+  // The point of the canvas that stays still on the screen during a zoom.
   const anchor = useRef<{ x: number; y: number; at: [number, number] } | null>(null);
 
   useLayoutEffect(() => {
@@ -61,7 +61,7 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
   listeners.current = {
     wheel(event) {
       if (!scale || !(event.ctrlKey || event.metaKey)) return;
-      event.preventDefault(); // senão o navegador aumenta a página inteira
+      event.preventDefault(); // without this, the browser zooms the whole page
       zoomTo(scale * Math.exp(-Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY), 50) * 0.004), [event.clientX, event.clientY]);
     },
     key(event) {
@@ -76,7 +76,7 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
     const node = frame.current!;
     const wheel = (event: WheelEvent) => listeners.current.wheel(event);
     const key = (event: KeyboardEvent) => listeners.current.key(event);
-    // O React registra `wheel` como passivo, e aí o preventDefault não vale.
+    // React registers `wheel` as passive, and then preventDefault has no effect.
     node.addEventListener("wheel", wheel, { passive: false });
     window.addEventListener("keydown", key);
     return () => {
@@ -91,11 +91,11 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
         {scale !== null && children(scale)}
       </div>
       <div className="view-bar">
-        <label className="view-grid" title="Mostra linhas e encaixa nelas o que você arrasta">
+        <label className="view-grid" title="Shows lines, and what you drag snaps to them">
           <Icon name="grid" />
-          <span>Grade</span>
+          <span>Grid</span>
           <select value={grid ?? ""} onChange={(e) => onGridChange(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Desligada</option>
+            <option value="">Off</option>
             {GRIDS.map((step) => (
               <option key={step} value={step}>
                 {step}
@@ -105,18 +105,18 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
         </label>
         <span className="toolbar-divider" />
         <div className="toolbar-group" role="group" aria-label="Zoom">
-          <button className="btn btn-icon" aria-label="Diminuir o zoom" title="Diminuir (-)" onClick={() => zoomTo(scale! / STEP)}>
+          <button className="btn btn-icon" aria-label="Zoom out" title="Zoom out (-)" onClick={() => zoomTo(scale! / STEP)}>
             <Icon name="minus" />
           </button>
           <output className="zoom-value">{Math.round((scale ?? 1) * 100)}%</output>
-          <button className="btn btn-icon" aria-label="Aumentar o zoom" title="Aumentar (+)" onClick={() => zoomTo(scale! * STEP)}>
+          <button className="btn btn-icon" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoomTo(scale! * STEP)}>
             <Icon name="plus" />
           </button>
           <button
             className="btn btn-icon"
-            aria-label="Ajustar"
+            aria-label="Fit"
             disabled={zoom === null}
-            title="Ajustar: mostrar a tela inteira (0)"
+            title="Fit: show the whole screen (0)"
             onClick={() => setZoom(null)}
           >
             <Icon name="fit" />

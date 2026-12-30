@@ -8,7 +8,7 @@ interface DestinationListProps {
 
 export const destinationKey = ({ file, container }: Destination) => `${container} ${file}`;
 
-/** Lugares do tema, para escolher um. */
+/** Places of the theme, to choose one. */
 export function DestinationList({ destinations, chosen, onChoose }: DestinationListProps) {
   return (
     <div className="destination-list">
@@ -16,8 +16,8 @@ export function DestinationList({ destinations, chosen, onChoose }: DestinationL
         <label key={destinationKey(each)} className="destination">
           <input type="radio" name="destination" checked={each === chosen} onChange={() => onChoose(each)} />
           <span>
-            <strong>{isMain(each) ? "Parte principal do tema" : each.block || each.file}</strong>
-            <small>{isMain(each) ? "theme.xml, vale com todas as opções" : each.block && each.file}</small>
+            <strong>{isMain(each) ? "Main part of the theme" : each.block || each.file}</strong>
+            <small>{isMain(each) ? "theme.xml, applies to all options" : each.block && each.file}</small>
           </span>
         </label>
       ))}

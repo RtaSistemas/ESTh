@@ -1,8 +1,6 @@
 """
-Testes de serializer.py e do round-trip completo parser <-> serializer.
+Tests of serializer.py and of the complete round trip parser <-> serializer,
 
-README.md registra esse round-trip como validado manualmente contra o
-exemplo do THEMES-DEV.md — aqui isso vira teste automatizado.
 """
 
 from app.parser import parse_theme_xml
@@ -114,7 +112,7 @@ def test_serialize_omits_views_with_no_elements():
 
 
 def test_serialize_skips_properties_without_a_value():
-    # A UI cria o elemento com null nas propriedades sem default no ES-DE.
+    # The UI creates the element with null in the properties without a default in ES-DE.
     model = {"views": {"gamelist": [
         {"type": "image", "name": "image1",
          "properties": {"pos": None, "size": None, "path": None, "zIndex": 30}}

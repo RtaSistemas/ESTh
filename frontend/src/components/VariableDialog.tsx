@@ -4,41 +4,41 @@ import { locationOf, type Variable } from "../variables";
 interface VariableDialogProps {
   property: string;
   element: string;
-  /** Da variável mais próxima do valor à mais distante. */
+  /** From the variable nearest to the value to the farthest. */
   chain: Array<{ variable: Variable; uses: number }>;
-  /** O nome da variável a mudar, ou null para mudar só este valor. */
+  /** The name of the variable to change, or null to change only this value. */
   onChoose: (name: string | null) => void;
   onCancel: () => void;
 }
 
-/** Mudar a variável, em todos os lugares, ou só o valor que a usa? */
+/** Change the variable, in all places, or only the value that uses it? */
 export function VariableDialog({ property, element, chain, onChoose, onCancel }: VariableDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
 
   return (
     <dialog ref={dialog} className="dialog variable-dialog" aria-labelledby="variable-title" onClose={onCancel}>
-      <h2 id="variable-title">Este valor vem de uma variável</h2>
+      <h2 id="variable-title">This value comes from a variable</h2>
       <p>
-        <code>{property}</code> de <code>{element}</code> usa <code>{chain[0].variable.name}</code>. Onde mudar?
+        <code>{property}</code> of <code>{element}</code> uses <code>{chain[0].variable.name}</code>. Where to change it?
       </p>
       {chain.map(({ variable, uses }) => (
         <button key={variable.name} className="btn" disabled={variable.place === null} onClick={() => onChoose(variable.name)}>
-          <strong>Mudar {variable.name}</strong>
+          <strong>Change {variable.name}</strong>
           <span>
-            Muda em todos os lugares que a usam ({uses} {uses === 1 ? "valor" : "valores"} neste preview). Fica em{" "}
+            Changes all places that use it ({uses} {uses === 1 ? "value" : "values"} in this preview). It is in{" "}
             {locationOf(variable)}.
           </span>
         </button>
       ))}
       <button className="btn" onClick={() => onChoose(null)}>
-        <strong>Mudar só aqui</strong>
-        <span>O valor fica fixo e deixa de acompanhar a variável, também nos outros esquemas de cores.</span>
+        <strong>Change only here</strong>
+        <span>The value becomes fixed and stops following the variable, also in the other color schemes.</span>
       </button>
       <div className="dialog-actions">
         <span />
         <button className="btn" onClick={() => dialog.current?.close()}>
-          Cancelar
+          Cancel
         </button>
       </div>
     </dialog>

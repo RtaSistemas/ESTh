@@ -1,6 +1,6 @@
 """
-Testes de es_de_elements.py — guarda de regressão pra fatos conferidos
-contra o THEMES.md real (gitlab.com/es-de/emulationstation-de), documentados
+Tests of es_de_elements.py: they protect facts that were checked against the real
+THEMES.md (gitlab.com/es-de/emulationstation-de) and that are documented
 no CLAUDE.md.
 """
 
@@ -12,11 +12,11 @@ SECONDARY_MULTIPLE_TAGS = {
     "image", "text", "video", "badges", "rating", "datetime", "gamelistinfo",
     "helpsystem", "clock", "systemstatus",
 }
-# helpsystem/clock/systemstatus são elementos especiais: sempre desenham por
-# cima de tudo (exceto o menu) e não têm prop `zIndex` no ES-DE real.
+# helpsystem/clock/systemstatus are special elements: always drawn on top of all
+# (except the menu), without a `zIndex` property in the real ES-DE.
 SPECIAL_NO_ZINDEX_TAGS = {"helpsystem", "clock", "systemstatus"}
-# helpsystem/systemstatus também não têm `size` — systemstatus usa `height`
-# em vez disso; clock TEM `size` (default None, semântica de auto-ajuste).
+# helpsystem/systemstatus also have no `size`: systemstatus uses `height`; clock HAS
+# `size` (default None, which means "adjust to the text").
 SPECIAL_NO_SIZE_TAGS = {"helpsystem", "systemstatus"}
 
 
@@ -62,11 +62,11 @@ def test_clock_has_size_prop_but_no_default_and_no_zindex():
 
 
 def test_every_element_has_pos_and_origin_props():
-    # pos/origin existem em todo elemento do schema (mesmo quando pos não
-    # tem default real) — só size/zIndex variam por elemento especial.
+    # pos/origin exist in each element of the schema (even when pos has no real
+    # default); only size/zIndex depend on the special element.
     for tag, element_def in ELEMENTS.items():
         prop_names = {p.name for p in element_def.properties}
-        assert {"pos", "origin"} <= prop_names, f"<{tag}> não tem pos/origin"
+        assert {"pos", "origin"} <= prop_names, f"<{tag}> has no pos/origin"
 
 
 def test_every_element_except_special_no_size_has_size_prop():
@@ -74,7 +74,7 @@ def test_every_element_except_special_no_size_has_size_prop():
         if tag in SPECIAL_NO_SIZE_TAGS:
             continue
         prop_names = {p.name for p in element_def.properties}
-        assert "size" in prop_names, f"<{tag}> não tem size"
+        assert "size" in prop_names, f"<{tag}> has no size"
 
 
 def test_every_element_except_special_no_zindex_has_zindex_prop():
@@ -82,13 +82,13 @@ def test_every_element_except_special_no_zindex_has_zindex_prop():
         if tag in SPECIAL_NO_ZINDEX_TAGS:
             continue
         prop_names = {p.name for p in element_def.properties}
-        assert "zIndex" in prop_names, f"<{tag}> não tem zIndex"
+        assert "zIndex" in prop_names, f"<{tag}> has no zIndex"
 
 
 def test_primary_elements_have_real_documented_pos_size_origin_defaults():
-    # carousel/grid/textlist têm defaults reais e distintos entre si — não
-    # é uma caixa genérica compartilhada (bug corrigido: COMMON_TRANSFORM_PROPS
-    # não deve mais alimentar esses três com um default inventado).
+    # carousel/grid/textlist have real defaults that differ from each other, not a
+    # shared generic box: COMMON_TRANSFORM_PROPS must not give these three an
+    # invented default.
     expected = {
         "carousel": {"pos": (0.0, 0.38378), "size": (1.0, 0.2324)},
         "grid": {"pos": (0.0, 0.1), "size": (1.0, 0.8)},
@@ -102,11 +102,10 @@ def test_primary_elements_have_real_documented_pos_size_origin_defaults():
 
 
 def test_elements_without_any_real_pos_size_default_stay_none():
-    # image/video/text/datetime/gamelistinfo: o ES-DE real não documenta
-    # NENHUM default pra pos/size desses elementos — herdar um valor
-    # inventado seria menos honesto que deixar `None` (o próprio tema tem
-    # que fornecer, normalmente via <include>/<aspectRatio> ainda não
-    # suportado por este editor).
+    # image/video/text/datetime/gamelistinfo: the real ES-DE documents NO default
+    # for pos/size of these elements. An invented value would be less honest than
+    # `None`: the theme itself must supply it, usually with an
+    # <include>/<aspectRatio>.
     for tag in ("image", "video", "text", "datetime", "gamelistinfo"):
         prop_by_name = {p.name: p for p in ELEMENTS[tag].properties}
         assert prop_by_name["pos"].default is None, tag
@@ -121,8 +120,8 @@ def test_badges_and_rating_have_size_default_but_no_pos_default():
 
 
 def test_no_property_that_es_de_does_not_have():
-    # Nomes que este schema já teve e que não existem no THEMES.md. O ES-DE
-    # é estrito: um erro na estrutura faz o tema não carregar.
+    # Names that this schema had and that do not exist in THEMES.md. ES-DE is
+    # strict: an error in the structure stops the theme from loading.
     wrong = {
         "image": {"imageCornerRadius"}, "video": {"defaultImagePath"}, "badges": {"itemsPerRow"},
         "grid": {"rows", "columns"}, "textlist": {"color"},

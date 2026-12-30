@@ -1,14 +1,13 @@
 """
-Geometria de posicionamento normalizado (0..1) do ES-DE.
+Geometry of the normalized (0..1) positions of ES-DE.
 
-Aplica o mesmo princípio de precisão geométrica usado no Box3D (onde um
-invariante de referência - lá 8192px - ancora todo cálculo de escala):
-aqui o invariante de referência é a REFERENCE_RESOLUTION do schema, e todo
-pos/size/origin do tema é convertido para essa base antes de ir para o
-canvas, e reconvertido para normalizado antes de voltar ao XML.
+One reference anchors all scale calculations: the REFERENCE_RESOLUTION of the
+schema. Each pos/size/origin of the theme is converted to that base before it
+goes to the canvas, and converted back to normalized before it returns to the
+XML.
 
-Isso garante que o editor nunca acumula erro de arredondamento visível ao
-alternar entre "editar visualmente" e "editar valor numérico".
+Thus the editor never accumulates a visible rounding error when you alternate
+between "edit on the canvas" and "edit the number".
 """
 
 from dataclasses import dataclass
@@ -24,7 +23,7 @@ class PixelPoint:
 
 @dataclass(frozen=True)
 class PixelBox:
-    """Retângulo em pixels já resolvendo `origin`, pronto para desenhar no canvas."""
+    """Rectangle in pixels with `origin` already applied, ready to draw on the canvas."""
     x: float
     y: float
     width: float
@@ -35,7 +34,7 @@ def normalized_to_pixels(
     value: tuple[float, float],
     reference: tuple[int, int] = REFERENCE_RESOLUTION,
 ) -> PixelPoint:
-    """Converte um NORMALIZED_PAIR (pos ou size) para pixels na resolução de referência."""
+    """Converts a NORMALIZED_PAIR (pos or size) to pixels at the reference resolution."""
     ref_w, ref_h = reference
     x, y = value
     return PixelPoint(x=x * ref_w, y=y * ref_h)
@@ -45,7 +44,7 @@ def pixels_to_normalized(
     point: PixelPoint,
     reference: tuple[int, int] = REFERENCE_RESOLUTION,
 ) -> tuple[float, float]:
-    """Inverso de normalized_to_pixels — usado ao arrastar um elemento no canvas."""
+    """Inverse of normalized_to_pixels, used when an element is dragged on the canvas."""
     ref_w, ref_h = reference
     return (point.x / ref_w, point.y / ref_h)
 
@@ -57,11 +56,11 @@ def resolve_element_box(
     reference: tuple[int, int] = REFERENCE_RESOLUTION,
 ) -> PixelBox:
     """
-    Resolve pos + size + origin para um retângulo em pixels pronto para desenho.
+    Resolves pos + size + origin to a rectangle in pixels, ready to draw.
 
-    `origin` define qual ponto do elemento coincide com `pos`. Ex.: origin
-    (0.5, 0.5) com pos (0.5, 0.5) centraliza o elemento na tela — replica o
-    comportamento documentado no THEMES-DEV.md.
+    `origin` tells which point of the element goes on `pos`. Example: origin
+    (0.5, 0.5) with pos (0.5, 0.5) centers the element on the screen, the same
+    behavior that THEMES.md documents.
     """
     pos_px = normalized_to_pixels(pos, reference)
     size_px = normalized_to_pixels(size, reference)
@@ -79,8 +78,8 @@ def box_top_left_to_pos(
     reference: tuple[int, int] = REFERENCE_RESOLUTION,
 ) -> tuple[float, float]:
     """
-    Inverso de resolve_element_box — usado quando o usuário arrasta um elemento
-    no canvas e precisamos gravar de volta o `pos` normalizado no modelo/XML.
+    Inverse of resolve_element_box, used when the user drags an element on the
+    canvas and the normalized `pos` goes back to the model/XML.
     """
     size_px = normalized_to_pixels(size, reference)
     pos_px_x = box_top_left.x + (origin[0] * size_px.x)

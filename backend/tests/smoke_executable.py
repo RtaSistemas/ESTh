@@ -1,9 +1,9 @@
 """
-Testa o ESTh empacotado: a página abre, e um tema é aberto e salvo.
+Tests the packaged ESTh: the page opens, and a theme is opened and saved.
 
     python tests/smoke_executable.py dist/esth
 
-Só biblioteca padrão: roda contra o executável, sem usar o código do backend.
+Only the standard library: it runs against the executable, without the backend code.
 """
 
 import json
@@ -30,20 +30,20 @@ def call(path: str, body: dict | None = None) -> bytes:
 def wait_until_ready(process: subprocess.Popen) -> None:
     for _ in range(60):
         if process.poll() is not None:
-            sys.exit(f"o programa fechou com o código {process.returncode}")
+            sys.exit(f"the program stopped with the code {process.returncode}")
         try:
             call("/schema")
             return
         except (urllib.error.URLError, OSError):
             time.sleep(0.5)
-    sys.exit("o programa não respondeu em 30 segundos")
+    sys.exit("the program did not respond in 30 seconds")
 
 
 def main(executable: str) -> None:
     process = subprocess.Popen([executable, "--no-browser", "--port", str(PORT)])
     try:
         wait_until_ready(process)
-        assert b'<div id="root">' in call("/"), "a página não está no executável"
+        assert b'<div id="root">' in call("/"), "the page is not in the executable"
         assert len(json.loads(call("/schema"))["elements"]) == 13
 
         with tempfile.TemporaryDirectory() as folder:
@@ -55,7 +55,7 @@ def main(executable: str) -> None:
             assert theme.read_bytes() == THEME.replace(b"0 0", b"0.50000 0.50000")
             [backup] = Path(folder, ".esth-backup").iterdir()
             assert backup.read_bytes() == THEME
-        print("executável: ok")
+        print("executable: ok")
     finally:
         process.terminate()
         process.wait(10)

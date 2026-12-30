@@ -2,8 +2,8 @@ import type { FileEdits, ThemeElement, ThemeModel } from "./schema/types";
 
 export const THEME_FILE = "theme.xml";
 
-// Cópia para editar. Os textos originais (`source`) são só referenciados:
-// copiá-los a cada passo do histórico gastaria memória à toa.
+// Copy to edit. The original texts (`source`) are only referenced: copying them
+// on each history step would waste memory.
 export function cloneModel({ source, files, ...rest }: ThemeModel): ThemeModel {
   const copy: ThemeModel = structuredClone(rest);
   if (source !== undefined) copy.source = source;
@@ -24,41 +24,41 @@ export const isEdited = ({ revision, edits, variables = {}, names = {}, removed 
   revision !== undefined ||
   [...Object.values(edits), variables, names, removed, added, newVariables].some((values) => Object.keys(values).length > 0);
 
-/** As propriedades que o modelo muda em um elemento de um arquivo. */
+/** The properties that the model changes in an element of a file. */
 export function fileProperties(model: ThemeModel, file: string, place: number | string): Record<string, unknown> {
   const entry = model.files?.[file];
   return entry?.added?.[place]?.properties ?? entry?.edits[place] ?? {};
 }
 
-/** Uma chave para um elemento novo, que nenhum outro do arquivo usa. */
+/** A key for a new element, which no other in the file uses. */
 export function newKey(file: FileEdits | undefined): string {
   let number = 1;
   while (file?.added?.[`new${number}`]) number++;
   return `new${number}`;
 }
 
-/** Todos os nomes escritos no tema, também os de variantes que não estão na tela. */
+/** All names written in the theme, also those of variants that are not on the screen. */
 export function namesIn(texts: string[]): Set<string> {
   const names = texts.flatMap((text) => [...text.matchAll(/\sname\s*=\s*(?:"([^"]*)"|'([^']*)')/g)]);
   return new Set(names.flatMap(([, double, single]) => (double ?? single).split(/[,\s]+/)));
 }
 
-/** Os arquivos, além do theme.xml, que têm edições. */
+/** The files, other than theme.xml, that have edits. */
 export function editedFiles(model: ThemeModel): string[] {
   return Object.entries(model.files ?? {})
     .filter(([name, file]) => name !== THEME_FILE && isEdited(file))
     .map(([name]) => name);
 }
 
-/** Onde o editor guarda a versão de cada arquivo que gravou. */
+/** Where the editor keeps the version of each file that it wrote. */
 export function revisionKey(folder: string, file: string): string {
   return file === THEME_FILE ? folder : `${folder}/${file}`;
 }
 
 /**
- * O modelo que vai para o backend. Um arquivo sem edições (depois de um
- * Desfazer) só importa se o editor já o gravou: aí ele volta ao original.
- * Senão, vale o que está no disco.
+ * The model that goes to the backend. A file without edits (after an Undo) matters
+ * only if the editor already wrote it: then it goes back to the original. If not,
+ * what is on the disk counts.
  */
 export function outgoing(model: ThemeModel, revisions: Record<string, string>): ThemeModel {
   if (!model.files) return model;
@@ -69,9 +69,9 @@ export function outgoing(model: ThemeModel, revisions: Record<string, string>): 
 }
 
 /**
- * O modelo com o texto original de *name*, para uma edição nele. Vale para
- * todos os passos do histórico: com o texto, um Desfazer depois de salvar
- * também desfaz o arquivo no disco.
+ * The model with the original text of *name*, for an edit in it. It applies to all
+ * history steps: with the text, an Undo after a save also undoes the file on the
+ * disk.
  */
 export function withFile(model: ThemeModel, folder: string, name: string, source: string, saved: boolean): ThemeModel {
   const known = model.files?.[name];
@@ -80,8 +80,8 @@ export function withFile(model: ThemeModel, folder: string, name: string, source
   return { ...model, files: { ...model.files, [name]: file } };
 }
 
-// O ES-DE junta elementos de mesmo tipo e nome em um só, então um nome
-// repetido alteraria o elemento que já existe.
+// ES-DE joins elements with the same type and name into one, so a repeated name
+// would change the element that exists.
 export function unusedName(type: string, elements: ThemeElement[], taken: Set<string> = new Set()): string {
   const used = new Set([...taken, ...elements.filter((el) => el.type === type).map((el) => el.name)]);
   let number = 1;

@@ -1,7 +1,6 @@
-// Cobre a regra central do Inspector (CLAUDE.md): não conhece tipo de
-// elemento hardcoded, só escolhe o input pelo PropType. Um ElementDef
-// fake com uma propriedade de cada tipo já cobre todos os ramos do
-// componente sem precisar de nenhum elemento real do schema.
+// The central rule of the Inspector (CLAUDE.md): it knows no element type, it only
+// chooses the input by the PropType. A fake ElementDef with one property of each
+// type covers all branches of the component without a real element of the schema.
 
 import { describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -47,28 +46,28 @@ const ELEMENT: ThemeElement = {
   },
 };
 
-describe("Inspector — estados sem elemento", () => {
-  it("mostra 'Selecione um elemento' quando nada está selecionado", () => {
+describe("Inspector: states without an element", () => {
+  it("shows 'Select an element' when nothing is selected", () => {
     render(<Inspector element={null} elementDef={null} onChange={vi.fn()} />);
-    expect(screen.getByText(/Selecione um elemento no canvas/)).toBeInTheDocument();
+    expect(screen.getByText(/Select an element on the canvas/)).toBeInTheDocument();
   });
 
-  it("mostra a contagem quando multiSelectedCount > 1, mesmo com element/elementDef presentes", () => {
+  it("shows the count when multiSelectedCount > 1, even with element/elementDef", () => {
     render(
       <Inspector element={ELEMENT} elementDef={ELEMENT_DEF} multiSelectedCount={3} onChange={vi.fn()} />
     );
-    expect(screen.getByText(/3 elementos selecionados/)).toBeInTheDocument();
+    expect(screen.getByText(/3 elements selected/)).toBeInTheDocument();
     expect(screen.queryByText("image")).not.toBeInTheDocument();
   });
 
-  it("edita normalmente quando multiSelectedCount é 1 ou 0", () => {
+  it("edits normally when multiSelectedCount is 1 or 0", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} multiSelectedCount={1} onChange={vi.fn()} />);
     expect(screen.getByText("image")).toBeInTheDocument();
   });
 });
 
-describe("Inspector — escolha de input por PropType", () => {
-  it("NORMALIZED_PAIR: dois inputs numéricos com os valores de X/Y", () => {
+describe("Inspector: choice of the input by PropType", () => {
+  it("NORMALIZED_PAIR: two number inputs with the X/Y values", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const posRow = screen.getByText("pos").closest(".prop-row")!;
     const inputs = posRow.querySelectorAll("input");
@@ -77,7 +76,7 @@ describe("Inspector — escolha de input por PropType", () => {
     expect((inputs[1] as HTMLInputElement).value).toBe("0.25");
   });
 
-  it("NORMALIZED_PAIR: editar X chama onChange com [novoX, yAntigo]", () => {
+  it("NORMALIZED_PAIR: an edit of X calls onChange with [newX, oldY]", () => {
     const onChange = vi.fn();
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={onChange} />);
     const posRow = screen.getByText("pos").closest(".prop-row")!;
@@ -86,7 +85,7 @@ describe("Inspector — escolha de input por PropType", () => {
     expect(onChange).toHaveBeenCalledWith("pos", [0.75, 0.25]);
   });
 
-  it("UNSIGNED_INTEGER: input numérico respeitando minValue", () => {
+  it("UNSIGNED_INTEGER: number input that obeys minValue", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const row = screen.getByText("zIndex").closest(".prop-row")!;
     const input = row.querySelector("input") as HTMLInputElement;
@@ -94,7 +93,7 @@ describe("Inspector — escolha de input por PropType", () => {
     expect(input.min).toBe("0");
   });
 
-  it("BOOLEAN: checkbox refletindo o valor e onChange com o novo boolean", () => {
+  it("BOOLEAN: checkbox with the value, and onChange with the new boolean", () => {
     const onChange = vi.fn();
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={onChange} />);
     const row = screen.getByText("tile").closest(".prop-row")!;
@@ -104,7 +103,7 @@ describe("Inspector — escolha de input por PropType", () => {
     expect(onChange).toHaveBeenCalledWith("tile", false);
   });
 
-  it("COLOR: input color + hex textual com o valor real", () => {
+  it("COLOR: color input and hex text with the real value", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const row = screen.getByText("color").closest(".prop-row")!;
     const colorInput = row.querySelector('input[type="color"]') as HTMLInputElement;
@@ -112,7 +111,7 @@ describe("Inspector — escolha de input por PropType", () => {
     expect(row.querySelector(".color-field-hex")?.textContent).toBe("#112233FF");
   });
 
-  it("STRING com validValues: select com as opções do schema", () => {
+  it("STRING with validValues: select with the options of the schema", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const row = screen.getByText("horizontalAlignment").closest(".prop-row")!;
     const select = row.querySelector("select") as HTMLSelectElement;
@@ -120,7 +119,7 @@ describe("Inspector — escolha de input por PropType", () => {
     expect(Array.from(select.options).map((o) => o.value)).toEqual(["left", "center", "right"]);
   });
 
-  it("PATH: input de texto simples", () => {
+  it("PATH: simple text input", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const row = screen.getByText("path").closest(".prop-row")!;
     const input = row.querySelector('input[type="text"]') as HTMLInputElement;
@@ -128,8 +127,8 @@ describe("Inspector — escolha de input por PropType", () => {
   });
 });
 
-describe("Inspector — badge de tipo por grupo do schema", () => {
-  it("usa --badge-primary-group quando elementDef.group === 'primary'", () => {
+describe("Inspector: type badge by the group in the schema", () => {
+  it("uses --badge-primary-group when elementDef.group === 'primary'", () => {
     render(
       <Inspector
         element={ELEMENT}
@@ -141,7 +140,7 @@ describe("Inspector — badge de tipo por grupo do schema", () => {
     expect(badge.style.getPropertyValue("--type-badge-color")).toBe("var(--badge-primary-group)");
   });
 
-  it("usa --badge-secondary-group quando elementDef.group === 'secondary'", () => {
+  it("uses --badge-secondary-group when elementDef.group === 'secondary'", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const badge = screen.getByText("image");
     expect(badge.style.getPropertyValue("--type-badge-color")).toBe("var(--badge-secondary-group)");

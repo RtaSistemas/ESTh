@@ -1,5 +1,5 @@
-// Jogo de exemplo: o editor não lê a gamelist do usuário. Os rótulos seguem o
-// ES-DE em inglês, que é como os temas costumam ser feitos.
+// Sample game: the editor does not read the gamelist of the user. The labels are
+// those of ES-DE in English, which is how themes are usually made.
 
 export const GAMES = [
   "Super Mario World",
@@ -24,7 +24,7 @@ export const GAMES = [
   "Zombies Ate My Neighbors",
 ];
 
-/** Quantos dos primeiros jogos são favoritos (ganham a estrela na lista). */
+/** How many of the first games are favorites (they get the star in the list). */
 export const FAVORITES = 2;
 
 export const RATING = 4.5;
@@ -109,12 +109,12 @@ const FIELDS: Record<string, (date: Date) => string> = {
   "%": () => "%",
 };
 
-/** Os códigos de data do ES-DE; um código desconhecido fica como está. */
+/** The date codes of ES-DE; an unknown code stays as it is. */
 export function strftime(format: string, date: Date): string {
   return format.replace(/%(.)/g, (whole, code) => FIELDS[code]?.(date) ?? whole);
 }
 
-/** Botões que o ES-DE mostra na barra de ajuda, por view. */
+/** Buttons that ES-DE shows in the help bar, by view. */
 export const HELP: Record<"system" | "gamelist", Array<[entry: string, label: string]>> = {
   system: [
     ["start", "menu"],

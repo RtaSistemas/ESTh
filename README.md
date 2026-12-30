@@ -49,7 +49,7 @@ flowchart LR
 
 ESTh does not run games and does not read your game collection. In the theme
 folder, it changes only the XML files that you edited, and only when you click
-**Salvar** (Save).
+**Save**.
 
 ## Words that you must know
 
@@ -152,11 +152,8 @@ this program uses the same Python environment.
 ## First theme in 10 minutes
 
 This procedure uses the example theme that ESTh shows at the first start. If
-you changed it, click **Arquivo** (File) and **Novo tema** (New theme) first. This deletes the
+you changed it, click **File** and **New theme** first. This deletes the
 current work.
-
-The buttons of the editor are in Portuguese. This README gives the
-translation.
 
 **1. Prepare a small theme folder.** Put any PNG image in it, with the name
 `frame.png`:
@@ -191,14 +188,13 @@ Contents of `colors.xml`:
 </theme>
 ```
 
-**2. Load the image.** Click **Arquivo** (File), then **Importar pasta de
-assets** (Import assets folder), and select the `my-theme` folder. Your image replaces the blue
+**2. Load the image.** Click **File**, then **Import assets
+folder**, and select the `my-theme` folder. Your image replaces the blue
 rectangle.
 
-**3. Load the color.** In the **Arquivo** menu, click **Importar
-capabilities.xml** and select that file. The **Cores** (Colors) list comes into
-view. In the same menu, click **Importar variáveis de dark** (Import variables
-of `dark`) and select `colors.xml`. The text
+**3. Load the color.** In the **File** menu, click **Import
+capabilities.xml** and select that file. The **Colors** list comes into
+view. In the same menu, click **Import variables of dark** and select `colors.xml`. The text
 "Super Mario World" changes from gray to yellow.
 
 **4. Move an element.** Click the text and drag it. The `pos` values in the
@@ -210,10 +206,10 @@ Inspector change.
 (**Adicionar elemento**, Add element). A window shows the types. Click `rating`.
 In the Inspector, set `pos` to `0.6` and `0.6`. Set `size` to `0.2` and `0.06`. Five stars show.
 
-**7. Correct an error.** At the top, click the left arrow (**Desfazer**, Undo) or
-the right arrow (**Refazer**, Redo).
+**7. Correct an error.** At the top, click the left arrow (**Undo**) or
+the right arrow (**Redo**, Redo).
 
-**8. Save the result.** In the **Arquivo** menu, click **Exportar theme.xml** (Export). The browser
+**8. Save the result.** In the **File** menu, click **Export theme.xml**. The browser
 downloads the file. It contains the new element:
 
 ```xml
@@ -230,7 +226,7 @@ set. ES-DE uses its default values for the others.
 
 The screen has the list of elements on the left, the canvas in the center, and
 the properties on the right. The bar at the top shows the name of the theme
-folder, and "Salvo" (Saved) or "Não salvo" (Not saved). Put the pointer on the
+folder, and "Saved" or "Not saved". Put the pointer on the
 name to read the full path.
 
 A button that shows only a symbol has a name. Put the pointer on it to read it.
@@ -239,24 +235,23 @@ A button that shows only a symbol has a name. Put the pointer on it to read it.
 
 | Button | Function |
 |---|---|
-| **Abrir pasta do tema** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
-| **Salvar** | Writes the files that you edited in that folder. ESTh keeps the previous versions. |
-| **Arquivo** | Opens the menu below. |
-| **Desfazer** / **Refazer** | Undo / redo. If you type a number, or push an arrow key many times without a pause, that is one step. |
+| **Open theme folder** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
+| **Save** | Writes the files that you edited in that folder. ESTh keeps the previous versions. |
+| **File** | Opens the menu below. |
+| **Undo** / **Redo** | Undo / redo. If you type a number, or push an arrow key many times without a pause, that is one step. |
 
-In the **Arquivo** (File) menu, **Criar variante ou arquivo** (Make a variant or
-a file) makes a [new part of the theme](#make-a-variant-or-a-file). It is there
+In the **File** menu, **Create variant or file** makes a [new part of the theme](#make-a-variant-or-a-file). It is there
 only when the canvas shows the full theme. The other items are for work without
 the folder of the theme:
 
 | Item | Function |
 |---|---|
-| **Novo tema** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
-| **Importar theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
-| **Exportar theme.xml** | Downloads the theme file. |
-| **Importar capabilities.xml** | Loads the list of color schemes. |
-| **Importar variáveis** | Loads the variable values for the selected color scheme. |
-| **Importar pasta de assets** | Loads the images from a folder. |
+| **New theme** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
+| **Import theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
+| **Export theme.xml** | Downloads the theme file. |
+| **Import capabilities.xml** | Loads the list of color schemes. |
+| **Import variables** | Loads the variable values for the selected color scheme. |
+| **Import assets folder** | Loads the images from a folder. |
 
 The last three items do not show if ESTh gets that data from the folder.
 
@@ -271,20 +266,19 @@ different one, because a click on the canvas selects the one in front.
 
 - Below the name is the file or the block that contains the element. "e mais 2"
   means "and 2 more places". Put the pointer on the line to read all of them.
-- "só no menu" (only in the menu) and "oculto" (hidden) identify an element
+- "menu only" and "hidden" identify an element
   that ES-DE does not show on this screen. If you select it, the canvas shows
   its outline.
 
 | Button | Function |
 |---|---|
-| **Adicionar elemento** (+) | Opens a window. You select where the element goes, and its type. |
-| **Remover selecionado** (trash) | Removes the selected elements. |
+| **Add element** (+) | Opens a window. You select where the element goes, and its type. |
+| **Remove selected** (trash) | Removes the selected elements. |
 
 **Where a new element goes.** The window shows the places in the theme that apply
 to the options that you see: the primary part of `theme.xml`, a variant, an aspect
 ratio or an included file. An element in a variant shows only with that variant.
-If you do not know which place to use, keep "Parte principal do tema" (Primary
-part of the theme).
+If you do not know which place to use, keep "Main part of the theme".
 
 **What the removal changes.** A theme can define one element in many places. If
 the element is not only in the primary part, ESTh shows all the places and you
@@ -301,10 +295,10 @@ with it. You can undo the removal.
 
 The bar at the bottom of the canvas has two controls:
 
-- **Grade** (Grid) shows lines. The number is the distance between them, as a
+- **Grid** shows lines. The number is the distance between them, as a
   fraction of the screen. When you drag an element, its top left corner goes to
   the nearest line. When you resize, the corner that you drag goes there.
-- **−** and **+** change the zoom. **Ajustar** (Fit) shows the full screen again.
+- **−** and **+** change the zoom. **Fit** shows the full screen again.
   You can also hold `Ctrl` and turn the mouse wheel. 100% is the real size.
 
 With the full theme, only a selected element has a label. In the other mode,
@@ -331,12 +325,12 @@ property to read more. Read
 
 The two buttons near the name change the element itself:
 
-- **Mudar o nome** (Change the name) changes the name in all the theme. This
+- **Rename** changes the name in all the theme. This
   includes the variants and the files that you do not see now, because ES-DE uses
   the type and the name to join the definitions of an element. The change can
   edit many files. If two elements have the same `zIndex`, ES-DE draws them in the
   sequence of their type and name, so a new name can change which one is in front.
-- **Mover ou copiar** (Move or copy) changes the place in the theme that contains
+- **Move or copy** changes the place in the theme that contains
   the element. It does not change its position on the screen. Read
   [Move or copy an element](#move-or-copy-an-element).
 
@@ -344,8 +338,8 @@ If you select two or more elements, the Inspector shows buttons to align them:
 
 | Button | Function |
 |---|---|
-| **Esquerda** / **Topo** | Aligns the elements to the left edge / top edge. |
-| **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
+| **Left** / **Top** | Aligns the elements to the left edge / top edge. |
+| **Center H** / **Center V** | Puts the centers on the same horizontal position / vertical position. |
 
 ### Keyboard
 
@@ -387,19 +381,19 @@ The center of the image is at the center of the screen. With `origin` `0 0`,
 the top left corner of the image would be there instead.
 
 The canvas has the 16:9 shape. If a theme supplies other shapes, you can select
-one in the **Tela** (Screen) list. The shorter side has always 1080 pixels.
+one in the **Screen** list. The shorter side has always 1080 pixels.
 
 ## Edit a theme that exists
 
-**1.** Click **Abrir pasta do tema** (Open theme folder). Go to the folder that
-contains `theme.xml`, or write its full path. Click **Abrir este tema** (Open
-this theme).
+**1.** Click **Open theme folder**. Go to the folder that
+contains `theme.xml`, or write its full path. Click **Open
+this theme**.
 
 **2.** Edit the theme.
 
-**3.** Click **Salvar** (Save). The bar at the top shows "Salvo"
-("Saved") when all your changes are in the files, and "Não salvo" ("Not
-saved") when they are not.
+**3.** Click **Save**. The bar at the top shows "Saved"
+when all your changes are in the files, and "Not
+saved" when they are not.
 
 ESTh keeps your original file. It changes only the values that you
 edited. Comments, spaces, `<include>`, `<variant>` and all other data stay as
@@ -424,8 +418,8 @@ one. If it cannot write one of them, it puts the previous versions back.
 opened it, ESTh asks you before it replaces the file. The version of the other
 program goes to `.esth-backup`.
 
-You can also work without the folder. **Importar theme.xml** opens one file,
-and **Exportar theme.xml** downloads the result. Then you must import the
+You can also work without the folder. **Import theme.xml** opens one file,
+and **Export theme.xml** downloads the result. Then you must import the
 images yourself, and copy the new file into the theme folder.
 
 > **Caution:** ESTh is under development. Make a copy of the theme first, and
@@ -452,7 +446,7 @@ name of the selected folder and compares the remaining path with the theme:
 
 **Messages.** A panel below the canvas shows messages. With the full theme, they
 tell you about errors in the files of the theme. For one file, they tell you
-what the preview cannot show. For example, "bloco <include> ainda não suportado" means
+what the preview cannot show. For example, "the editor does not support the <include> block yet" means
 "block <include> is not supported yet". The export keeps these items.
 
 **Elements in two views.** A theme can use one block for two views, such as
@@ -471,12 +465,12 @@ lists. They change only the preview. They do not change the theme.
 
 | List | Function |
 |---|---|
-| **Mostrar** (Show) | **Tema completo** (Full theme) reads all the files of the theme, in the same sequence as ES-DE. **Só o theme.xml** (Only `theme.xml`) shows only the elements of that file. |
-| **Variante** | The variant of the theme. |
-| **Cores** | The color scheme. |
-| **Fonte** | The font size. |
-| **Tela** | The shape of the screen. |
-| **Sistema** | The game system, for example Super Nintendo. Many themes have different images and text for each system. |
+| **Show** | **Full theme** reads all the files of the theme, in the same sequence as ES-DE. **Only theme.xml** shows only the elements of that file. |
+| **Variant** | The variant of the theme. |
+| **Colors** | The color scheme. |
+| **Font** | The font size. |
+| **Screen** | The shape of the screen. |
+| **System** | The game system, for example Super Nintendo. Many themes have different images and text for each system. |
 
 A list does not show if the theme does not supply that option. ESTh gets the
 options from `capabilities.xml`.
@@ -498,7 +492,7 @@ flowchart TD
 ```
 
 > **Caution:** A file or a block can apply to many systems or variants. For
-> example, if you move an element while **Tela** is 4:3, the change can go to a
+> example, if you move an element while **Screen** is 4:3, the change can go to a
 > file that only 4:3 screens use. If the file applies to all systems, the
 > element moves in all of them. Look at the text below the property, and use the
 > lists above to examine the result with other options.
@@ -506,13 +500,13 @@ flowchart TD
 ### Move or copy an element
 
 For example, a clock is only in the variant `list`, and you want it in all the
-variants. Select the clock, click **Mover ou copiar**, and select the primary
+variants. Select the clock, click **Move or copy**, and select the primary
 part of the theme.
 
-- **Mover** (Move) collects all the definitions that the element has with the
+- **Move** collects all the definitions that the element has with the
   options that you see, and writes one definition in the new place. Definitions
   in other variants stay where they are.
-- **Copiar** (Copy) makes a second element with a new name, such as `clock2`. The
+- **Copy** makes a second element with a new name, such as `clock2`. The
   first one does not change.
 - The window also shows the variants and aspect ratios that you do not see now.
   To see the element there, change the option above the canvas.
@@ -528,22 +522,22 @@ A theme can write `${mainColor}` in place of a color. The value of `mainColor` i
 in a different place, often one value for each color scheme. If you change such a
 property, ESTh asks you what to change:
 
-- **Mudar mainColor** (Change `mainColor`): changes the variable. All the
+- **Change mainColor**: changes the variable. All the
   properties that use it change. If the variable is in the block of a color
   scheme, the other schemes do not change. But one block can have the names of
   many schemes, and then all of them change. ESTh shows the names. If the
   variable uses a second variable, ESTh lets you select one of them.
-- **Mudar só aqui** (Change only here): writes a fixed value in place of the
+- **Change only here**: writes a fixed value in place of the
   variable. Then this property has the same value in all the color schemes.
 
 For a number, ESTh asks when you push `Enter` or go out of the field.
 
 If you select a variable, ESTh does not ask again for it. To get the question
-again, click **Perguntar de novo** (Ask again) below the property.
+again, click **Ask again** below the property.
 
 A text or a path is different. Its field shows the text of the file, with the
 variable, and you change that text. To change the variable, use the
-**Variáveis** tab.
+**Variables** tab.
 
 ### Make a variable
 
@@ -552,19 +546,18 @@ the same time. You can also give the variable a different value in each color
 scheme.
 
 1. Select an element and point to the property, for example `color`.
-2. Click the button with the chain, **Usar uma variável** (Use a variable).
-3. Click **Do tema** (From the theme) to select a variable that exists. Or click
-   **Nova** (New), write a name, and click **Criar e usar** (Create and use).
+2. Click the button with the chain, **Use a variable**.
+3. Click **From the theme** to select a variable that exists. Or click
+   **New**, write a name, and click **Create and use**.
 
 A new variable starts with the value of the property. You select how many values
 it has:
 
-- **Um valor para o tema inteiro**: one value for all the theme.
-- **Um valor para cada esquema de cores**: one value for each color scheme. All of
-  them start with the same value. To change one, select the scheme in the
-  **Cores** list and use the **Variáveis** tab. Some themes have one block for
+- **One value for the whole theme**.
+- **One value for each color scheme**. All of them start with the same value. To change one, select the scheme in the
+  **Colors** list and use the **Variables** tab. Some themes have one block for
   many schemes, and those schemes have the same value.
-- **Um valor para cada tamanho de fonte**: the same, for each font size.
+- **One value for each font size**: the same, for the font sizes.
 
 ES-DE does not load a theme if a property uses a variable that has no value. Thus
 ESTh examines the theme with each variant, color scheme, font size, aspect ratio
@@ -577,18 +570,18 @@ not make the change, and tells you which one.
 The options of a theme are the variants, the color schemes, the screen shapes and
 the font sizes. The user selects them in the menu of ES-DE. To make one:
 
-1. Open the theme from its folder. In the **Arquivo** menu, click **Criar variante
-   ou arquivo**.
-2. Select the type: **Variante**, **Cores** (color scheme), **Tela** (screen
-   shape) or **Fonte** (font size).
-3. Write a name without spaces. The **Rótulo** (label) is the text in the menu of
+1. Open the theme from its folder. In the **File** menu, click **Create variant
+   or file**.
+2. Select the type: **Variant**, **Colors** (color scheme), **Screen** (screen
+   shape) or **Font** (font size).
+3. Write a name without spaces. The **Label** is the text in the menu of
    ES-DE. For a screen shape or a font size, select one from the list, because
    ES-DE accepts only those.
 4. Select how it starts:
-   - **Com uma cópia de** (With a copy of): it looks the same as an option that
+   - **With a copy of**: it looks the same as an option that
      exists. Then change it.
-   - **Vazia** (Empty): it has only what the theme shows with all options.
-5. Click **Criar** (Make). The canvas shows the new option.
+   - **Empty**: it has only what the theme shows with all options.
+5. Click **Create**. The canvas shows the new option.
 
 ESTh writes the name in `capabilities.xml` also. Without it, ES-DE does not load
 the theme.
@@ -602,7 +595,7 @@ leaves the colors without a value. ESTh examines the theme with the new option a
 each value of the other options, one at a time. If ES-DE would not load the
 theme, ESTh does not make the option. Start with a copy.
 
-To divide the theme into smaller parts, select **Arquivo** (File). Write the path
+To divide the theme into smaller parts, select **File**. Write the path
 from the theme folder, for example `parts/clock.xml`, and select the part of the
 theme that includes it. The file has no elements. It is then in the list of places
 when you add, move or copy an element.
@@ -613,11 +606,11 @@ delete files.
 
 ### The Variables tab
 
-Click **Variáveis** (Variables) at the top of the right panel. It shows each
+Click **Variables** at the top of the right panel. It shows each
 variable that the selected options use, by file and block, and the number of
 values in the preview that use it. Change the text, or click the color. To edit
-a different color scheme, select it in the **Cores** list first. The button
-**Nova variável** (New variable) makes a variable that no property uses yet.
+a different color scheme, select it in the **Colors** list first. The button
+**New variable** makes a variable that no property uses yet.
 
 If the value of a variable is a different variable, its color is locked. Change
 the color of that other variable.
@@ -629,7 +622,7 @@ files again.
 
 With the full theme, ESTh finds the values of the variables, and you can ignore
 this section. It is for a theme that you opened as one file, and for the
-**Só o theme.xml** mode.
+**Only theme.xml** mode.
 
 A color is a hexadecimal number: `RRGGBB` or `RRGGBBAA`. The last two digits
 are the opacity. `FF` is fully visible and `00` is invisible.
@@ -705,11 +698,11 @@ cannot change the custom icons of a theme.
 
 **Variables.** You can make a variable, use it and change its value. You cannot
 remove or rename a variable that you saved.
-To make a variable, open the theme from its folder. The **Variáveis** tab shows only the
+To make a variable, open the theme from its folder. The **Variables** tab shows only the
 variables that the selected options use.
 
-**Export.** **Exportar theme.xml** gives you only that file. If you changed other
-files, use **Salvar**.
+**Export.** **Export theme.xml** gives you only that file. If you changed other
+files, use **Save**.
 
 **The preview does not show:**
 
@@ -755,13 +748,13 @@ and show, but we did not compare them with ES-DE. Test your theme in ES-DE.
 | `npm run dev` shows port 5174 or a different port. | A different program uses port 5173. | Stop that program and start the frontend again. The backend does not accept other ports. |
 | An image shows as a blue rectangle. | The path in the theme does not match a loaded file, or it contains a variable with no value. | Open the theme from its folder. If you import one file, import also the folder that contains `theme.xml`. Compare the `path` property with the file names. |
 | Text is gray. | The color is a variable with no value. | Import `capabilities.xml`, select a scheme, and import the variables file. |
-| One change moved an element in other systems or variants too. | They use the same file or block. | Click **Desfazer** (Undo). Read [Where a change goes](#where-a-change-goes). |
+| One change moved an element in other systems or variants too. | They use the same file or block. | Click **Undo**. Read [Where a change goes](#where-a-change-goes). |
 | A property has the symbol 🔒 and you cannot change it. | The file changed on the disk after you edited it, or it uses an encoding that ESTh cannot write. | Open the folder again. If the symbol stays, save that file as UTF-8 in a text editor. |
-| "O preview não foi atualizado" ("The preview was not updated"). | A value is not correct, or ESTh cannot read the theme folder. | Read the cause in the message. The canvas shows the last correct preview. |
-| "O tema não foi importado." ("The theme was not imported.") | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
+| "The preview was not updated". | A value is not correct, or ESTh cannot read the theme folder. | Read the cause in the message. The canvas shows the last correct preview. |
+| "The theme was not imported." | The file is not correct XML, its first tag is not `<theme>`, or it contains a `DOCTYPE`. | Read the cause in the message and correct the file. |
 | "Erro interno do backend." ("Internal error of the backend.") | A defect in ESTh. | Look at the terminal of the backend. The last lines give the cause. |
-| "O tema não foi salvo." ("The theme was not saved.") | A value is not correct, the disk is full, or you do not have permission to write. | Read the cause in the message. If the theme is in a system folder, copy it to your themes folder first. |
-| "O tema não foi exportado." ("The theme was not exported.") | A value is not correct, or the backend does not operate. | The message gives the element, the property and the permitted range. Correct the value in the Inspector. |
+| "The theme was not saved." | A value is not correct, the disk is full, or you do not have permission to write. | Read the cause in the message. If the theme is in a system folder, copy it to your themes folder first. |
+| "The theme was not exported." | A value is not correct, or the backend does not operate. | The message gives the element, the property and the permitted range. Correct the value in the Inspector. |
 | The export of a theme has less data than the original. | You imported it with an older version of ESTh, which did not keep the original file. | Import the original `theme.xml` again. |
 | A type is gray in the window to add an element. | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
 
@@ -953,7 +946,7 @@ frontend/
 │   ├── components/Viewport.tsx    zoom and grid controls
 │   ├── components/Canvas.tsx      canvas and mouse operations
 │   ├── components/DraftInput.tsx  field that keeps text that is not complete
-│   ├── components/Menu.tsx        Arquivo menu
+│   ├── components/Menu.tsx        File menu
 │   ├── components/Icon.tsx        symbols of the buttons and types
 │   ├── components/AddDialog.tsx   type and place of a new element
 │   ├── components/DestinationList.tsx     places of the theme, to select one

@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  /* Superfícies neutras: quem tem cor é o tema que está sendo editado. */
+  /* Neutral surfaces: the color belongs to the theme that is being edited. */
   --bg-app: #0c0e12;
   --bg-panel: #14171d;
   --bg-raised: #1c2028;
@@ -8,11 +8,11 @@
   --bg-field: #0f1217;
   --border: #262b35;
   --border-strong: #363d4a;
-  /* Contraste sobre --bg-panel: 15:1, 7.6:1 e 4.9:1. */
+  /* Contrast on --bg-panel: 15:1, 7.6:1 and 4.9:1. */
   --text-primary: #eceef2;
   --text-secondary: #a4acba;
   --text-muted: #828b9b;
-  /* O azul do projeto (#1b5fb4), mais claro para se destacar no fundo escuro. */
+  /* The blue of the project (#1b5fb4), lighter to stand out on the dark background. */
   --accent: #2b6fd4;
   --accent-hover: #3a7ee3;
   --accent-text: #7fb0ff;
@@ -80,7 +80,7 @@ p {
   stroke-linejoin: round;
 }
 
-/* ── Estrutura ─────────────────────────────────────────────────────────── */
+/* ── Structure ─────────────────────────────────────────────────────────── */
 
 .app-shell {
   display: flex;
@@ -179,7 +179,7 @@ p {
   flex: 1;
 }
 
-/* ── Botões e campos ───────────────────────────────────────────────────── */
+/* ── Buttons and fields ────────────────────────────────────────────────── */
 
 .btn {
   display: inline-flex;
@@ -368,7 +368,7 @@ input::placeholder {
   cursor: pointer;
 }
 
-/* ── Lista de elementos ────────────────────────────────────────────────── */
+/* ── List of elements ──────────────────────────────────────────────────── */
 
 .elements {
   display: flex;
@@ -468,7 +468,7 @@ input::placeholder {
   font-size: 11px;
 }
 
-/* ── Opções do preview ─────────────────────────────────────────────────── */
+/* ── Preview options ───────────────────────────────────────────────────── */
 
 .preview-options {
   display: flex;
@@ -505,7 +505,7 @@ input::placeholder {
   background: #3a414f;
   color: var(--text-primary);
 }
-/* O nome fica em cima do valor, dentro da área de clique: as opções cabem em uma linha. */
+/* The name is above the value, inside the click area: the options fit in one line. */
 .preview-option {
   position: relative;
   border-radius: var(--radius-md);
@@ -533,7 +533,7 @@ input::placeholder {
   font-weight: 500;
   text-overflow: ellipsis;
   cursor: pointer;
-  field-sizing: content; /* sem isto, a largura é a da opção mais longa */
+  field-sizing: content; /* without this, the width is that of the longest option */
 }
 .preview-option select {
   max-width: 176px;
@@ -575,10 +575,10 @@ select option {
 .viewport {
   flex: 1;
   display: flex;
-  align-items: safe center; /* sem "safe", o topo do canvas ficaria inalcançável */
+  align-items: safe center; /* without "safe", the top of the canvas would be out of reach */
   justify-content: safe center;
   min-width: 0;
-  padding: 24px 24px 68px; /* a barra do zoom flutua embaixo */
+  padding: 24px 24px 68px; /* the zoom bar floats at the bottom */
   overflow: auto;
   background: radial-gradient(#1d212a 1px, transparent 1px) 0 0 / 22px 22px;
 }
@@ -586,7 +586,7 @@ select option {
   color: var(--text-muted);
 }
 .canvas-frame {
-  flex-shrink: 0; /* com zoom, passa da área e a barra de rolagem aparece */
+  flex-shrink: 0; /* with zoom, it goes beyond the area and the scroll bar appears */
   background: #171a21;
   box-shadow: 0 0 0 1px var(--border-strong), 0 20px 50px rgba(0, 0, 0, 0.55);
 }
@@ -615,7 +615,7 @@ select option {
   text-align: center;
 }
 
-/* Avisos */
+/* Warnings */
 .warnings {
   flex-shrink: 0;
   background: var(--bg-panel);
@@ -657,7 +657,7 @@ select option {
   color: var(--text-secondary);
 }
 
-/* ── Painel de propriedades ────────────────────────────────────────────── */
+/* ── Properties panel ──────────────────────────────────────────────────── */
 
 .sidebar {
   display: flex;
@@ -806,7 +806,7 @@ select option {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-/* O tema não define: o campo mostra o padrão do ES-DE. */
+/* Not defined by the theme: the field shows the default of ES-DE. */
 .is-default .prop-label,
 .is-default input:not(:focus),
 .is-default select:not(:focus) {
@@ -943,7 +943,7 @@ input[type="color"]::-webkit-color-swatch {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-/* Variáveis */
+/* Variables */
 .inspector-body:first-child {
   padding-top: 14px;
 }
@@ -981,7 +981,7 @@ input[type="color"]::-webkit-color-swatch {
   color: var(--text-primary);
 }
 
-/* ── Janelas de pergunta ───────────────────────────────────────────────── */
+/* ── Question windows ──────────────────────────────────────────────────── */
 
 .dialog {
   width: min(520px, 92vw);
@@ -1034,6 +1034,7 @@ input[type="color"]::-webkit-color-swatch {
 
 .folder-dialog {
   width: min(620px, 92vw);
+  margin-top: 12vh; /* centered, it would move when the list arrives */
 }
 .folder-path,
 .folder-places {
@@ -1201,8 +1202,8 @@ input[type="color"]::-webkit-color-swatch {
   font-weight: 400;
 }
 
-/* ── Usar ou criar uma variável ────────────────────────────────────────── */
-/* Fica no fim do nome da propriedade, e só aparece com o mouse ou o teclado nela. */
+/* ── Use or create a variable ──────────────────────────────────────────── */
+/* At the end of the property name, and shown only with the mouse or the keyboard on it. */
 .prop-link {
   position: absolute;
   top: 4px;

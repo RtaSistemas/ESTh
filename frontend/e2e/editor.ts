@@ -9,7 +9,7 @@ export type Rgba = [number, number, number, number];
 export const RED: Rgba = [255, 0, 0, 255];
 export const BLUE: Rgba = [0, 0, 255, 255];
 
-/** PNG de 1x1 com uma cor só: o canvas estica, e a cor diz onde a imagem está. */
+/** A 1x1 PNG with one color: the canvas stretches it, and the color tells where the image is. */
 export function png([r, g, b, a]: Rgba): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
@@ -22,7 +22,7 @@ export function png([r, g, b, a]: Rgba): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(1, 0);
   header.writeUInt32BE(1, 4);
-  header.set([8, 6], 8); // 8 bits por canal, RGBA
+  header.set([8, 6], 8); // 8 bits for each channel, RGBA
   return Buffer.concat([
     Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
     chunk("IHDR", header),
@@ -31,7 +31,7 @@ export function png([r, g, b, a]: Rgba): Buffer {
   ]);
 }
 
-/** O editor aberto no navegador. Posições do canvas são frações, como no ES-DE. */
+/** The editor open in the browser. Canvas positions are fractions, as in ES-DE. */
 export class Editor {
   readonly dialogs: string[] = [];
 
@@ -47,7 +47,7 @@ export class Editor {
   }
 
   get undo() {
-    return this.page.getByRole("button", { name: "Desfazer" });
+    return this.page.getByRole("button", { name: "Undo" });
   }
 
   async open() {
@@ -62,22 +62,22 @@ export class Editor {
       .setInputFiles({ name, mimeType: "text/xml", buffer: Buffer.from(content) });
   }
 
-  /** Importa e espera a chegada: o Desfazer só liga quando o modelo muda. */
+  /** Imports and waits for the arrival: Undo becomes active only when the model changes. */
   async importTheme(xml: string) {
-    await this.importFile("Importar theme.xml", "theme.xml", xml);
+    await this.importFile("Import theme.xml", "theme.xml", xml);
     await expect(this.undo).toBeEnabled();
   }
 
   importInvalidTheme(xml: string) {
-    return this.importFile("Importar theme.xml", "theme.xml", xml);
+    return this.importFile("Import theme.xml", "theme.xml", xml);
   }
 
   importCapabilities(xml: string) {
-    return this.importFile("Importar capabilities.xml", "capabilities.xml", xml);
+    return this.importFile("Import capabilities.xml", "capabilities.xml", xml);
   }
 
   importVariables(xml: string) {
-    return this.importFile("Importar variáveis", "colors.xml", xml);
+    return this.importFile("Import variables", "colors.xml", xml);
   }
 
   async importAssets(files: Record<string, Buffer>) {
@@ -87,16 +87,16 @@ export class Editor {
       writeFileSync(join(root, path), content);
     }
     await this.page
-      .locator("label.file-btn", { hasText: "Importar pasta de assets" })
+      .locator("label.file-btn", { hasText: "Import assets folder" })
       .locator("input")
       .setInputFiles(root);
   }
 
   openMenu() {
-    return this.page.locator("summary", { hasText: "Arquivo" }).click();
+    return this.page.locator("summary", { hasText: "File" }).click();
   }
 
-  /** A linha de um elemento na lista. */
+  /** The line of an element in the list. */
   row(name: string) {
     return this.page.locator(".element-row", { has: this.page.locator(`.element-name:text-is("${name}")`) });
   }
@@ -106,14 +106,14 @@ export class Editor {
     await this.openMenu();
     const [download] = await Promise.all([
       this.page.waitForEvent("download").catch(() => null),
-      this.page.getByRole("button", { name: "Exportar theme.xml" }).click(),
+      this.page.getByRole("button", { name: "Export theme.xml" }).click(),
     ]);
-    if (!download) throw new Error(`Não exportou: ${this.dialogs.slice(seen).join() || "sem mensagem"}`);
+    if (!download) throw new Error(`No export: ${this.dialogs.slice(seen).join() || "no message"}`);
     return readFileSync(await download.path(), "utf8");
   }
 
   async addElement(type: string) {
-    await this.page.getByRole("button", { name: "Adicionar elemento" }).click();
+    await this.page.getByRole("button", { name: "Add element" }).click();
     await this.page.getByRole("dialog").getByRole("button", { name: type, exact: true }).click();
   }
 
@@ -127,7 +127,7 @@ export class Editor {
       .locator("input");
   }
 
-  /** Cor desenhada em um ponto do canvas (sem o fundo da página). */
+  /** Color drawn at a point of the canvas (without the page background). */
   pixel(x: number, y: number): Promise<Rgba> {
     return this.canvas.evaluate(
       (node, [px, py]) => {
@@ -139,16 +139,16 @@ export class Editor {
     );
   }
 
-  /** Espera a cor: as imagens carregam depois do primeiro desenho. */
+  /** Waits for the color: the images load after the first drawing. */
   async expectPixel(x: number, y: number, color: Rgba) {
-    await expect.poll(() => this.pixel(x, y), { message: `cor em ${x} ${y}` }).toEqual(color);
+    await expect.poll(() => this.pixel(x, y), { message: `color at ${x} ${y}` }).toEqual(color);
   }
 
   expectEmpty(x: number, y: number) {
     return this.expectPixel(x, y, [0, 0, 0, 0]);
   }
 
-  /** Espera o canvas: ele some enquanto o tema de uma pasta é montado. */
+  /** Waits for the canvas: it goes away while the theme of a folder is built. */
   private async box() {
     await expect(this.canvas).toBeVisible();
     return (await this.canvas.boundingBox())!;
@@ -169,19 +169,19 @@ export class Editor {
   }
 }
 
-/** Cada teste recebe o editor aberto e falha se a página gerar um erro. */
+/** Each test gets the open editor and fails if the page makes an error. */
 export const test = base.extend<{ editor: Editor }>({
   editor: async ({ page }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    // Não usa a pasta do teste: o nome dela tem acentos, e sem um locale UTF-8
-    // o Chromium não abre esse caminho.
+    // Not the folder of the test: its name can have characters that Chromium cannot
+    // open without a UTF-8 locale.
     const folder = mkdtempSync(join(tmpdir(), "esth-"));
     const editor = new Editor(page, folder);
     await editor.open();
     await use(editor);
     rmSync(folder, { recursive: true });
-    expect(errors, "erros de JavaScript na página").toEqual([]);
+    expect(errors, "JavaScript errors in the page").toEqual([]);
   },
 });
 

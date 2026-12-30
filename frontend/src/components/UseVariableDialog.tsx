@@ -4,21 +4,21 @@ import { Icon } from "./Icon";
 import { NewVariableForm, type NewVariable, type Scope } from "./NewVariableForm";
 
 interface UseVariableDialogProps {
-  /** Ausente para só criar uma variável. */
+  /** Absent to only create a variable. */
   property?: string;
   element?: string;
-  /** O valor atual da propriedade. */
+  /** The current value of the property. */
   value?: string;
-  /** As que servem para a propriedade. */
+  /** Those that are correct for the property. */
   variables: Variable[];
   scopes: Scope[];
-  /** As duas devolvem a causa quando não deu. */
+  /** Both return the cause when they fail. */
   onUse: (name: string) => Promise<string | null>;
   onCreate: (variable: NewVariable) => Promise<string | null>;
   onClose: () => void;
 }
 
-/** Cria uma variável, ou liga uma propriedade a uma variável nova ou que já existe. */
+/** Creates a variable, or connects a property to a new or existing variable. */
 export function UseVariableDialog(props: UseVariableDialogProps) {
   const { property, element, value, variables, scopes, onUse, onCreate, onClose } = props;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -39,19 +39,19 @@ export function UseVariableDialog(props: UseVariableDialogProps) {
 
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby="use-variable-title" onClose={onClose}>
-      <h2 id="use-variable-title">{property ? `Usar uma variável em ${property}` : "Nova variável"}</h2>
+      <h2 id="use-variable-title">{property ? `Use a variable in ${property}` : "New variable"}</h2>
       <p>
         {property
-          ? `${property} de ${element} passa a acompanhar a variável. Mudar a variável muda todos os lugares que a usam.`
-          : "Depois de criar a variável, use o botão de corrente ao lado de uma propriedade para ligar as duas."}
+          ? `${property} of ${element} will follow the variable. A change of the variable changes all places that use it.`
+          : "After you create the variable, use the chain button beside a property to connect the two."}
       </p>
       {property && variables.length > 0 && (
-        <div className="segmented" role="group" aria-label="Que variável">
+        <div className="segmented" role="group" aria-label="Which variable">
           <button aria-pressed={!creates} onClick={() => setCreates(false)}>
-            Do tema
+            From the theme
           </button>
           <button aria-pressed={creates} onClick={() => setCreates(true)}>
-            Nova
+            New
           </button>
         </div>
       )}
@@ -59,7 +59,7 @@ export function UseVariableDialog(props: UseVariableDialogProps) {
         <NewVariableForm
           value={value}
           scopes={scopes}
-          submitLabel={property ? "Criar e usar" : "Criar"}
+          submitLabel={property ? "Create and use" : "Create"}
           onCreate={onCreate}
           onCancel={() => dialog.current?.close()}
         />
@@ -69,8 +69,8 @@ export function UseVariableDialog(props: UseVariableDialogProps) {
             <Icon name="search" size={14} />
             <input
               type="search"
-              aria-label="Procurar variável do tema"
-              placeholder="Nome ou valor"
+              aria-label="Search theme variables"
+              placeholder="Name or value"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -97,7 +97,7 @@ export function UseVariableDialog(props: UseVariableDialogProps) {
                 </span>
               </label>
             ))}
-            {shown.length === 0 && <p className="variables-note">Nenhuma variável com este texto.</p>}
+            {shown.length === 0 && <p className="variables-note">No variable with this text.</p>}
           </div>
           {error && (
             <p className="dialog-error" role="alert">
@@ -106,10 +106,10 @@ export function UseVariableDialog(props: UseVariableDialogProps) {
           )}
           <div className="dialog-actions">
             <button className="btn" onClick={() => dialog.current?.close()}>
-              Cancelar
+              Cancel
             </button>
             <button className="btn btn-primary" disabled={!chosen || busy} onClick={use}>
-              {busy ? "Conferindo o tema…" : "Usar"}
+              {busy ? "Checking the theme…" : "Use"}
             </button>
           </div>
         </>

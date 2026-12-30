@@ -1,9 +1,9 @@
 """
-Valores de propriedade: ler do XML, conferir e escrever no XML.
+Property values: read from the XML, check and write to the XML.
 
-As regras (faixa, valores válidos) vêm do schema. O comportamento com um
-valor inválido segue o THEMES.md: número fora da faixa é limitado à faixa,
-valor inválido volta ao default.
+The rules (range, valid values) come from the schema. An invalid value is
+handled as in THEMES.md: a number outside the range is limited to the range, an
+invalid value returns to the default.
 """
 
 import math
@@ -22,30 +22,30 @@ def _number(text: str) -> float:
     try:
         value = float(text)
     except ValueError as exc:
-        raise InvalidValueError(f"'{text}' não é um número") from exc
+        raise InvalidValueError(f"'{text}' is not a number") from exc
     if not math.isfinite(value):
-        raise InvalidValueError(f"'{text}' não é um número")
+        raise InvalidValueError(f"'{text}' is not a number")
     return value
 
 
 def parse_value(raw_text: str, prop_def: PropertyDef):
     """
-    Valor da propriedade, ou InvalidValueError com a causa. A faixa não é
-    conferida aqui: ver `limit_to_range`.
+    Value of the property, or InvalidValueError with the cause. The range is not
+    checked here: see `limit_to_range`.
     """
     text = raw_text.strip()
-    if "${" in text:        # só é resolvida na exibição
+    if "${" in text:        # resolved only for display
         return text
     if prop_def.type == PropType.NORMALIZED_PAIR:
         parts = text.split()
         if len(parts) != 2:
-            raise InvalidValueError(f"'{text}' não é um par de números")
+            raise InvalidValueError(f"'{text}' is not a pair of numbers")
         return (_number(parts[0]), _number(parts[1]))
     if prop_def.type == PropType.FLOAT:
         return _number(text)
     if prop_def.type == PropType.UNSIGNED_INTEGER:
         if not re.fullmatch(r"\d+", text):
-            raise InvalidValueError(f"'{text}' não é um número inteiro")
+            raise InvalidValueError(f"'{text}' is not a whole number")
         return int(text)
     if prop_def.type == PropType.BOOLEAN:
         return text[:1] in ("1", "t", "T", "y", "Y")
@@ -58,14 +58,14 @@ def _text_problem(text: str, prop_def: PropertyDef) -> str | None:
     if not text:
         return None
     if prop_def.type == PropType.COLOR and not _COLOR.fullmatch(text):
-        return f"'{text}' não é uma cor (use RRGGBB ou RRGGBBAA)"
+        return f"'{text}' is not a color (use RRGGBB or RRGGBBAA)"
     if prop_def.valid_values and text not in prop_def.valid_values:
-        return f"'{text}' não é um valor válido (use {', '.join(prop_def.valid_values)})"
+        return f"'{text}' is not a valid value (use {', '.join(prop_def.valid_values)})"
     return None
 
 
 def limit_to_range(value, prop_def: PropertyDef):
-    """O valor dentro da faixa do schema, como o ES-DE faz com números."""
+    """The value inside the range of the schema, as ES-DE does with numbers."""
     low = -math.inf if prop_def.min_value is None else prop_def.min_value
     high = math.inf if prop_def.max_value is None else prop_def.max_value
     if isinstance(value, tuple):
@@ -77,19 +77,19 @@ def limit_to_range(value, prop_def: PropertyDef):
 
 def range_text(prop_def: PropertyDef) -> str:
     if prop_def.min_value is None:
-        return f"no máximo {prop_def.max_value:g}"
+        return f"maximum {prop_def.max_value:g}"
     if prop_def.max_value is None:
-        return f"no mínimo {prop_def.min_value:g}"
-    return f"de {prop_def.min_value:g} a {prop_def.max_value:g}"
+        return f"minimum {prop_def.min_value:g}"
+    return f"{prop_def.min_value:g} to {prop_def.max_value:g}"
 
 
 def is_empty(value) -> bool:
-    """Sem valor. O ES-DE recusa o tema se a propriedade existe e está vazia."""
+    """No value. ES-DE rejects the theme if the property exists and is empty."""
     return value is None or (isinstance(value, str) and not value.strip())
 
 
 def is_reference(value) -> bool:
-    """Um texto com `${variavel}`, que serve para qualquer tipo de propriedade."""
+    """A text with `${variable}`, which is valid for any property type."""
     return isinstance(value, str) and "${" in value
 
 
@@ -98,29 +98,29 @@ def _is_number(value) -> bool:
 
 
 def value_problem(value, prop_def: PropertyDef) -> str | None:
-    """Por que o valor não pode ser gravado, ou None."""
+    """Why the value cannot be written, or None."""
     if is_reference(value):
         return None
     if prop_def.type == PropType.BOOLEAN:
-        return None if isinstance(value, bool) else f"{value!r} não é true nem false"
+        return None if isinstance(value, bool) else f"{value!r} is not true or false"
     if prop_def.type in (PropType.NORMALIZED_PAIR, PropType.FLOAT, PropType.UNSIGNED_INTEGER):
         if prop_def.type == PropType.NORMALIZED_PAIR:
             if not isinstance(value, (list, tuple)) or len(value) != 2:
-                return f"{value!r} não é um par de números"
+                return f"{value!r} is not a pair of numbers"
             numbers = tuple(value)
         else:
             numbers = (value,)
         if not all(_is_number(n) for n in numbers):
-            return f"{value!r} não é um número válido"
+            return f"{value!r} is not a valid number"
         if prop_def.type == PropType.UNSIGNED_INTEGER and (value < 0 or value != int(value)):
-            return f"{value} não é um número inteiro"
-        # Arrastar no canvas gera ruído além das casas que são gravadas.
+            return f"{value} is not a whole number"
+        # A drag on the canvas makes noise beyond the decimals that are written.
         rounded = tuple(round(n, 5) for n in numbers)
         if limit_to_range(rounded, prop_def) != rounded:
-            return f"{format_value(value, prop_def)} está fora da faixa ({range_text(prop_def)})"
+            return f"{format_value(value, prop_def)} is outside the range ({range_text(prop_def)})"
         return None
     if not isinstance(value, str):
-        return f"{value!r} não é um texto"
+        return f"{value!r} is not a text"
     return _text_problem(value.strip(), prop_def)
 
 
@@ -128,7 +128,7 @@ def format_value(value, prop_def: PropertyDef) -> str:
     if is_reference(value):
         return value.strip()
     if prop_def.type == PropType.NORMALIZED_PAIR:
-        # "+ 0.0" evita "-0.00000"
+        # "+ 0.0" prevents "-0.00000"
         return " ".join(f"{round(v, 5) + 0.0:.5f}" for v in value)
     if prop_def.type == PropType.BOOLEAN:
         return "true" if value else "false"

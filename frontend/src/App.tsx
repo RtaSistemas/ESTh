@@ -29,9 +29,9 @@ import { VariablesPanel } from "./components/VariablesPanel";
 import { countUses, fits, linkedVariables, textForVariable, toText, variablesOf, type Variable } from "./variables";
 import type { ColorSchemeInfo, Schema, ThemeModel, ViewName } from "./schema/types";
 
-// Modelo de partida: um elemento de cada tipo suportado, com valores
-// tirados do exemplo do THEMES-DEV.md e do padrão de posição central do
-// carrossel no Iconic — só para o editor não abrir vazio.
+// Starting model: one element of each main type, with values from the example
+// in THEMES.md and a carousel in the center, only so that the editor does not
+// open empty.
 const SEED_MODEL: ThemeModel = {
   views: {
     system: [
@@ -96,14 +96,14 @@ interface Change {
   value: unknown;
 }
 
-/** Mudanças no mesmo campo com uma pausa menor que esta são um passo do Desfazer. */
+/** Changes in the same field with a pause shorter than this are one Undo step. */
 const BURST_MS = 1500;
 
 const ALIGNMENTS = [
-  { mode: "left", label: "Esquerda", icon: "alignLeft", title: "Alinha a borda esquerda de todos pela mais à esquerda" },
-  { mode: "top", label: "Topo", icon: "alignTop", title: "Alinha a borda superior de todos pela mais acima" },
-  { mode: "centerH", label: "Centro H", icon: "centerH", title: "Centraliza todos no mesmo eixo horizontal" },
-  { mode: "centerV", label: "Centro V", icon: "centerV", title: "Centraliza todos no mesmo eixo vertical" },
+  { mode: "left", label: "Left", icon: "alignLeft", title: "Align all left edges to the leftmost one" },
+  { mode: "top", label: "Top", icon: "alignTop", title: "Align all top edges to the topmost one" },
+  { mode: "centerH", label: "Center H", icon: "centerH", title: "Center all on the same horizontal position" },
+  { mode: "centerV", label: "Center V", icon: "centerV", title: "Center all on the same vertical position" },
 ] as const;
 
 const ARROWS: Record<string, [number, number]> = {
@@ -113,21 +113,20 @@ const ARROWS: Record<string, [number, number]> = {
   arrowdown: [0, 1],
 };
 
-/** Nome de variável -> a variável que as edições mudam, ou null para mudar só o valor. */
+/** Variable name -> the variable that the edits change, or null to change only the value. */
 type Answers = Record<string, string | null>;
 
 export default function App() {
   const [schema, setSchema] = useState<Schema | null>(null);
 
-  // Lido uma única vez (lazy initializer) — os demais useState abaixo
-  // semeiam a partir daqui em vez de sempre começar do SEED_MODEL.
+  // Read only once (lazy initializer); the useState calls below start from it
+  // and not always from SEED_MODEL.
   const [persisted] = useState(() => loadPersistedProject());
 
-  // Histórico para undo/redo: pilha de snapshots do modelo + ponteiro.
-  // Cada mudança efetiva (mover, editar propriedade, adicionar, remover,
-  // importar) empurra um novo snapshot e descarta o "futuro" se o usuário
-  // havia dado undo antes de editar de novo — comportamento padrão de editor.
-  // O histórico de undo em si não é persistido, só o snapshot atual.
+  // Undo/redo history: a stack of model snapshots and a pointer. Each real
+  // change (move, edit a property, add, remove, import) pushes a new snapshot
+  // and discards the "future" if the user edits after an undo.
+  // The undo history is not stored, only the current snapshot.
   const [history, setHistory] = useState<ThemeModel[]>([persisted?.model ?? SEED_MODEL]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const model = history[historyIndex];
@@ -150,7 +149,7 @@ export default function App() {
   }
 
   const [view, setView] = useState<ViewName>(persisted?.view ?? "gamelist");
-  // Elementos selecionados (shift-clique adiciona/remove), pelo `id` do item.
+  // Selected elements (shift-click adds/removes), by the `id` of the item.
   const [selected, setSelected] = useState<string[]>([]);
   const [fullTheme, setFullTheme] = useState(persisted?.fullTheme ?? true);
   const [options, setOptions] = useState<Partial<PreviewOptions>>(persisted?.options ?? {});
@@ -158,34 +157,34 @@ export default function App() {
 
   const [colorSchemes, setColorSchemes] = useState<ColorSchemeInfo[]>(persisted?.colorSchemes ?? []);
   const [selectedScheme, setSelectedScheme] = useState<string>(persisted?.selectedScheme ?? "");
-  // nome do esquema -> (nome da variável -> valor resolvido)
+  // scheme name -> (variable name -> resolved value)
   const [variablesByScheme, setVariablesByScheme] = useState<Record<string, Record<string, string>>>(
     persisted?.variablesByScheme ?? {}
   );
-  // path do asset como referenciado no XML -> objectURL local. O objectURL
-  // em si não sobrevive a um reload, mas o arquivo por trás é persistido
-  // no IndexedDB (assetStorage.ts) e recarregado no useEffect abaixo.
+  // asset path as referenced in the XML -> local objectURL. The objectURL does
+  // not survive a reload, but the file behind it is stored
+  // in IndexedDB (assetStorage.ts) and loaded again in the useEffect below.
   const [assetMap, setAssetMap] = useState<Record<string, string>>({});
 
   const [revisions, setRevisions] = useState<Record<string, string>>(persisted?.revisions ?? {});
-  // Para as próximas edições não perguntarem de novo. Só guarda "em todos os lugares".
+  // So that the next edits do not ask again. Keeps only "in all places".
   const [answers, setAnswers] = useState<Answers>({});
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
   const [tab, setTab] = useState<"element" | "variables">("element");
   const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | null>(null);
-  // A propriedade que vai usar uma variável; vazia para só criar uma.
+  // The property that will use a variable; empty to only create one.
   const [linking, setLinking] = useState<string | null>(null);
   const [lastDestination, setLastDestination] = useState<Destination | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [saving, setSaving] = useState(false);
-  // O modelo que está igual ao disco: qualquer edição cria outro objeto.
+  // The model that is the same as the disk: any edit creates another object.
   const [savedModel, setSavedModel] = useState<ThemeModel | null>(persisted?.saved ? persisted.model : null);
   const isSaved = savedModel === model;
-  // A última mudança, se a próxima ainda pode fazer parte dela.
+  // The last change, if the next one can still be part of it.
   const latest = useRef(model);
   const burst = useRef<{ key: string; model: ThemeModel; time: number } | null>(null);
 
-  // Tema aberto por pasta lê as imagens dela; os demais, as importadas.
+  // A theme opened from a folder reads its images there; the others use the imported ones.
   function resolveAsset(path: string): string | undefined {
     if (!model.folder) return assetMap[path];
     return path && !path.includes("${") ? folderImageUrl(model.folder, path) : undefined;
@@ -199,7 +198,7 @@ export default function App() {
   const isFull = fullTheme && !!model.folder;
   const { current: composed, error: previewError } = usePreview(model, options, revisions, isFull);
 
-  // Restaura assets salvos de uma sessão anterior — só uma vez, ao montar.
+  // Restores the assets stored in an earlier session, once, on mount.
   useEffect(() => {
     loadAllAssetFiles().then((files) => {
       const urlMap: Record<string, string> = {};
@@ -212,13 +211,13 @@ export default function App() {
     });
   }, []);
 
-  // Autosave: qualquer mudança no projeto grava no localStorage (debounce
-  // curto pra não escrever a cada tecla ao digitar um número no Inspector).
+  // Autosave: any change in the project goes to localStorage (short debounce, so
+  // that it does not write on each key when you type a number in the Inspector).
   useEffect(() => {
     const save = () =>
       savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, saved: isSaved });
     const timeout = setTimeout(save, 400);
-    // Recarregar ou fechar a página antes da pausa não perde a última edição.
+    // A reload or a closed page before the pause does not lose the last edit.
     window.addEventListener("pagehide", save);
     return () => {
       clearTimeout(timeout);
@@ -228,7 +227,7 @@ export default function App() {
 
   function handleNewTheme() {
     const ok = window.confirm(
-      "Isso descarta o tema atual (e o histórico de desfazer) e recomeça do zero. Continuar?"
+      "This discards the current theme (and the undo history) and starts again. Continue?"
     );
     if (!ok) return;
     clearPersistedProject();
@@ -249,16 +248,16 @@ export default function App() {
       .then((r) => r.json())
       .then(setSchema)
       .catch(() => {
-        // Backend fora do ar não deve travar o editor — só desabilita
-        // import/export/validação server-side; edição visual local segue ok.
-        console.warn("Não foi possível carregar /schema do backend. Rode o backend em :8000.");
+        // Without the backend the editor still works: only import/export and the
+        // checks on the server are off; the local visual edit is not affected.
+        console.warn("Cannot load /schema from the backend. Start the backend on port 8000.");
       });
   }, []);
 
   const elements = model.views[view];
-  // Variáveis globais do tema mescladas com as do esquema de cor escolhido,
-  // que têm precedência. Só para o modo do arquivo: com o tema completo, o
-  // backend já resolveu tudo.
+  // Global variables of the theme merged with those of the chosen color scheme,
+  // which have precedence. Only for the file mode: with the full theme, the
+  // backend has already resolved everything.
   const definitions = useMemo(
     () => (composed ? variablesOf(composed.preview, composed.base, model) : []),
     [composed, model]
@@ -294,7 +293,7 @@ export default function App() {
     ...assets,
   };
 
-  // Um elemento pode ter saído do tema desde que foi selecionado.
+  // An element can have left the theme after it was selected.
   const selectedItems = items.filter(({ id }) => selected.includes(id));
   const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null;
   const selectedElementDef = selectedItem && schema ? schema.elements[selectedItem.element.type] : null;
@@ -312,7 +311,7 @@ export default function App() {
       ? linkedVariables(item, schema?.elements[item.element.type]?.properties.find(({ name }) => name === property), definitions)
       : [];
 
-  /** As mudanças, cada uma no lugar onde o valor está; pergunta antes, se ele é uma variável. */
+  /** The changes, each one in the place where the value is; asks first, if it is a variable. */
   function edit(changes: Change[], key?: string, answered: Answers = {}) {
     const found: Array<{ target: Target; property: string; value: unknown }> = [];
     for (const change of changes) {
@@ -325,12 +324,12 @@ export default function App() {
         found.push({ target, property, value });
         continue;
       }
-      // Redimensionar manda também a posição, que pode não ter mudado; e o
-      // seletor de cor repete a cor antiga quando a pergunta aparece.
+      // A resize also sends the position, which may be the same; and the color
+      // chooser repeats the old color when the question appears.
       if (toText(value).toLowerCase() === toText(item.element.properties[property]).toLowerCase()) continue;
       const answer = { ...answers, ...answered }[chain[0].name];
       const variable = chain.find(({ name, place }) => name === answer && place !== null);
-      // Uma escolha antiga pode ser de uma variável que não decide mais o valor.
+      // An old choice can be of a variable that no longer decides the value.
       if (answer === undefined || (answer !== null && !variable)) {
         setQuestion({ changes, change, answers: answered });
         return;
@@ -358,8 +357,8 @@ export default function App() {
   }
 
   /**
-   * Um passo do Desfazer com todas as mudanças. Mudanças seguidas com a mesma
-   * *key*, como as teclas de um número, são um passo só.
+   * One Undo step with all the changes. Consecutive changes with the same *key*,
+   * such as the keys of a number, are one step.
    */
   function apply(found: Array<{ target: Target; property: string; value: unknown }>, key?: string) {
     if (!found.length) return;
@@ -387,15 +386,15 @@ export default function App() {
     burst.current = key ? { key, model: latest.current, time: Date.now() } : null;
   }
 
-  /** Outro passo do Desfazer, com mudanças em *changed*; com *joins*, no lugar do último. */
+  /** Another Undo step, with changes in *changed*; with *joins*, it replaces the last one. */
   function commit(
     changed: string[],
     change: (next: ThemeModel) => void,
     joins = false,
     sources: Record<string, string> = composed?.preview.files ?? {}
   ) {
-    // O texto original de cada arquivo entra em todos os passos do histórico.
-    // Se o atual já tem edições nele, os anteriores já o têm, talvez com outro texto.
+    // The original text of each file goes into all history steps. If the current
+    // one already has edits in the file, the earlier ones have it, perhaps with another text.
     const files = new Set(changed.filter((name) => !(model.files?.[name] && isEdited(model.files[name]))));
     const prepare = (step: ThemeModel) =>
       [...files].reduce((prepared, name) => {
@@ -409,14 +408,14 @@ export default function App() {
     setHistory([...past, next]);
     setHistoryIndex(past.length);
     latest.current = next;
-    // `prepare` troca os objetos do histórico, e "salvo" é um deles.
+    // `prepare` replaces the history objects, and "saved" is one of them.
     setSavedModel((saved) => past[history.indexOf(saved!)] ?? saved);
   }
 
   function updateProperty(property: string, value: unknown) {
     if (!selectedItem) return;
     const definition = selectedElementDef?.properties.find(({ name }) => name === property);
-    // Uma opção de uma lista é uma escolha inteira; um texto ou número se digita aos poucos.
+    // An option of a list is a complete choice; a text or number is typed little by little.
     const isChoice = definition?.type === "BOOLEAN" || !!definition?.validValues;
     edit([{ id: selectedItem.id, property, value }], isChoice ? undefined : `${selectedItem.id} ${property}`);
   }
@@ -430,7 +429,7 @@ export default function App() {
     );
   }
 
-  /** Move o que está selecionado, em pixels do ES-DE. */
+  /** Moves the selection, in ES-DE pixels. */
   function nudge(x: number, y: number) {
     edit(
       selectedItems.map(({ id, element }) => {
@@ -441,7 +440,7 @@ export default function App() {
     );
   }
 
-  // Alinha as bordas ou os centros dos elementos selecionados (2 ou mais).
+  // Aligns the edges or the centers of the selected elements (2 or more).
   function alignSelected(mode: "left" | "top" | "centerH" | "centerV") {
     const axis = mode === "left" || mode === "centerH" ? 0 : 1;
     const isCenter = mode === "centerH" || mode === "centerV";
@@ -465,7 +464,7 @@ export default function App() {
   }
 
   const destinations = (isFull && composed?.preview.destinations) || [];
-  // Os tipos primários (carousel, grid, textlist) só podem existir uma vez por view.
+  // The primary types (carousel, grid, textlist) can exist only once in each view.
   const takenTypes = items.flatMap(({ element: { type } }) =>
     schema?.elements[type]?.instancesPerView === "single" ? [type] : []
   );
@@ -473,11 +472,11 @@ export default function App() {
   function addElement(type: string, destination: Destination | null) {
     setDialog(null);
     setLastDestination(destination);
-    // Também não repete um nome de outro arquivo ou variante: o ES-DE juntaria os dois.
+    // Also does not repeat a name of another file or variant: ES-DE would join the two.
     const added = Object.values(model.files ?? {}).flatMap((file) => Object.values(file.added ?? {}));
     const taken = namesIn([model.source ?? "", ...Object.values(composed?.preview.files ?? {})]);
     const name = unusedName(type, [...elements, ...added, ...items.map(({ element }) => element)], taken);
-    // Só o que o ES-DE não tem como padrão: sem posição, o elemento não apareceria.
+    // Only what has no default in ES-DE: without a position, the element would not appear.
     const properties: Record<string, unknown> = {};
     const defaults = Object.fromEntries(schema!.elements[type].properties.map((each) => [each.name, each.default]));
     if (defaults.pos === null) {
@@ -497,7 +496,7 @@ export default function App() {
     setSelected([isFull ? `${type} ${name}` : String(elements.length)]);
   }
 
-  /** Uma mudança que o backend fez no modelo, talvez em arquivos que não estão na tela. */
+  /** A change that the backend made in the model, perhaps in files that are not on the screen. */
   function commitModel(changed: ThemeModel, originals?: Record<string, string>) {
     const files = changed.files ?? {};
     const sources =
@@ -537,7 +536,7 @@ export default function App() {
           : await postJson("/theme/option", { ...body, ...creation });
       const result: { model: ThemeModel; originals: Record<string, string> } = await response.json();
       commitModel(result.model, result.originals);
-      // Mostra o que acabou de ser criado.
+      // Shows what was just created.
       if (creation.kind !== "file") setOptions((prev) => ({ ...prev, [creation.kind]: creation.name }));
       return null;
     } catch (cause) {
@@ -568,10 +567,10 @@ export default function App() {
     };
   }
 
-  /** Pede ao backend o modelo com a variável, e o põe no histórico; devolve a causa quando não deu. */
+  /** Asks the backend for the model with the variable and puts it in the history; returns the cause if it fails. */
   async function changeWithVariable(path: string, body: object): Promise<string | null> {
     const target = linking && selectedItem ? editTarget(selectedItem, linking) : null;
-    if (linking && !target) return "O preview está sendo atualizado. Tente de novo.";
+    if (linking && !target) return "The preview is being updated. Try again.";
     const link = target && { view, type: selectedItem!.element.type, name: selectedItem!.element.name, property: linking, target };
     try {
       const response = await postJson(path, { model: outgoing(model, revisions), options, link, ...body });
@@ -590,13 +589,13 @@ export default function App() {
     ...(composed?.preview.options.fontSizes.length ? (["fontSize"] as const) : []),
   ];
 
-  // No modo do arquivo, `name="a, b"` é um item só, com dois nomes.
+  // In the file mode, `name="a, b"` is one item with two names.
   const canRename = !!selectedItem && !/[,\s]/.test(selectedItem.edited.name);
   const removable = selectedItems.filter(({ homes }) => homes.length > 0);
 
   function askToRemove() {
     if (!removable.length) return;
-    // Um elemento que só está na parte principal sai sem pergunta.
+    // An element that is only in the main part leaves without a question.
     const homes = removable.flatMap((item) => item.homes);
     const isSimple =
       homes.length === removable.length &&
@@ -625,7 +624,7 @@ export default function App() {
     setSelected([]);
   }
 
-  // Mostra a causa ao usuário; nada muda no projeto quando algo falha.
+  // Shows the cause to the user; nothing changes in the project when something fails.
   async function attempt(action: string, work: () => Promise<void>) {
     try {
       await work();
@@ -635,9 +634,9 @@ export default function App() {
   }
 
   function handleExport() {
-    return attempt("O tema não foi exportado.", async () => {
+    return attempt("The theme was not exported.", async () => {
       const res = await postJson("/theme/serialize", model);
-      // Os bytes exatos: ler como texto perderia o BOM e a codificação.
+      // The exact bytes: reading as text would lose the BOM and the encoding.
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;
@@ -646,14 +645,14 @@ export default function App() {
       URL.revokeObjectURL(url);
       const others = editedFiles(model);
       if (others.length) {
-        alert(`O theme.xml foi exportado, mas também há mudanças em ${others.join(", ")}. Use Salvar para gravar todos.`);
+        alert(`theme.xml was exported, but there are also changes in ${others.join(", ")}. Use Save to write all of them.`);
       }
     });
   }
 
   function handleOpenFolder(path: string) {
     setChoosingFolder(false);
-    return attempt("O tema não foi aberto.", async () => {
+    return attempt("The theme was not opened.", async () => {
       const res = await postJson("/folder/open", { path });
       const opened: { model: ThemeModel; revision: string; colorSchemes: ColorSchemeInfo[] } =
         await res.json();
@@ -662,7 +661,7 @@ export default function App() {
       setSavedModel(opened.model);
       const folder = opened.model.folder!;
       setRevisions((prev) => ({
-        // Os includes também são lidos de novo.
+        // The includes are read again too.
         ...Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(`${folder}/`))),
         [folder]: opened.revision,
       }));
@@ -688,13 +687,13 @@ export default function App() {
         force,
       });
     setSaving(true);
-    // A próxima edição começa outro passo: o que está no disco fica no histórico.
+    // The next edit starts another step: what is on the disk stays in the history.
     burst.current = null;
-    await attempt("O tema não foi salvo.", async () => {
+    await attempt("The theme was not saved.", async () => {
       const res = await save(false).catch((err) => {
         if (!(err instanceof ApiError) || err.status !== 409) throw err;
         const replace = window.confirm(
-          `${err.message}.\n\nGravar mesmo assim? A versão que está no disco vai para a cópia de segurança.`
+          `${err.message}.\n\nSave anyway? The version on the disk goes to the backup.`
         );
         return replace ? save(true) : null;
       });
@@ -712,7 +711,7 @@ export default function App() {
   }
 
   function handleImportCapabilities(file: File) {
-    return attempt("O capabilities.xml não foi importado.", async () => {
+    return attempt("capabilities.xml was not imported.", async () => {
       const res = await upload("/capabilities/parse", file);
       const data: { colorSchemes: ColorSchemeInfo[] } = await res.json();
       setColorSchemes(data.colorSchemes);
@@ -723,7 +722,7 @@ export default function App() {
   }
 
   function handleImportVariables(file: File, schemeName: string) {
-    return attempt("As variáveis não foram importadas.", async () => {
+    return attempt("The variables were not imported.", async () => {
       const res = await upload(`/variables/parse?scheme_name=${encodeURIComponent(schemeName)}`, file);
       const data: { schemeName: string; variables: Record<string, string> } = await res.json();
       setVariablesByScheme((prev) => ({ ...prev, [data.schemeName]: data.variables }));
@@ -733,30 +732,30 @@ export default function App() {
   function handleImportAssets(files: FileList) {
     const nextMap: Record<string, string> = { ...assetMap };
     for (const file of Array.from(files)) {
-      // webkitRelativePath preserva a estrutura da pasta escolhida, ex:
-      // "meutema/core/frame.png" — normalizamos para bater com paths do
-      // tipo "./core/frame.png" usados no XML.
+      // webkitRelativePath keeps the structure of the chosen folder, example:
+      // "mytheme/core/frame.png"; it is normalized to match the paths of the
+      // type "./core/frame.png" used in the XML.
       const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
       const withoutRoot = relative.split("/").slice(1).join("/");
       const key = `./${withoutRoot}`;
       nextMap[key] = URL.createObjectURL(file);
-      // Fire-and-forget: persiste o arquivo pro IndexedDB pra sobreviver a
-      // um reload — não bloqueia a UI nem falha a importação se der erro.
+      // Fire-and-forget: stores the file in IndexedDB so that it survives a
+      // reload; it does not block the UI, and an error does not stop the import.
       saveAssetFile(key, file);
     }
     setAssetMap(nextMap);
   }
 
   function handleImport(file: File) {
-    return attempt("O tema não foi importado.", async () => {
+    return attempt("The theme was not imported.", async () => {
       const parsed: ThemeModel = await (await upload("/theme/parse", file)).json();
       applyModelChange(() => parsed);
       setSelected([]);
     });
   }
 
-  // Limpa o campo depois de ler: sem isso, escolher de novo o mesmo arquivo
-  // (depois de corrigi-lo, por exemplo) não dispara o onChange.
+  // Clears the field after the read: without this, choosing the same file again
+  // (after a correction, for example) does not fire onChange.
   function pickFile(e: ChangeEvent<HTMLInputElement>, use: (file: File) => void) {
     const file = e.target.files?.[0];
     if (file) use(file);
@@ -774,13 +773,13 @@ export default function App() {
     };
     if (shortcut === "ctrl+s") {
       run(() => {
-        // Sair do campo termina a edição dele; só então o modelo está completo.
+        // Leaving the field ends its edit; only then is the model complete.
         (document.activeElement as HTMLElement | null)?.blur();
         setTimeout(() => !isAsking() && saveNow.current());
       });
       return;
     }
-    // Em um campo que não edita o tema, Ctrl+Z é do campo.
+    // In a field that does not edit the theme, Ctrl+Z belongs to the field.
     if (event.target instanceof HTMLInputElement && event.target.type === "search") return;
     if (shortcut === "ctrl+z") return run(undo);
     if (shortcut === "ctrl+shift+z" || shortcut === "ctrl+y") return run(redo);
@@ -812,20 +811,20 @@ export default function App() {
         {model.folder ? (
           <div className="folder-status" role="status" title={model.folder}>
             <strong>{model.folder.split(/[\\/]/).pop()}</strong>
-            <span className={`save-state${isSaved ? "" : " unsaved"}`}>{isSaved ? "Salvo" : "Não salvo"}</span>
+            <span className={`save-state${isSaved ? "" : " unsaved"}`}>{isSaved ? "Saved" : "Not saved"}</span>
           </div>
         ) : (
-          <div className="theme-name">Tema sem pasta</div>
+          <div className="theme-name">Theme without a folder</div>
         )}
 
         <div className="toolbar-group">
-          <button className="btn btn-icon" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" onClick={undo} disabled={historyIndex === 0}>
+          <button className="btn btn-icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} disabled={historyIndex === 0}>
             <Icon name="undo" />
           </button>
           <button
             className="btn btn-icon"
-            aria-label="Refazer"
-            title="Refazer (Ctrl+Shift+Z)"
+            aria-label="Redo"
+            title="Redo (Ctrl+Shift+Z)"
             onClick={redo}
             disabled={historyIndex === history.length - 1}
           >
@@ -836,32 +835,32 @@ export default function App() {
         <span className="toolbar-spacer" />
 
         <div className="toolbar-group">
-          <Menu label="Arquivo">
-            <button className="btn" onClick={handleNewTheme} title="Descarta o tema atual e recomeça do zero">
-              Novo tema
+          <Menu label="File">
+            <button className="btn" onClick={handleNewTheme} title="Discard the current theme and start again">
+              New theme
             </button>
             <label className="file-btn">
-              Importar theme.xml
+              Import theme.xml
               <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImport)} />
             </label>
             <button className="btn" onClick={handleExport}>
-              Exportar theme.xml
+              Export theme.xml
             </button>
             {isFull && composed && (
               <button className="btn" onClick={() => setDialog("create")}>
-                Criar variante ou arquivo
+                Create variant or file
               </button>
             )}
-            {/* O tema completo já lê estes arquivos da pasta. */}
+            {/* The full theme already reads these files from the folder. */}
             {!isFull && (
               <label className="file-btn">
-                Importar capabilities.xml
+                Import capabilities.xml
                 <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImportCapabilities)} />
               </label>
             )}
             {!isFull && colorSchemes.length > 0 && (
               <label className="file-btn">
-                Importar variáveis de {selectedScheme}
+                Import variables of {selectedScheme}
                 <input
                   type="file"
                   accept=".xml"
@@ -871,10 +870,10 @@ export default function App() {
             )}
             {!model.folder && (
               <label className="file-btn">
-                Importar pasta de assets
+                Import assets folder
                 <input
                   type="file"
-                  // @ts-expect-error webkitdirectory não está no lib.dom.d.ts
+                  // @ts-expect-error webkitdirectory is not in lib.dom.d.ts
                   webkitdirectory=""
                   onChange={(e) => e.target.files && handleImportAssets(e.target.files)}
                 />
@@ -883,7 +882,7 @@ export default function App() {
           </Menu>
           <button className="btn" onClick={() => setChoosingFolder(true)}>
             <Icon name="folder" />
-            Abrir pasta do tema
+            Open theme folder
           </button>
           <button
             className="btn btn-primary"
@@ -891,11 +890,11 @@ export default function App() {
             disabled={!model.folder || saving}
             title={
               model.folder
-                ? `Grava em ${[THEME_FILE, ...editedFiles(model)].join(", ")} e guarda a versão anterior em .esth-backup (Ctrl+S)`
-                : "Abra o tema pela pasta para poder salvar nela"
+                ? `Writes ${[THEME_FILE, ...editedFiles(model)].join(", ")} and keeps the previous version in .esth-backup (Ctrl+S)`
+                : "Open the theme from its folder to save in it"
             }
           >
-            Salvar
+            Save
           </button>
         </div>
       </header>
@@ -932,16 +931,16 @@ export default function App() {
 
           {isFull && previewError && (
             <p className="preview-error" role="alert">
-              O preview não foi atualizado: {previewError}
+              The preview was not updated: {previewError}
             </p>
           )}
 
           <Viewport reference={scene.reference} grid={grid} onGridChange={setGrid}>
             {(scale) =>
               !schema ? (
-                <p className="viewport-loading">Carregando schema do backend...</p>
+                <p className="viewport-loading">Loading the schema from the backend...</p>
               ) : isFull && !composed ? (
-                <p className="viewport-loading">{previewError ? "" : "Montando o tema..."}</p>
+                <p className="viewport-loading">{previewError ? "" : "Building the theme..."}</p>
               ) : (
                 <Canvas
                   items={items}
@@ -1037,10 +1036,10 @@ export default function App() {
           {isFull && composed && (
             <div className="sidebar-tabs" role="tablist">
               <button role="tab" aria-selected={tab === "element"} onClick={() => setTab("element")}>
-                Elemento
+                Element
               </button>
               <button role="tab" aria-selected={tab === "variables"} onClick={() => setTab("variables")}>
-                Variáveis
+                Variables
               </button>
             </div>
           )}

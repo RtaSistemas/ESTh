@@ -1,4 +1,4 @@
-"""O tema importado volta igual, e uma edição só muda o seu próprio trecho."""
+"""The imported theme comes back the same, and an edit changes only its own piece."""
 
 import copy
 
@@ -8,7 +8,7 @@ from app.parser import parse_theme_xml
 from app.serializer import ThemeSerializeError, serialize_theme
 
 THEME = b"""<?xml version="1.0" encoding="UTF-8"?>
-<!-- Tema de teste: a > b -->
+<!-- Test theme: a > b -->
 <theme>
    <include>./colors.xml</include>
    <variables>
@@ -16,9 +16,9 @@ THEME = b"""<?xml version="1.0" encoding="UTF-8"?>
    </variables>
 
    <view name="system,gamelist">
-      <!-- fundo comum -->
+      <!-- common background -->
       <image name="background">
-         <pos>0 0</pos>   <!-- canto -->
+         <pos>0 0</pos>   <!-- corner -->
          <size>1 1</size>
          <interpolation>linear</interpolation>
       </image>
@@ -102,10 +102,10 @@ def test_an_edit_in_one_view_does_not_change_the_other():
     model = parse_theme_xml(result)
     assert _find(model, "system", "background")["properties"]["size"] == (0.5, 0.5)
     assert _find(model, "gamelist", "background")["properties"]["size"] == (1, 1)
-    # O que o editor não conhece acompanha as duas cópias; o resto do bloco fica.
+    # What the editor does not know goes with both copies; the rest of the block stays.
     assert result.count(b"<interpolation>linear</interpolation>") == 2
     assert result.count(b'<helpsystem name="help" />') == 1
-    assert b"<!-- fundo comum -->" in result
+    assert b"<!-- common background -->" in result
 
 
 def test_removing_from_one_view_keeps_the_other():
@@ -199,7 +199,7 @@ def test_an_invalid_model_is_refused(change):
 
 
 def test_changed_variables_are_refused_and_not_lost_in_silence():
-    with pytest.raises(ThemeSerializeError, match="variáveis"):
+    with pytest.raises(ThemeSerializeError, match="variables"):
         _edit(THEME, lambda m: m["variables"].update(spacer="./other.png"))
 
 
