@@ -23,15 +23,22 @@ export function FolderDialog({ start, onOpen, onClose }: FolderDialogProps) {
   const [list, setList] = useState<FolderList | null>(null);
   const [typed, setTyped] = useState(start ?? "");
   const [error, setError] = useState("");
+  // Uma resposta lenta não pode trocar a pasta pedida depois, nem o que a pessoa digita.
+  const latest = useRef(0);
+  const typing = useRef(false);
 
   async function show(path?: string) {
+    const turn = ++latest.current;
+    typing.current = false;
     try {
       const query = path ? `?path=${encodeURIComponent(path)}` : "";
       const next: FolderList = await (await request(`/folders${query}`)).json();
+      if (turn !== latest.current) return;
       setList(next);
-      setTyped(next.path);
+      if (!typing.current) setTyped(next.path);
       setError("");
     } catch (err) {
+      if (turn !== latest.current) return;
       setError(err instanceof Error ? err.message : String(err));
       // A última pasta usada pode não existir mais.
       if (!list && path) await show();
@@ -56,7 +63,14 @@ export function FolderDialog({ start, onOpen, onClose }: FolderDialogProps) {
           void show(typed);
         }}
       >
-        <input aria-label="Caminho da pasta" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input
+          aria-label="Caminho da pasta"
+          value={typed}
+          onChange={(e) => {
+            typing.current = true;
+            setTyped(e.target.value);
+          }}
+        />
         <button className="btn">Ir</button>
       </form>
       {error && (

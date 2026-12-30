@@ -466,3 +466,34 @@ test("move para o theme.xml e copia para outra variante", async ({ editor }) => 
   expect(theme).toMatch(/<variant name="right">.*<image name="theirs2">.*<\/variant>/s);
   expect(editor.dialogs).toEqual([]);
 });
+
+for (const [moment, waits] of [["enquanto a pessoa digita", false], ["depois de ela escolher a pasta", true]] as const) {
+  test(`a primeira lista de pastas, se chega ${moment}, não troca o caminho`, async ({ editor }) => {
+    const { page } = editor;
+    const folder = join(editor.folder, "tema");
+    mkdirSync(folder);
+    writeFileSync(join(folder, "theme.xml"), "<theme/>");
+    let release = () => {};
+    const late = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/folders$/, async (route) => {
+      await late;
+      await route.continue();
+    });
+    const first = page.waitForResponse(/\/folders$/);
+    const path = page.getByLabel("Caminho da pasta");
+    const go = page.getByRole("button", { name: "Ir", exact: true });
+    await page.getByRole("button", { name: "Abrir pasta do tema" }).click();
+    await path.fill(folder);
+    if (waits) {
+      await go.click();
+      await expect(page.getByRole("button", { name: "Abrir este tema" })).toBeEnabled();
+    }
+    release();
+    await (await first).finished();
+    await page.waitForTimeout(100); // a página já recebeu a resposta; falta ela usar
+    await expect(path).toHaveValue(folder);
+    if (!waits) await go.click();
+    await page.getByRole("button", { name: "Abrir este tema" }).click();
+    await expect(page.locator(".folder-status")).toContainText("tema");
+  });
+}
