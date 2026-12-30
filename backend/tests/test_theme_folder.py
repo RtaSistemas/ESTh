@@ -10,7 +10,7 @@ from app import theme_folder
 from app.main import app
 from app.serializer import ThemeSerializeError
 from app.source_patch import SourcePatcher
-from app.theme_folder import _revision as revision_of
+from app.theme_folder import revision_of as revision_of
 from app.theme_folder import FileChangedError, FolderError, find_image, list_folders, open_theme, save_theme
 
 ORIGINAL = b'<theme>\r\n  <!-- c -->\r\n  <view name="system"><image name="a"><pos>0 0</pos></image></view>\r\n</theme>'

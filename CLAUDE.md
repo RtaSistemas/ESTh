@@ -67,6 +67,7 @@ backend/app/
 ├── source_patch.py              altera só o que foi editado no texto original
 ├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
 ├── change_element.py            nome de um elemento (tema inteiro) e lugar dele (mover, copiar)
+├── theme_structure.py           opção nova (variante, cores, tela, fonte) e arquivo novo
 ├── new_variable.py              variável nova, e ligar uma propriedade a ela
 ├── values.py                    ler/conferir/escrever valores (faixa e enum do schema)
 ├── xml_input.py                 única entrada de XML (recusa DOCTYPE, codificação sem perda)
@@ -99,6 +100,7 @@ frontend/src/
 ├── components/RenameDialog.tsx nome novo
 ├── components/MoveDialog.tsx   mover ou copiar para outro lugar do tema
 ├── components/UseVariableDialog.tsx  ligar uma propriedade a uma variável
+├── components/CreateDialog.tsx  variante, outra opção ou arquivo novo
 ├── components/NewVariableForm.tsx  nome, valor e alcance de uma variável nova
 ├── components/RemoveDialog.tsx de que lugares remover, e o que sai junto
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
@@ -127,7 +129,7 @@ frontend/src/
   gerar de novo o XML de um tema importado, nem copiar `ref` para um elemento
   novo. Clonar o modelo só com `cloneModel`.
 - **Só `theme_folder.py` escreve em arquivo do usuário, e só nos XML do tema
-  que foram editados.** Sempre nesta ordem: conferir se o disco mudou em algum
+  que foram editados ou criados aqui.** Sempre nesta ordem: conferir se o disco mudou em algum
   (409), copiar as versões atuais para `.esth-backup/`, gravar ao lado e trocar
   com `os.replace`; se um falhar, os anteriores voltam. Caminho vindo de fora
   passa por `_folder`/`_inside`.
@@ -145,6 +147,13 @@ frontend/src/
   (`added`, com o bloco em `view_containers`) ou remover (`removed`): `place_ids`
   traduz as do resultado. Por isso o preview devolve o `source` original de um
   arquivo editado, e não o texto novo (senão a tela o bloqueia).
+- **Opção ou arquivo novo troca o próprio `source`** (theme_structure.py): as
+  edições pendentes entram no texto, e `revision` guarda a versão do disco (vazia
+  = arquivo criado aqui). Os passos anteriores do histórico ficam com o texto deles
+  (`originals`); nunca trocar neles um arquivo que já tinham.
+- **Nome que falta no `capabilities.xml`, ou `<include>` de arquivo que não existe,
+  derruba o tema**: os dois são gravados antes de quem os usa. Opção vazia só passa
+  depois de `refusals` (compose.py); cópia só passa se desenhar igual à original.
 - **Renomear vale para o tema inteiro** (todos os XML da pasta, `names` em
   `files`): o ES-DE junta definições por tipo e nome, e trocar só as da tela
   dividiria o elemento em outra variante.
@@ -241,8 +250,8 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Limits", para a lista completa: criar
-variantes, blocos ou arquivos, criar esquemas de cores, remover ou renomear variáveis, `<language>`, `animation`, `gameselector` e
+Ver README.md, seção "Limits", para a lista completa: criar a pasta de um tema
+novo, remover ou renomear variantes, outras opções, arquivos e variáveis, `<language>`, `animation`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.

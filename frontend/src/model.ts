@@ -20,7 +20,8 @@ function cloneFile({ source, ...rest }: FileEdits): FileEdits {
   return source === undefined ? copy : { ...copy, source };
 }
 
-const isEdited = ({ edits, variables = {}, names = {}, removed = [], added = {}, newVariables = {} }: FileEdits) =>
+export const isEdited = ({ revision, edits, variables = {}, names = {}, removed = [], added = {}, newVariables = {} }: FileEdits) =>
+  revision !== undefined ||
   [...Object.values(edits), variables, names, removed, added, newVariables].some((values) => Object.keys(values).length > 0);
 
 /** As propriedades que o modelo muda em um elemento de um arquivo. */

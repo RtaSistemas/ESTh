@@ -35,6 +35,7 @@ it("criar e remover em um arquivo é uma edição dele", () => {
   const added = { new1: { container: 1, view: "system" as const, ...image("n") } };
   expect(changed({ removed: [], added: {} })).toEqual([]);
   expect(changed({ removed: [0] })).toEqual(["a.xml"]);
+  expect(changed({ revision: "" })).toEqual(["a.xml"]); // um arquivo novo
   expect(changed({ names: {} })).toEqual([]);
   expect(changed({ names: { 0: "b" } })).toEqual(["a.xml"]);
   expect(changed({ added })).toEqual(["a.xml"]);

@@ -232,6 +232,35 @@ class SourcePatcher:
         self._new_variables[ref] = self._newline.join(
             [b"<variables>", *(indent + self._unit + line for line in lines), indent + b"</variables>"])
 
+    # ── Blocos inteiros ──────────────────────────────────────────────────
+
+    def copy(self, ref: int, name: str) -> None:
+        """Uma cópia do bloco com outro nome, logo depois dele."""
+        node = self._nodes[ref]
+        self._after(node, _apply(self._data, [self._name(node, name)], node.start, node.end))
+
+    def append(self, ref: int, block: list[str], after: tuple[str, ...]) -> None:
+        """
+        Põe *block* (linhas, com o recuo delas) em *ref*, depois do último filho
+        com uma das tags *after*; sem nenhum, no fim.
+        """
+        node = self._nodes[ref]
+        indent = self._newline + self._child_indent(node)
+        text = indent.join(line.replace("\t", self._unit.decode()).encode() for line in block)
+        found = [child for child in node.children if child.tag in after]
+        if found:
+            self._after(found[-1], text)
+        else:
+            self._edits.append(self._insertion(node, [text]))
+
+    def child_texts(self, ref: int, tag: str) -> list[str]:
+        """O texto de cada filho *tag*, como está no arquivo."""
+        return [self._data[child.start:child.end].decode() for child in self._nodes[ref].children if child.tag == tag]
+
+    def _after(self, node: Node, text: bytes) -> None:
+        indent = self._line_indent(node)
+        self._edits.append((node.end, node.end, text if indent is None else self._newline + indent + text))
+
     # ── Texto e espaços ──────────────────────────────────────────────────
 
     def _property(self, prop: str, text: str, attributes: dict[str, str] | None = None) -> bytes:

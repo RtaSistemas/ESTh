@@ -6,12 +6,13 @@ import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
 import { alsoRemoved, composedItems, editTarget, fileItems, lockReason, isMain, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
-import { THEME_FILE, cloneModel, editedFiles, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
+import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
 import { elementSize, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
+import { CreateDialog, type Creation } from "./components/CreateDialog";
 import { AddDialog } from "./components/AddDialog";
 import { Icon } from "./components/Icon";
 import { MoveDialog } from "./components/MoveDialog";
@@ -171,7 +172,7 @@ export default function App() {
   const [answers, setAnswers] = useState<Answers>({});
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
   const [tab, setTab] = useState<"element" | "variables">("element");
-  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | null>(null);
+  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | null>(null);
   // A propriedade que vai usar uma variável; vazia para só criar uma.
   const [linking, setLinking] = useState<string | null>(null);
   const [lastDestination, setLastDestination] = useState<Destination | null>(null);
@@ -394,7 +395,8 @@ export default function App() {
     sources: Record<string, string> = composed?.preview.files ?? {}
   ) {
     // O texto original de cada arquivo entra em todos os passos do histórico.
-    const files = new Set(changed);
+    // Se o atual já tem edições nele, os anteriores já o têm, talvez com outro texto.
+    const files = new Set(changed.filter((name) => !(model.files?.[name] && isEdited(model.files[name]))));
     const prepare = (step: ThemeModel) =>
       [...files].reduce((prepared, name) => {
         const saved = revisionKey(model.folder!, name) in revisions;
@@ -496,13 +498,16 @@ export default function App() {
   }
 
   /** Uma mudança que o backend fez no modelo, talvez em arquivos que não estão na tela. */
-  function commitModel(changed: ThemeModel) {
+  function commitModel(changed: ThemeModel, originals?: Record<string, string>) {
     const files = changed.files ?? {};
-    const sources = Object.fromEntries(Object.entries(files).map(([name, { source }]) => [name, source ?? ""]));
+    const sources =
+      originals ?? Object.fromEntries(Object.entries(files).map(([name, { source }]) => [name, source ?? ""]));
     commit(
-      Object.keys(files),
+      Object.keys(sources),
       (next) => {
         next.views = changed.views;
+        next.source = changed.source;
+        next.variables = changed.variables;
         next.files = { ...next.files, ...files };
       },
       false,
@@ -517,6 +522,23 @@ export default function App() {
       const response = await postJson("/element/rename", { model: outgoing(model, revisions), type, name, newName });
       commitModel((await response.json()).model);
       if (isFull) setSelected([`${type} ${newName}`]);
+      return null;
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
+  async function create(creation: Creation): Promise<string | null> {
+    const body = { model: outgoing(model, revisions), options };
+    try {
+      const response =
+        creation.kind === "file"
+          ? await postJson("/theme/file", { ...body, path: creation.path, ...creation.destination })
+          : await postJson("/theme/option", { ...body, ...creation });
+      const result: { model: ThemeModel; originals: Record<string, string> } = await response.json();
+      commitModel(result.model, result.originals);
+      // Mostra o que acabou de ser criado.
+      if (creation.kind !== "file") setOptions((prev) => ({ ...prev, [creation.kind]: creation.name }));
       return null;
     } catch (cause) {
       return cause instanceof Error ? cause.message : String(cause);
@@ -825,6 +847,11 @@ export default function App() {
             <button className="btn" onClick={handleExport}>
               Exportar theme.xml
             </button>
+            {isFull && composed && (
+              <button className="btn" onClick={() => setDialog("create")}>
+                Criar variante ou arquivo
+              </button>
+            )}
             {/* O tema completo já lê estes arquivos da pasta. */}
             {!isFull && (
               <label className="file-btn">
@@ -956,6 +983,9 @@ export default function App() {
               onAdd={addElement}
               onClose={() => setDialog(null)}
             />
+          )}
+          {dialog === "create" && isFull && composed && (
+            <CreateDialog preview={composed.preview} onCreate={create} onClose={() => setDialog(null)} />
           )}
           {dialog === "rename" && selectedItem && (
             <RenameDialog name={selectedItem.edited.name} onRename={renameSelected} onClose={() => setDialog(null)} />

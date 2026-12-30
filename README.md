@@ -244,7 +244,10 @@ A button that shows only a symbol has a name. Put the pointer on it to read it.
 | **Arquivo** | Opens the menu below. |
 | **Desfazer** / **Refazer** | Undo / redo. If you type a number, or push an arrow key many times without a pause, that is one step. |
 
-The **Arquivo** (File) menu is for work without the folder of the theme:
+In the **Arquivo** (File) menu, **Criar variante ou arquivo** (Make a variant or
+a file) makes a [new part of the theme](#make-a-variant-or-a-file). It is there
+only when the canvas shows the full theme. The other items are for work without
+the folder of the theme:
 
 | Item | Function |
 |---|---|
@@ -411,7 +414,8 @@ write. A message tells you the cause.
 the folder `.esth-backup`, in the theme folder. The name contains the date and
 the time, for example `theme-20261230-101500.xml`. A file from a subfolder goes
 to the same subfolder in `.esth-backup`. To go back, copy the backup over the
-file and open the folder again. ESTh does not delete backups.
+file and open the folder again. ESTh does not delete backups. A file that you
+made in ESTh has no previous version, so its first save makes no backup.
 
 **More than one file.** ESTh examines all the files before it writes the first
 one. If it cannot write one of them, it puts the previous versions back.
@@ -568,6 +572,45 @@ and, when necessary, system. It changes one option at a time and does not examin
 all the combinations. If the variable has no value with one of them, ESTh does
 not make the change, and tells you which one.
 
+### Make a variant or a file
+
+The options of a theme are the variants, the color schemes, the screen shapes and
+the font sizes. The user selects them in the menu of ES-DE. To make one:
+
+1. Open the theme from its folder. In the **Arquivo** menu, click **Criar variante
+   ou arquivo**.
+2. Select the type: **Variante**, **Cores** (color scheme), **Tela** (screen
+   shape) or **Fonte** (font size).
+3. Write a name without spaces. The **Rótulo** (label) is the text in the menu of
+   ES-DE. For a screen shape or a font size, select one from the list, because
+   ES-DE accepts only those.
+4. Select how it starts:
+   - **Com uma cópia de** (With a copy of): it looks the same as an option that
+     exists. Then change it.
+   - **Vazia** (Empty): it has only what the theme shows with all options.
+5. Click **Criar** (Make). The canvas shows the new option.
+
+ESTh writes the name in `capabilities.xml` also. Without it, ES-DE does not load
+the theme.
+
+**A copy shares the included files.** ESTh copies the blocks of the option in all
+the files of the theme. If a block includes a file, the two options use the same
+file. A change in that file changes the two.
+
+**An empty option can break a theme.** For example, a color scheme without values
+leaves the colors without a value. ESTh examines the theme with the new option and
+each value of the other options, one at a time. If ES-DE would not load the
+theme, ESTh does not make the option. Start with a copy.
+
+To divide the theme into smaller parts, select **Arquivo** (File). Write the path
+from the theme folder, for example `parts/clock.xml`, and select the part of the
+theme that includes it. The file has no elements. It is then in the list of places
+when you add, move or copy an element.
+
+Nothing goes to the disk until you save. If you undo a new file after you saved it,
+the theme does not include it, but the file stays in the folder. ESTh does not
+delete files.
+
 ### The Variables tab
 
 Click **Variáveis** (Variables) at the top of the right panel. It shows each
@@ -655,12 +698,13 @@ there. Save frequently.
 counters. A gray box shows where the image or the video of a game goes. The
 real image can have a different shape.
 
-**New files and blocks.** You can add an element to a file or a block that
-exists. You cannot make a new variant, a new aspect ratio or a new file. You also
+**Variants and files.** You can make a variant, a color scheme, a screen shape,
+a font size and a file. You cannot remove or rename them after you save, and you
+cannot make the folder of a new theme. A new label has no translations. You also
 cannot change the custom icons of a theme.
 
 **Variables.** You can make a variable, use it and change its value. You cannot
-remove or rename a variable that you saved, and you cannot make a color scheme.
+remove or rename a variable that you saved.
 To make a variable, open the theme from its folder. The **Variáveis** tab shows only the
 variables that the selected options use.
 
@@ -836,6 +880,11 @@ It also has the positions of the elements that you removed (`removed`) and the n
 elements (`added`), the new variables (`newVariables`), and the changed names
 (`names`). All positions are those of the original text.
 
+A new variant or file changes the text itself. Then `source` is the new text,
+without edits, and `revision` identifies the version on the disk. An empty
+`revision` is a file that is not on the disk. `capabilities.xml` is in `files` only
+in this condition.
+
 `warnings` contains one message for each item that the preview does not show.
 The panel below the canvas shows them. You can also call the API:
 
@@ -858,6 +907,8 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /element/move` | JSON with `model`, `options`, `view`, `type`, `name`, `file`, `container` and `copyIt` | The changed model, the name of the element, and the properties that got a different value |
 | `POST /variable/create` | JSON with `model`, `options`, `name`, `value`, `scope` and `link` (the property that uses it, or nothing) | The changed model |
 | `POST /variable/use` | JSON with `model`, `options`, `name` and `link` | The changed model |
+| `POST /theme/option` | JSON with `model`, `options`, `kind` (`variant`, `colorScheme`, `fontSize` or `aspectRatio`), `name`, `label` and `source` (the option to copy, or nothing) | The changed `model`, and `originals`: the previous text of the files that were not in `files` |
+| `POST /theme/file` | JSON with `model`, `options`, `path`, and the place that includes it (`file` and `container`) | The same as `POST /theme/option` |
 | `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
 | `GET /folder/font?folder=&path=` | The theme folder and the path in the theme | The font |
 | `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
@@ -878,6 +929,7 @@ backend/
 │   ├── serializer.py              internal model to theme.xml
 │   ├── source_patch.py            changes in the original text
 │   ├── change_element.py          name of an element, and its place in the theme
+│   ├── theme_structure.py         makes variants, color schemes, screen shapes, font sizes and files
 │   ├── new_variable.py            makes a variable, and connects a property to it
 │   ├── theme_folder.py            opens and saves the files of the theme
 │   ├── values.py                  reads, examines and writes values
@@ -908,6 +960,7 @@ frontend/
 │   ├── components/RenameDialog.tsx    new name of an element
 │   ├── components/MoveDialog.tsx  move or copy an element
 │   ├── components/UseVariableDialog.tsx  connects a property to a variable
+│   ├── components/CreateDialog.tsx  makes a variant, another option or a file
 │   ├── components/NewVariableForm.tsx  name, value and scope of a new variable
 │   ├── components/RemoveDialog.tsx    places to remove an element from
 │   ├── components/Inspector.tsx   property panel

@@ -38,6 +38,7 @@ from .xml_input import (
 
 VIEWS = ("system", "gamelist")
 THEME_FILE = "theme.xml"
+CAPABILITIES_FILE = "capabilities.xml"
 Ids = tuple[list[int | str], list[int | str]]       # dos elementos e das variáveis (serializer.place_ids)
 _INTERNAL = {"fixed", "bySystem", "incomplete"}     # de uma definição de variável, só para `variable_gaps`
 _PRIMARIES = {name for name, definition in ELEMENTS.items() if definition.group == "primary"}
@@ -45,6 +46,7 @@ DEFAULT_SYSTEM = "snes"
 _CAROUSEL_REACH = 5             # sistemas para cada lado do escolhido
 _CAROUSEL_SEARCH = 12           # até onde procurar um sistema que o tema desenha
 _MAX_DEPTH = 30
+_REFUSED = "; o ES-DE recusa o tema"
 _REFERENCE = re.compile(r"\$\{([^}]*)\}")
 _NUMBER = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)")
 
@@ -108,7 +110,7 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
     """
     theme, edited = _documents(folder, theme_xml, files, theme_ids)
     notes: list[str] = []
-    options = _options(folder, notes)
+    options = _options(folder, notes, files)
     selected = _select(options, chosen)
     names = [name for name, _, _ in SYSTEMS]
     position = names.index(selected["system"])
@@ -135,6 +137,8 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
     return {
         "options": {
             **options,
+            "unusedFontSizes": [size for size in FONT_SIZES if size not in options["fontSizes"]],
+            "unusedAspectRatios": [ratio for ratio in ASPECT_RATIOS if ratio not in options["aspectRatios"]],
             "systems": [{"name": name, "displayName": full_name} for name, full_name, _ in SYSTEMS],
         },
         "selected": selected,
@@ -158,7 +162,8 @@ def _documents(folder: Path, theme_xml: bytes, files: dict[str, tuple[bytes, Ids
                theme_ids: Ids | None = None) -> tuple[_Document, dict[Path, _Document]]:
     try:
         theme = _Document(theme_xml, is_theme=True, ids=theme_ids)
-        return theme, {folder / name: _Document(content, ids=ids) for name, (content, ids) in (files or {}).items()}
+        return theme, {folder / name: _Document(content, ids=ids) for name, (content, ids) in (files or {}).items()
+                       if name != CAPABILITIES_FILE}
     except XmlInputError as exc:
         raise ComposeError(str(exc)) from exc
 
@@ -175,7 +180,7 @@ def variable_gaps(folder: Path, theme_xml: bytes, chosen: dict[str, str], files:
     basta ler as variáveis, sem os elementos.
     """
     theme, edited = _documents(folder, theme_xml, files)
-    options = _options(folder, [])
+    options = _options(folder, [], files)
     selected = _select(options, chosen)
     systems = {system[0]: system for system in SYSTEMS}
 
@@ -221,13 +226,36 @@ def _entry(system: tuple[str, str, str], composer: "_Composer") -> dict:
     }
 
 
-def _options(folder: Path, notes: list[str]) -> dict:
-    file = folder / "capabilities.xml"
+def refusals(folder: Path, theme_xml: bytes, chosen: dict[str, str], files: dict[str, tuple[bytes, Ids]],
+             kind: str) -> list[str]:
+    """
+    Por que o ES-DE recusaria o tema com a opção *kind* escolhida, com cada valor
+    das outras opções, uma de cada vez.
+    """
+    theme, edited = _documents(folder, theme_xml, files)
+    options = _options(folder, [], files)
+    selected = _select(options, chosen)
+    system = next(system for system in SYSTEMS if system[0] == selected["system"])
+    others = {"variant": [option["name"] for option in options["variants"]],
+              "colorScheme": [option["name"] for option in options["colorSchemes"]],
+              "fontSize": options["fontSizes"], "aspectRatio": options["aspectRatios"]}
+    choices = [selected, *({**selected, other: value} for other, values in others.items() if other != kind
+                           for value in values if value != selected[other])]
+    found = {}
+    for choice in choices:
+        warnings = _Composer(folder, theme, edited, options, choice, system).run().warnings
+        found |= {warning: None for warning in warnings if warning.endswith(_REFUSED)}
+    return list(found)
+
+
+def _options(folder: Path, notes: list[str], files: dict[str, tuple[bytes, Ids]] | None = None) -> dict:
+    file = folder / CAPABILITIES_FILE
+    edited = (files or {}).get(CAPABILITIES_FILE)
     empty = {"variants": [], "colorSchemes": [], "fontSizes": [], "aspectRatios": []}
-    if not file.is_file():
+    if not edited and not file.is_file():
         return empty
     try:
-        options = parse_capabilities(file.read_bytes())
+        options = parse_capabilities(edited[0] if edited else file.read_bytes())
     except (CapabilitiesParseError, OSError) as exc:
         notes.append(f"capabilities.xml não foi lido: {exc}")
         return empty
@@ -258,6 +286,11 @@ def _select(options: dict, chosen: dict[str, str]) -> dict[str, str]:
 def _read_xml(path: str, modified: int, size: int) -> _Document:
     """Um arquivo do disco; *modified* e *size* renovam o cache quando ele muda."""
     return _Document(Path(path).read_bytes())
+
+
+def _from_disk(path: Path) -> _Document:
+    info = path.stat()
+    return _read_xml(str(path), info.st_mtime_ns, info.st_size)
 
 
 class _Composer:
@@ -394,7 +427,7 @@ class _Composer:
             raw = _text(node)
             relative = self._resolve(raw)
             path = self._locate(relative)
-            if path is None or not path.is_file():
+            if path is None or path not in self.edited and not path.is_file():
                 if raw == relative:     # com variável, é normal faltar
                     self._warn(f"o include {raw} não existe; o ES-DE recusa o tema")
                 continue
@@ -402,8 +435,7 @@ class _Composer:
                 self._warn(f"o include {raw} volta a um arquivo que já está aberto")
                 continue
             try:
-                info = path.stat()
-                document = self.edited.get(path) or _read_xml(str(path), info.st_mtime_ns, info.st_size)
+                document = self.edited.get(path) or _from_disk(path)
             except (XmlInputError, OSError) as exc:
                 self._warn(f"o include {raw} não foi lido: {exc}")
                 continue

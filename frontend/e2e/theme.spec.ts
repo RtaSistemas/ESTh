@@ -497,3 +497,72 @@ for (const [moment, waits] of [["enquanto a pessoa digita", false], ["depois de 
     await expect(page.locator(".folder-status")).toContainText("tema");
   });
 }
+
+test("cria uma variante como cópia, muda só ela, salva e desfaz", async ({ editor }) => {
+  const folder = await open(editor);
+  const { page } = editor;
+  const dialog = page.getByRole("dialog");
+  const read = (name: string) => readFileSync(join(folder, name), "utf8");
+  const save = async () => {
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.locator(".save-state")).toHaveText("Salvo");
+  };
+  const start = async () => {
+    await page.getByText("Arquivo", { exact: true }).click();
+    await page.getByRole("button", { name: "Criar variante ou arquivo" }).click();
+  };
+  // Uma edição que ainda não foi salva também vai para a cópia.
+  await page.getByLabel("Variante").selectOption("right");
+  await editor.expectPixel(0.8, 0.8, BLUE);
+  await editor.drag([0.8, 0.8], [0.8, 0.5]);
+  await editor.expectPixel(0.8, 0.45, BLUE);
+
+  await start();
+  await dialog.getByLabel("Nome").fill("left");
+  await dialog.getByRole("button", { name: "Criar", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText('já tem "left"');
+  await dialog.getByLabel("Nome").fill("mine");
+  await dialog.getByLabel("Rótulo").fill("My list");
+  await dialog.getByRole("button", { name: "Criar", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Variante")).toHaveValue("mine");
+  await editor.expectPixel(0.8, 0.45, BLUE);
+  await editor.drag([0.8, 0.5], [0.8, 0.2]);
+  await editor.expectPixel(0.8, 0.2, BLUE);
+  await page.getByLabel("Variante").selectOption("right");
+  await editor.expectPixel(0.8, 0.45, BLUE);
+  await editor.expectPixel(0.8, 0.2, BLACK);
+
+  await save();
+  expect(read("capabilities.xml")).toMatch(/<variant name="mine">\s*<label>My list<\/label>/);
+  expect(read("theme.xml")).toMatch(/<variant name="right">.*<variant name="mine">/s);
+  for (let step = 0; step < 3; step++) await editor.undo.click();
+  await save();
+  for (const name of ["theme.xml", "capabilities.xml", "parts/more.xml"] as const) expect(read(name)).toBe(FILES[name]);
+  expect(editor.dialogs).toEqual([]);
+});
+
+test("cria um arquivo, e um elemento nele", async ({ editor }) => {
+  const folder = await open(editor);
+  const { page } = editor;
+  const dialog = page.getByRole("dialog");
+  await page.getByText("Arquivo", { exact: true }).click();
+  await page.getByRole("button", { name: "Criar variante ou arquivo" }).click();
+  await dialog.getByRole("button", { name: "Arquivo", exact: true }).click();
+  await dialog.getByLabel("Caminho").fill("../x.xml");
+  await dialog.getByRole("button", { name: "Criar", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("a partir da pasta do tema");
+  await dialog.getByLabel("Caminho").fill("new/clock.xml");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Adicionar elemento" }).click();
+  await dialog.getByRole("radio", { name: "new/clock.xml" }).check();
+  await dialog.getByRole("button", { name: "clock", exact: true }).click();
+  await expect(editor.row("clock1")).toContainText("new/clock.xml");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.locator(".save-state")).toHaveText("Salvo");
+  expect(readFileSync(join(folder, "new/clock.xml"), "utf8")).toContain('<clock name="clock1">');
+  expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<include>./new/clock.xml</include>");
+  expect(editor.dialogs).toEqual([]);
+});

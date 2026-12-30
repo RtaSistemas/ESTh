@@ -50,7 +50,9 @@ export interface ComposedElement extends Drawable {
 
 export interface Preview {
   options: Record<"variants" | "colorSchemes" | "systems", Array<{ name: string; displayName: string }>> &
-    Record<"fontSizes" | "aspectRatios", string[]>;
+    Record<"fontSizes" | "aspectRatios", string[]> &
+    // Os que o ES-DE aceita e o tema ainda não tem.
+    Partial<Record<"unusedFontSizes" | "unusedAspectRatios", string[]>>;
   selected: PreviewOptions;
   reference: [number, number];
   views: Record<ViewName, ComposedElement[]>;

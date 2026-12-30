@@ -52,6 +52,9 @@ export type ViewName = "system" | "gamelist";
 export interface FileEdits {
   // O texto do arquivo antes das edições; no theme.xml, é o `source` do modelo.
   source?: string;
+  // A versão que está no disco, se o editor mudou o próprio `source` (ao criar uma
+  // variante, por exemplo); vazia para um arquivo novo.
+  revision?: string;
   // Posição do elemento no arquivo (`place`) -> propriedade -> valor.
   edits: Record<string, Record<string, unknown>>;
   // Posição da variável no arquivo -> texto.

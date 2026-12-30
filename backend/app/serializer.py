@@ -93,7 +93,7 @@ def serialize_file(source: str, file: dict) -> bytes:
     changes = _file_changes(root, file, is_theme=False)
     if not changes:
         return source_bytes
-    bom, patcher = _patcher(source)
+    bom, patcher = open_patcher(source)
     _patch_file(patcher, changes)
     result = encode_source(bom + patcher.text())
     _verify_file(root, changes, result, is_theme=False)
@@ -120,7 +120,7 @@ def _read_source(source: str):
     return source_bytes, root
 
 
-def _patcher(source: str) -> tuple[str, SourcePatcher]:
+def open_patcher(source: str) -> tuple[str, SourcePatcher]:
     bom = _BOM if source.startswith(_BOM) else ""
     return bom, SourcePatcher(source.removeprefix(_BOM))
 
@@ -443,7 +443,7 @@ def _patch_source(model: dict) -> bytes:
     if not added and not changes and not any(state is None or state for state in states.values()):
         return source_bytes
 
-    bom, patcher = _patcher(model["source"])
+    bom, patcher = open_patcher(model["source"])
     patcher.update(states)
     patcher.add(added)
     _patch_file(patcher, changes)

@@ -40,6 +40,7 @@ from .theme_folder import (
     preview_theme,
     save_theme,
 )
+from .theme_structure import create_file, create_option
 from .variables import VariablesParseError, parse_variables_xml
 
 DEV_SERVER = "http://localhost:5173"
@@ -217,6 +218,39 @@ def create(request: NewVariableRequest):
 def use(request: VariableRequest):
     try:
         return use_variable(request.model, request.options, request.name, request.link or {})
+    except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class NewOptionRequest(BaseModel):
+    model: dict
+    options: dict[str, str] = {}
+    kind: Literal["variant", "colorScheme", "fontSize", "aspectRatio"]
+    name: str
+    label: str = ""
+    source: str = ""
+
+
+class NewFileRequest(BaseModel):
+    model: dict
+    options: dict[str, str] = {}
+    path: str
+    file: str
+    container: int
+
+
+@app.post("/theme/option")
+def new_option(request: NewOptionRequest):
+    try:
+        return create_option(request.model, request.options, request.kind, request.name, request.label, request.source)
+    except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/theme/file")
+def new_file(request: NewFileRequest):
+    try:
+        return create_file(request.model, request.options, request.path, request.file, request.container)
     except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
