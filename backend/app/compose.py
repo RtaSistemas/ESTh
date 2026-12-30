@@ -41,6 +41,7 @@ THEME_FILE = "theme.xml"
 CAPABILITIES_FILE = "capabilities.xml"
 Ids = tuple[list[int | str], list[int | str]]       # of the elements and of the variables (serializer.place_ids)
 _INTERNAL = {"fixed", "bySystem", "incomplete"}     # of a variable definition, only for `variable_gaps`
+_DEFINITIONS = {name: {each.name: each for each in definition.properties} for name, definition in ELEMENTS.items()}
 _PRIMARIES = {name for name, definition in ELEMENTS.items() if definition.group == "primary"}
 DEFAULT_SYSTEM = "snes"
 _CAROUSEL_REACH = 5             # systems on each side of the chosen one
@@ -90,9 +91,17 @@ class _Document:
         place_keys, variable_keys = ids or (range(len(placed)), range(len(variables)))
         self.places = {node: (key, _path(node.getparent().getparent()))
                        for nodes in (zip(place_keys, placed), zip(variable_keys, variables)) for key, node in nodes}
+        # The files already found on the disk. theme.xml is read again at each request, so
+        # this never keeps an old answer.
+        self.found_files: dict[tuple[Path, str], tuple[Path | None, str | None]] = {}
         # Where a new element can go.
         self.containers = {} if self.source is None else {
             node: position for position, node in enumerate(view_containers(self.root))}
+
+
+@lru_cache(maxsize=4096)
+def _name_in(folder: Path, file: Path) -> str:
+    return file.relative_to(folder).as_posix()
 
 
 def _path(container) -> str:
@@ -346,7 +355,7 @@ class _Composer:
 
     def sources(self) -> dict[str, str]:
         """The text of the files that can be written: the base of an edit in them."""
-        return {path.relative_to(self.folder).as_posix(): document.source
+        return {_name_in(self.folder, path): document.source
                 for path, document in self.read.items() if document.source is not None}
 
     def other_destinations(self) -> list[dict]:
@@ -360,12 +369,12 @@ class _Composer:
 
     def containers(self) -> dict[tuple[str, int], object]:
         documents = [(self.folder / THEME_FILE, self.documents[0]), *self.read.items()]
-        return {(file.relative_to(self.folder).as_posix(), position): node
+        return {(_name_in(self.folder, file), position): node
                 for file, document in documents for node, position in document.containers.items()}
 
     def _warn(self, text: str) -> None:
         file = self.files[-1]
-        self.warnings[f"{file.relative_to(self.folder).as_posix()}: {text}"] = None
+        self.warnings[f"{_name_in(self.folder, file)}: {text}"] = None
 
     # ── Blocks ──────────────────────────────────────────────────────────
 
@@ -492,14 +501,17 @@ class _Composer:
             self._properties(element, element_def, node, where)
 
     def _properties(self, element: dict, element_def, node, place: dict) -> None:
-        definitions = {definition.name: definition for definition in element_def.properties}
+        definitions = _DEFINITIONS[element["type"]]
         for child in child_elements(node):
             raw = _text(child)
-            if any(f"${{{name}}}" in raw for name in self.absent):
-                continue
-            text = self._resolve(raw)
-            self.missing.update((element["type"], element["name"], child.tag, name)
-                                for name in _REFERENCE.findall(raw) if name not in self.variables)
+            text = raw
+            if "${" in raw:
+                names = _REFERENCE.findall(raw)
+                if not self.absent.isdisjoint(names):
+                    continue
+                text = self._resolve(raw)
+                self.missing.update((element["type"], element["name"], child.tag, name)
+                                    for name in names if name not in self.variables)
             where = f'<{child.tag}> of <{element["type"]} name="{element["name"]}">'
             if not text:
                 self._warn(f"{where} has no value{_REFUSED}")
@@ -549,21 +561,33 @@ class _Composer:
         return [self.defined[name] for name in _REFERENCE.findall(raw) if name in self.defined]
 
     def _file_name(self) -> str:
-        return self.files[-1].relative_to(self.folder).as_posix()
+        return _name_in(self.folder, self.files[-1])
 
     def _locate(self, relative: str) -> Path | None:
         """`./` starts at the file that is being read; nothing outside the theme is read."""
-        if not relative or relative[0] in "~:":
-            return None
-        try:
-            path = (self.files[-1].parent / relative).resolve()
-        except (OSError, RuntimeError, ValueError):
-            return None
-        return path if path.is_relative_to(self.folder) else None
+        return self._find(relative)[0]
 
     def _asset(self, text: str) -> str | None:
-        path = self._locate(text)
-        return path.relative_to(self.folder).as_posix() if path and path.is_file() else None
+        return self._find(text)[1]
+
+    def _find(self, relative: str) -> tuple[Path | None, str | None]:
+        """The path in the theme and, if that file is on the disk, its name."""
+        if not relative or relative[0] in "~:":
+            return None, None
+        start = self.files[-1].parent
+        known = self.documents[0].found_files
+        if (start, relative) not in known:
+            known[start, relative] = self._search(start, relative)
+        return known[start, relative]
+
+    def _search(self, start: Path, relative: str) -> tuple[Path | None, str | None]:
+        try:
+            path = (start / relative).resolve()
+            if not path.is_relative_to(self.folder):
+                return None, None
+            return path, _name_in(self.folder, path) if path.is_file() else None
+        except (OSError, RuntimeError, ValueError):
+            return None, None
 
 
 def _text(node) -> str:
