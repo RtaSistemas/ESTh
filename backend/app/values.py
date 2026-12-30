@@ -34,6 +34,8 @@ def parse_value(raw_text: str, prop_def: PropertyDef):
     conferida aqui: ver `limit_to_range`.
     """
     text = raw_text.strip()
+    if "${" in text:        # só é resolvida na exibição
+        return text
     if prop_def.type == PropType.NORMALIZED_PAIR:
         parts = text.split()
         if len(parts) != 2:
@@ -46,8 +48,6 @@ def parse_value(raw_text: str, prop_def: PropertyDef):
             raise InvalidValueError(f"'{text}' não é um número inteiro")
         return int(text)
     if prop_def.type == PropType.BOOLEAN:
-        if "${" in text:
-            raise InvalidValueError(f"'{text}' não é true nem false")
         return text[:1] in ("1", "t", "T", "y", "Y")
     if problem := _text_problem(text, prop_def):
         raise InvalidValueError(problem)
@@ -55,8 +55,7 @@ def parse_value(raw_text: str, prop_def: PropertyDef):
 
 
 def _text_problem(text: str, prop_def: PropertyDef) -> str | None:
-    # Uma referência ${variavel} só é resolvida na exibição.
-    if not text or "${" in text:
+    if not text:
         return None
     if prop_def.type == PropType.COLOR and not _COLOR.fullmatch(text):
         return f"'{text}' não é uma cor (use RRGGBB ou RRGGBBAA)"
@@ -89,12 +88,19 @@ def is_empty(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
+def is_reference(value) -> bool:
+    """Um texto com `${variavel}`, que serve para qualquer tipo de propriedade."""
+    return isinstance(value, str) and "${" in value
+
+
 def _is_number(value) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def value_problem(value, prop_def: PropertyDef) -> str | None:
     """Por que o valor não pode ser gravado, ou None."""
+    if is_reference(value):
+        return None
     if prop_def.type == PropType.BOOLEAN:
         return None if isinstance(value, bool) else f"{value!r} não é true nem false"
     if prop_def.type in (PropType.NORMALIZED_PAIR, PropType.FLOAT, PropType.UNSIGNED_INTEGER):
@@ -119,6 +125,8 @@ def value_problem(value, prop_def: PropertyDef) -> str | None:
 
 
 def format_value(value, prop_def: PropertyDef) -> str:
+    if is_reference(value):
+        return value.strip()
     if prop_def.type == PropType.NORMALIZED_PAIR:
         # "+ 0.0" evita "-0.00000"
         return " ".join(f"{round(v, 5) + 0.0:.5f}" for v in value)

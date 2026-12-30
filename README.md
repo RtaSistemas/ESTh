@@ -541,12 +541,40 @@ A text or a path is different. Its field shows the text of the file, with the
 variable, and you change that text. To change the variable, use the
 **Variáveis** tab.
 
+### Make a variable
+
+If many elements have the same color, a variable lets you change all of them at
+the same time. You can also give the variable a different value in each color
+scheme.
+
+1. Select an element and point to the property, for example `color`.
+2. Click the button with the chain, **Usar uma variável** (Use a variable).
+3. Click **Do tema** (From the theme) to select a variable that exists. Or click
+   **Nova** (New), write a name, and click **Criar e usar** (Create and use).
+
+A new variable starts with the value of the property. You select how many values
+it has:
+
+- **Um valor para o tema inteiro**: one value for all the theme.
+- **Um valor para cada esquema de cores**: one value for each color scheme. All of
+  them start with the same value. To change one, select the scheme in the
+  **Cores** list and use the **Variáveis** tab. Some themes have one block for
+  many schemes, and those schemes have the same value.
+- **Um valor para cada tamanho de fonte**: the same, for each font size.
+
+ES-DE does not load a theme if a property uses a variable that has no value. Thus
+ESTh examines the theme with each variant, color scheme, font size, aspect ratio
+and, when necessary, system. It changes one option at a time and does not examine
+all the combinations. If the variable has no value with one of them, ESTh does
+not make the change, and tells you which one.
+
 ### The Variables tab
 
 Click **Variáveis** (Variables) at the top of the right panel. It shows each
 variable that the selected options use, by file and block, and the number of
 values in the preview that use it. Change the text, or click the color. To edit
-a different color scheme, select it in the **Cores** list first.
+a different color scheme, select it in the **Cores** list first. The button
+**Nova variável** (New variable) makes a variable that no property uses yet.
 
 If the value of a variable is a different variable, its color is locked. Change
 the color of that other variable.
@@ -631,8 +659,9 @@ real image can have a different shape.
 exists. You cannot make a new variant, a new aspect ratio or a new file. You also
 cannot change the custom icons of a theme.
 
-**Variables.** You can change the value of a variable. You cannot add, remove or
-rename a variable or a color scheme. The **Variáveis** tab shows only the
+**Variables.** You can make a variable, use it and change its value. You cannot
+remove or rename a variable that you saved, and you cannot make a color scheme.
+To make a variable, open the theme from its folder. The **Variáveis** tab shows only the
 variables that the selected options use.
 
 **Export.** **Exportar theme.xml** gives you only that file. If you changed other
@@ -802,9 +831,10 @@ them. Do not change these two values: the export uses them to find the text.
 `files` is not in this example. It contains the edits of the values that are not
 in `views`: the included files, and the blocks of `theme.xml`. For each file, it
 has the original text (`source`), the new values (`edits`), by the position of
-the element in the file, and the new variables (`variables`), by their position.
+the element in the file, and the new values of variables (`variables`), by their position.
 It also has the positions of the elements that you removed (`removed`) and the new
-elements (`added`), and the changed names (`names`). All positions are those of the original text.
+elements (`added`), the new variables (`newVariables`), and the changed names
+(`names`). All positions are those of the original text.
 
 `warnings` contains one message for each item that the preview does not show.
 The panel below the canvas shows them. You can also call the API:
@@ -826,6 +856,8 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /folder/preview` | JSON with `model` and `options` | The full theme: the elements, the file of each property, and the available options |
 | `POST /element/rename` | JSON with `model`, `type`, `name` and `newName` | The changed model, and the number of changes in each file |
 | `POST /element/move` | JSON with `model`, `options`, `view`, `type`, `name`, `file`, `container` and `copyIt` | The changed model, the name of the element, and the properties that got a different value |
+| `POST /variable/create` | JSON with `model`, `options`, `name`, `value`, `scope` and `link` (the property that uses it, or nothing) | The changed model |
+| `POST /variable/use` | JSON with `model`, `options`, `name` and `link` | The changed model |
 | `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
 | `GET /folder/font?folder=&path=` | The theme folder and the path in the theme | The font |
 | `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
@@ -846,6 +878,7 @@ backend/
 │   ├── serializer.py              internal model to theme.xml
 │   ├── source_patch.py            changes in the original text
 │   ├── change_element.py          name of an element, and its place in the theme
+│   ├── new_variable.py            makes a variable, and connects a property to it
 │   ├── theme_folder.py            opens and saves the files of the theme
 │   ├── values.py                  reads, examines and writes values
 │   ├── xml_input.py               opens XML files safely
@@ -874,6 +907,8 @@ frontend/
 │   ├── components/DestinationList.tsx     places of the theme, to select one
 │   ├── components/RenameDialog.tsx    new name of an element
 │   ├── components/MoveDialog.tsx  move or copy an element
+│   ├── components/UseVariableDialog.tsx  connects a property to a variable
+│   ├── components/NewVariableForm.tsx  name, value and scope of a new variable
 │   ├── components/RemoveDialog.tsx    places to remove an element from
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/FolderDialog.tsx    selection of the theme folder

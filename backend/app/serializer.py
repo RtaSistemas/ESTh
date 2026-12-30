@@ -10,6 +10,7 @@ Serializer: modelo interno -> theme.xml (ES-DE).
 Um valor inválido impede a gravação e a mensagem diz qual é.
 """
 
+import re
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
@@ -27,11 +28,14 @@ from .xml_input import (
     parse_root,
     placed_elements,
     split_names,
+    variable_containers,
     variable_nodes,
     view_containers,
 )
 
 _BOM = "\ufeff"
+_VARIABLE_NAME = re.compile(r"(?!xml)[A-Za-z_][\w.-]*", re.ASCII | re.IGNORECASE)
+Ids = tuple[list[int | str], list[int | str]]       # dos elementos e das variáveis
 
 
 class ThemeSerializeError(Exception):
@@ -47,9 +51,11 @@ class _FileChanges:
     removed: set[int]
     # (chave, `ref` do bloco, view, tipo, nome, filhos)
     added: list[tuple[str, int, str, str, str, list[Child]]]
+    # (chave, `ref` do bloco, nome, texto)
+    new_variables: list[tuple[str, int, str, str]]
 
     def __bool__(self) -> bool:
-        return bool(self.texts or self.variables or self.removed or self.added)
+        return bool(self.texts or self.variables or self.removed or self.added or self.new_variables)
 
 
 def serialize_theme(model: dict) -> bytes:
@@ -80,7 +86,8 @@ def serialize_file(source: str, file: dict) -> bytes:
     - `edits`: posição em `placed_elements` -> propriedade -> valor;
     - `variables`: posição em `variable_nodes` -> texto;
     - `removed`: posições em `placed_elements`;
-    - `added`: chave -> elemento novo, com a posição do bloco em `view_containers`.
+    - `added`: chave -> elemento novo, com a posição do bloco em `view_containers`;
+    - `newVariables`: chave -> variável nova, com a posição do bloco em `variable_containers`.
     """
     source_bytes, root = _read_source(source)
     changes = _file_changes(root, file, is_theme=False)
@@ -93,10 +100,10 @@ def serialize_file(source: str, file: dict) -> bytes:
     return result
 
 
-def place_ids(source: str, file: dict, is_theme: bool) -> list[int | str]:
+def place_ids(source: str, file: dict, is_theme: bool) -> Ids:
     """
-    Quem é cada um dos `placed_elements` do arquivo já com as mudanças: a posição
-    no original, ou a chave de um elemento novo.
+    Quem é cada um dos `placed_elements` e dos `variable_nodes` do arquivo já com
+    as mudanças: a posição no original, ou a chave de um novo.
     """
     _, root = _read_source(source)
     return _changed_tree(root, _file_changes(root, file, is_theme), is_theme)[1]
@@ -125,6 +132,11 @@ def _patch_file(patcher: SourcePatcher, changes: _FileChanges) -> None:
         patcher.set_text(ref, text)
     for ref in changes.removed:
         patcher.remove(ref)
+    variables: dict[int, list] = {}
+    for _, container, name, text in changes.new_variables:
+        variables.setdefault(container, []).append((name, text))
+    for container, added in variables.items():
+        patcher.add_variables(added, container)
     blocks: dict[int, dict[str, list]] = {}
     for _, container, view, tag, name, children in changes.added:
         blocks.setdefault(container, {}).setdefault(view, []).append((tag, name, children))
@@ -152,7 +164,29 @@ def _file_changes(root, file: dict, is_theme: bool) -> _FileChanges:
         variables=_variable_changes(root, refs, file.get("variables") or {}),
         removed={refs[node] for node in removed},
         added=_added_elements(root, refs, file.get("added") or {}, is_theme),
+        new_variables=_new_variables(root, refs, file.get("newVariables") or {}),
     )
+
+
+def is_variable_name(name) -> bool:
+    """Um nome que serve de tag; `system.` é do ES-DE."""
+    return isinstance(name, str) and bool(_VARIABLE_NAME.fullmatch(name)) and not name.startswith("system.")
+
+
+def _new_variables(root, refs: dict, added: dict[str, dict]) -> list:
+    containers = dict(enumerate(variable_containers(root)))
+    found = []
+    for key, variable in added.items():
+        try:
+            container, name, text = refs[containers[variable["container"]]], variable["name"], variable["text"]
+        except (KeyError, TypeError) as exc:
+            raise ThemeSerializeError(f"a variável nova {key} não tem um destino no arquivo") from exc
+        if not is_variable_name(name):
+            raise ThemeSerializeError(f"{name!r} não serve de nome para uma variável")
+        if not isinstance(text, str) or is_empty(text):
+            raise ThemeSerializeError(f"a variável {name} não pode ficar sem valor")
+        found.append((key, container, name, text.strip()))
+    return found
 
 
 def _variable_changes(root, refs: dict, edits: dict[str, str]) -> dict[int, str]:
@@ -264,11 +298,12 @@ def _is_written(value, text: str | None, definition) -> bool:
         return False
 
 
-def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, list[int | str]]:
-    """A árvore que o arquivo tem que ter depois das mudanças, e a chave de cada elemento dela."""
+def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, Ids]:
+    """A árvore que o arquivo tem que ter depois das mudanças, e a chave de cada parte dela."""
     tree = deepcopy(root)
     nodes = list(tree.iter("*"))
     keys: dict[object, int | str] = {node: place for place, node in enumerate(placed_elements(tree, is_theme))}
+    keys |= {node: place for place, node in enumerate(variable_nodes(tree))}
     for ref, texts in changes.texts.items():
         for tag, text in texts.items():
             if tag == NAME:
@@ -283,6 +318,17 @@ def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, 
                 child.text = text
     for ref, text in changes.variables.items():
         nodes[ref].text = text
+    for key, container, name, text in changes.new_variables:
+        blocks = nodes[container].findall("variables")
+        if not blocks:
+            blocks = [etree.Element("variables")]
+            nodes[container].insert(0, blocks[0])
+        variable = etree.SubElement(blocks[-1], name)
+        try:
+            variable.text = text
+        except ValueError as exc:   # caractere que o XML não permite
+            raise ThemeSerializeError(f"texto que não pode ser gravado em XML: {exc}") from exc
+        keys[variable] = key
     for key, container, view_name, tag, name, children in changes.added:
         views = [view for view in nodes[container].findall("view")
                  if split_names(view.get("name", "")) == [view_name]]
@@ -296,7 +342,8 @@ def _changed_tree(root, changes: _FileChanges, is_theme: bool) -> tuple[object, 
         keys[element] = key
     for ref in changes.removed:
         nodes[ref].getparent().remove(nodes[ref])
-    return tree, [keys[node] for node in placed_elements(tree, is_theme)]
+    return tree, ([keys[node] for node in placed_elements(tree, is_theme)],
+                  [keys[node] for node in variable_nodes(tree)])
 
 
 def _verify_file(root, changes: _FileChanges, result: bytes, is_theme: bool) -> None:

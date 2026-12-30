@@ -93,8 +93,7 @@ def _parse_element(element_node, warnings: list[str]) -> dict | None:
         if prop_def is None:
             warnings.append(f"propriedade {where} ainda não suportada")
             continue
-        # Um valor que o editor não interpreta (ex.: ${systemClockSize} em
-        # um FLOAT, comum no Iconic) nunca derruba a importação do tema.
+        # Um valor que o editor não interpreta nunca derruba a importação do tema.
         try:
             value = parse_value(prop_node.text or "", prop_def)
         except InvalidValueError as exc:

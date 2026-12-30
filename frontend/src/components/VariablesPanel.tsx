@@ -7,10 +7,11 @@ interface VariablesPanelProps {
   /** As que valem agora, com a posição que as identifica. */
   variables: Array<{ index: number; variable: Variable; uses: number }>;
   onChange: (index: number, text: string) => void;
+  onAdd: () => void;
 }
 
 /** As variáveis do tema, com o valor do esquema de cores e das outras opções escolhidas. */
-export function VariablesPanel({ variables, onChange }: VariablesPanelProps) {
+export function VariablesPanel({ variables, onChange, onAdd }: VariablesPanelProps) {
   const [filter, setFilter] = useState("");
   const wanted = filter.trim().toLowerCase();
   const groups = new Map<string, typeof variables>();
@@ -28,6 +29,10 @@ export function VariablesPanel({ variables, onChange }: VariablesPanelProps) {
           Uma mudança vale em todos os lugares que usam a variável. Para ver os valores de outro esquema de cores, troque
           a opção Cores.
         </p>
+        <button className="btn variables-add" onClick={onAdd}>
+          <Icon name="plus" />
+          Nova variável
+        </button>
         {variables.length === 0 && <p className="variables-note">Este tema não tem variáveis.</p>}
         <label className="search">
           <Icon name="search" size={14} />

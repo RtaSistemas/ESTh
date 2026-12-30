@@ -256,6 +256,66 @@ test.describe("variáveis", () => {
     expect(editor.dialogs).toEqual([]);
   });
 
+  test("uma cor vira uma variável com um valor para cada esquema", async ({ editor }) => {
+    const theme = `<theme><include>./colors.xml</include>${gamelist(box("a", 0, "FF0000") + box("b", 0.3, "FF0000"))}</theme>`;
+    const folder = await open(editor, { ...VARIABLES, "theme.xml": theme });
+    const { page } = editor;
+    const dialog = page.getByRole("dialog");
+    const link = () => page.getByRole("button", { name: "Usar uma variável em backgroundColor", exact: true });
+    await editor.expectPixel(0.19, 0.02, RED);
+    await editor.click(0.1, 0.1);
+    await link().click();
+    await dialog.getByRole("button", { name: "Nova", exact: true }).click();
+    await expect(dialog.getByRole("textbox", { name: "Valor" })).toHaveValue(/^FF0000/);
+    await dialog.getByRole("textbox", { name: "Nome" }).fill("main");
+    await dialog.getByRole("radio", { name: "Um valor para cada esquema" }).check();
+    await dialog.getByRole("button", { name: "Criar e usar" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("já tem uma variável");
+    await dialog.getByRole("textbox", { name: "Nome" }).fill("accent");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator(".prop-variable")).toContainText("Variável accent");
+
+    // Outro elemento usa a mesma variável, e a aba a muda só no esquema claro.
+    await editor.click(0.4, 0.1);
+    await link().click();
+    await dialog.getByRole("radio", { name: "accent" }).check();
+    await dialog.getByRole("button", { name: "Usar", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByLabel("Cores").selectOption("light");
+    await page.getByRole("tab", { name: "Variáveis" }).click();
+    await expect(page.getByRole("heading", { name: 'colors.xml › colorScheme "light"' })).toBeVisible();
+    await page.getByLabel("accent", { exact: true }).fill("00FF00");
+    for (const x of [0.19, 0.49]) await editor.expectPixel(x, 0.02, GREEN);
+    await save(editor);
+    const colors = readFileSync(join(folder, "colors.xml"), "utf8");
+    expect(colors).toMatch(/<accent>FF0000(FF)?<.*<accent>00FF00</s);
+    expect(readFileSync(join(folder, "theme.xml"), "utf8")).toBe(
+      theme.replace(/>FF0000</g, ">${accent}<")
+    );
+
+    await page.getByLabel("Cores").selectOption("dark");
+    for (const x of [0.19, 0.49]) await editor.expectPixel(x, 0.02, RED);
+    for (let step = 0; step < 3; step++) await editor.undo.click();
+    await save(editor);
+    expect(readFileSync(join(folder, "theme.xml"), "utf8")).toBe(theme);
+    expect(readFileSync(join(folder, "colors.xml"), "utf8")).toBe(VARIABLES["colors.xml"]);
+    expect(editor.dialogs).toEqual([]);
+  });
+
+  test("a aba Variáveis cria uma variável do tema", async ({ editor }) => {
+    const folder = await open(editor, VARIABLES);
+    const { page } = editor;
+    await page.getByRole("tab", { name: "Variáveis" }).click();
+    await page.getByRole("button", { name: "Nova variável" }).click();
+    await page.getByRole("textbox", { name: "Nome", exact: true }).fill("gap");
+    await page.getByRole("textbox", { name: "Valor" }).fill("0.05");
+    await page.getByRole("button", { name: "Criar", exact: true }).click();
+    await expect(page.getByLabel("gap", { exact: true })).toHaveValue("0.05");
+    await save(editor);
+    expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<gap>0.05</gap>");
+  });
+
   test("a aba Variáveis muda o esquema de cores escolhido", async ({ editor }) => {
     const folder = await open(editor, VARIABLES);
     const { page } = editor;

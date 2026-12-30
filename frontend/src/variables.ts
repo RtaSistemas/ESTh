@@ -14,8 +14,8 @@ export interface VariableDefinition {
   /** As definições que o texto usa. */
   uses: number[];
   file: string;
-  /** Posição da variável no arquivo; null quando não dá para editar. */
-  place: number | null;
+  /** Posição da variável no arquivo, ou a chave dela se é nova; null quando não dá para editar. */
+  place: number | string | null;
   block: string;
 }
 
@@ -36,7 +36,8 @@ export function variablesOf(preview: Preview, base: ThemeModel, model: ThemeMode
     const isKnown =
       model.source === base.source &&
       (file === THEME_FILE || (model.files?.[file]?.source ?? preview.files?.[file]) === preview.files?.[file]);
-    const textIn = (from: ThemeModel) => from.files?.[file]?.variables?.[place ?? -1];
+    const textIn = ({ files }: ThemeModel) =>
+      files?.[file]?.newVariables?.[place ?? -1]?.text ?? files?.[file]?.variables?.[place ?? -1];
     const edit = isKnown ? textIn(model) : undefined;
     const changed = edit !== undefined && edit !== textIn(base);
     const raw = changed ? edit : definition.raw;
@@ -108,6 +109,25 @@ export function fromText(text: string, { type }: PropertyDef): unknown {
   if (type === "FLOAT" || type === "UNSIGNED_INTEGER") return Number.isFinite(Number(text)) ? Number(text) : undefined;
   if (type === "BOOLEAN") return /^[1ty]/i.test(text.trim());
   return text;
+}
+
+/** O texto serve de valor para a propriedade? Um caminho ou texto livre sempre serve. */
+export function fits(text: string, definition: PropertyDef): boolean {
+  if (definition.type === "COLOR") return isColor(text);
+  if (definition.type === "BOOLEAN") return /^(true|false|yes|no|0|1)$/i.test(text);
+  if (definition.validValues) return definition.validValues.includes(text);
+  return definition.type === "PATH" || fromText(text, definition) !== undefined;
+}
+
+/**
+ * O valor de uma propriedade como texto de uma variável nova: o que está escrito,
+ * ou o valor final quando ele já usa uma variável, que talvez ainda não exista
+ * no começo do tema.
+ */
+export function textForVariable(item: Item, definition: PropertyDef): string {
+  const source = item.sources[definition.name];
+  if (source?.raw !== undefined && (definition.type === "PATH" || !source.uses?.length)) return source.raw;
+  return toText(item.element.properties[definition.name]);
 }
 
 export const isColor = (text: string) => /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(text);

@@ -111,8 +111,7 @@ def test_wrong_root_tag_raises():
 
 def test_invalid_normalized_pair_generates_warning_and_is_skipped():
     # Achado testando com o theme.xml real do Iconic: um único valor não
-    # interpretável (aqui, e mais tarde uma variável embutida num FLOAT de
-    # <clock>) não pode derrubar a importação do arquivo inteiro — vira
+    # interpretável não pode derrubar a importação do arquivo inteiro — vira
     # aviso e a propriedade fica de fora do dict, igual a uma propriedade
     # desconhecida. Só XML estruturalmente malformado (test_malformed_xml_raises)
     # continua abortando o parse inteiro.
@@ -130,13 +129,11 @@ def test_invalid_normalized_pair_generates_warning_and_is_skipped():
     assert any("pos" in w and "frame1" in w for w in model["warnings"])
 
 
-def test_normalized_pair_with_embedded_variable_reference_generates_warning():
+def test_normalized_pair_with_embedded_variable_reference_keeps_the_text():
     # Achado testando com um clone real do tema Iconic (CC0,
     # github.com/Siddy212/iconic-es-de): aspect-ratio-16-9-detailed.xml
     # tem <pos>0.25 0.478${systemNamePos}</pos> — variável embutida no meio
-    # do token, resolvida só pela dimensão de fontSize do ES-DE (fora do
-    # nosso escopo). O resto do elemento (e do arquivo) continua sendo
-    # parseado normalmente.
+    # do token. O texto fica como está; só o tema completo sabe o valor.
     xml = b"""
     <theme>
       <view name="gamelist">
@@ -149,12 +146,12 @@ def test_normalized_pair_with_embedded_variable_reference_generates_warning():
     """
     model = parse_theme_xml(xml)
     [element] = model["views"]["gamelist"]
-    assert "pos" not in element["properties"]
+    assert element["properties"]["pos"] == "0.25 0.478${systemNamePos}"
     assert element["properties"]["text"] == "System"
-    assert any("pos" in w for w in model["warnings"])
+    assert model["warnings"] == []
 
 
-def test_float_with_embedded_variable_reference_generates_warning():
+def test_float_with_a_variable_reference_keeps_the_text():
     xml = b"""
     <theme>
       <view name="gamelist">
@@ -164,12 +161,8 @@ def test_float_with_embedded_variable_reference_generates_warning():
     """
     model = parse_theme_xml(xml)
     [element] = model["views"]["gamelist"]
-    # fontSize não interpretável vira aviso, mas como `text.fontSize` TEM
-    # default real no schema (0.045), o preenchimento de default (mais
-    # abaixo no parser) aplica normalmente — mesmo comportamento de uma
-    # propriedade ausente do XML.
-    assert element["properties"]["fontSize"] == 0.045
-    assert any("fontSize" in w for w in model["warnings"])
+    assert element["properties"]["fontSize"] == "${systemInfoFontSize}"
+    assert model["warnings"] == []
 
 
 def test_parses_real_iconic_theme_excerpt():

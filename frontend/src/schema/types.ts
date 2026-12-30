@@ -56,6 +56,8 @@ export interface FileEdits {
   edits: Record<string, Record<string, unknown>>;
   // Posição da variável no arquivo -> texto.
   variables?: Record<string, string>;
+  // Chave -> variável nova. `container` é a posição do bloco, contando também os de esquemas de cores.
+  newVariables?: Record<string, { container: number; name: string; text: string }>;
   // Posição do elemento -> nome novo.
   names?: Record<string, string>;
   // Posições dos elementos removidos.

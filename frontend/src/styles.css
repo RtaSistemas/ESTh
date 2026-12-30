@@ -1200,3 +1200,69 @@ input[type="color"]::-webkit-color-swatch {
   font-size: 12px;
   font-weight: 400;
 }
+
+/* ── Usar ou criar uma variável ────────────────────────────────────────── */
+/* Fica no fim do nome da propriedade, e só aparece com o mouse ou o teclado nela. */
+.prop-link {
+  position: absolute;
+  top: 4px;
+  left: 82px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+  opacity: 0;
+  cursor: pointer;
+}
+.prop-field:hover .prop-link,
+.prop-link:focus-visible {
+  opacity: 1;
+}
+.prop-link:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.variable-form .destination-list {
+  max-height: none;
+}
+.variables-add {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.dialog .segmented {
+  margin-bottom: 12px;
+}
+.dialog .search {
+  margin-bottom: 8px;
+}
+.form-field {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.form-field > span:first-child {
+  color: var(--text-secondary);
+}
+.variable-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 45%;
+  margin-left: auto;
+  color: var(--text-secondary);
+  font: 11.5px var(--font-mono);
+}
+.swatch {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}

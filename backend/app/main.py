@@ -14,6 +14,7 @@ Se o frontend já foi construído (npm run build), entrega também a página.
 import logging
 import sys
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +26,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .capabilities import CapabilitiesParseError, parse_capabilities
 from .change_element import ChangeError, move_element, rename_element
 from .compose import ComposeError
+from .new_variable import create_variable, use_variable
 from .parser import ThemeParseError, parse_theme_xml
 from .schema.es_de_elements import ELEMENTS, REFERENCE_RESOLUTION
 from .serializer import ThemeSerializeError, serialize_theme
@@ -186,6 +188,35 @@ def move(request: MoveRequest):
     try:
         return move_element(request.model, request.options, request.view, request.type, request.name,
                             (request.file, request.container), request.copyIt)
+    except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class VariableRequest(BaseModel):
+    model: dict
+    options: dict[str, str] = {}
+    name: str
+    link: dict | None = None
+
+
+class NewVariableRequest(VariableRequest):
+    value: str
+    scope: Literal["theme", "colorScheme", "fontSize"] = "theme"
+
+
+@app.post("/variable/create")
+def create(request: NewVariableRequest):
+    try:
+        return create_variable(request.model, request.options, request.name, request.value, request.scope,
+                               request.link)
+    except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/variable/use")
+def use(request: VariableRequest):
+    try:
+        return use_variable(request.model, request.options, request.name, request.link or {})
     except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

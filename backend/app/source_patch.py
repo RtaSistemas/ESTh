@@ -99,9 +99,24 @@ class SourcePatcher:
             (indent for child in self._root.children if (indent := self._line_indent(child))), b"  "
         )
         self._edits: list[Edit] = []
+        # `ref` do bloco -> <variables> e <view> novos. Entram juntos no fim:
+        # duas edições no mesmo ponto se sobrepõem.
+        self._new_variables: dict[int, bytes] = {}
+        self._new_views: dict[int, list[bytes]] = {}
 
     def text(self) -> str:
-        return _apply(self._data, self._edits).decode("utf-8")
+        edits = list(self._edits)
+        for ref in {*self._new_variables, *self._new_views}:
+            node, blocks = self._nodes[ref], list(self._new_views.get(ref, []))
+            if variables := self._new_variables.get(ref):
+                if self._data[node.open_end:node.close].strip():     # no começo, como os autores fazem
+                    edits.append((node.open_end, node.open_end,
+                                  self._newline + self._child_indent(node) + variables))
+                else:
+                    blocks.insert(0, variables)
+            if blocks:
+                edits.append(self._insertion(node, blocks))
+        return _apply(self._data, edits).decode("utf-8")
 
     # ── Elementos que já existem ─────────────────────────────────────────
 
@@ -189,11 +204,9 @@ class SourcePatcher:
         """
         *added*: view -> (tipo, nome, filhos) dos elementos novos do bloco *ref*.
 
-        Vão para o último bloco que é só dessa view, ou para um bloco novo. Os
-        blocos novos entram juntos: duas edições no mesmo ponto se sobrepõem.
+        Vão para o último bloco que é só dessa view, ou para um bloco novo.
         """
         container = self._nodes[ref]
-        new_views = []
         for view_name, elements in added.items():
             view = next(
                 (child for child in reversed(container.children)
@@ -204,9 +217,20 @@ class SourcePatcher:
             if view:
                 self._edits.append(self._insertion(view, rendered))
             else:
-                new_views.append(self._view((view_name,), rendered, self._child_indent(container)))
-        if new_views:
-            self._edits.append(self._insertion(container, new_views))
+                block = self._view((view_name,), rendered, self._child_indent(container))
+                self._new_views.setdefault(ref, []).append(block)
+
+    def add_variables(self, added: list[tuple[str, str]], ref: int) -> None:
+        """Variáveis novas (nome, texto) no último `<variables>` do bloco *ref*, ou em um novo."""
+        container = self._nodes[ref]
+        lines = [self._property(name, text) for name, text in added]
+        existing = [child for child in container.children if child.tag == "variables"]
+        if existing:
+            self._edits.append(self._insertion(existing[-1], lines))
+            return
+        indent = self._child_indent(container)
+        self._new_variables[ref] = self._newline.join(
+            [b"<variables>", *(indent + self._unit + line for line in lines), indent + b"</variables>"])
 
     # ── Texto e espaços ──────────────────────────────────────────────────
 

@@ -25,6 +25,8 @@ interface InspectorProps {
   // A variável de que o valor vem, e a que as edições mudam, se já foi escolhida.
   variable?: (propName: string) => { name: string; changes?: string } | undefined;
   onForgetVariable?: (name: string) => void;
+  /** Ausente quando só o theme.xml está na tela. */
+  onUseVariable?: (propName: string) => void;
   onChange: (propName: string, value: unknown) => void;
 }
 
@@ -43,6 +45,7 @@ export function Inspector({
   resolved,
   variable,
   onForgetVariable,
+  onUseVariable,
   onChange,
 }: InspectorProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(closedSections);
@@ -234,6 +237,17 @@ export function Inspector({
           </span>
         )}
         {renderProperty(propDef)}
+        {onUseVariable && !reason && (
+          <button
+            type="button"
+            className="prop-link"
+            aria-label={`Usar uma variável em ${propDef.name}`}
+            title="Usar uma variável"
+            onClick={() => onUseVariable(propDef.name)}
+          >
+            <Icon name="link" size={12} />
+          </button>
+        )}
         {link && (
           <p className="prop-variable">
             <Icon name="link" size={12} />

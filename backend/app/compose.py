@@ -38,6 +38,8 @@ from .xml_input import (
 
 VIEWS = ("system", "gamelist")
 THEME_FILE = "theme.xml"
+Ids = tuple[list[int | str], list[int | str]]       # dos elementos e das variáveis (serializer.place_ids)
+_INTERNAL = {"fixed", "bySystem", "incomplete"}     # de uma definição de variável, só para `variable_gaps`
 _PRIMARIES = {name for name, definition in ELEMENTS.items() if definition.group == "primary"}
 DEFAULT_SYSTEM = "snes"
 _CAROUSEL_REACH = 5             # sistemas para cada lado do escolhido
@@ -72,8 +74,8 @@ def reference_size(aspect_ratio: str) -> tuple[int, int]:
 class _Document:
     """Um arquivo do tema, com a posição de cada elemento que o editor pode alterar."""
 
-    def __init__(self, content: bytes, is_theme: bool = False, ids: list[int | str] | None = None):
-        """*ids*: a chave de cada elemento, quando o conteúdo já tem elementos a mais ou a menos."""
+    def __init__(self, content: bytes, is_theme: bool = False, ids: Ids | None = None):
+        """*ids*: a chave de cada elemento e variável, quando o conteúdo já tem uns a mais ou a menos."""
         self.root = parse_root(content)
         if self.root.tag != "theme":
             raise XmlInputError(f"a raiz é <{self.root.tag}>, e não <theme>")
@@ -82,9 +84,9 @@ class _Document:
             placed, variables = placed_elements(self.root, is_theme), variable_nodes(self.root)
         except XmlInputError:       # aparece no preview, mas não pode ser gravado
             self.source, placed, variables = None, [], []
-        keys = range(len(placed)) if ids is None else ids
+        place_keys, variable_keys = ids or (range(len(placed)), range(len(variables)))
         self.places = {node: (key, _path(node.getparent().getparent()))
-                       for nodes in (zip(keys, placed), enumerate(variables)) for key, node in nodes}
+                       for nodes in (zip(place_keys, placed), zip(variable_keys, variables)) for key, node in nodes}
         # Onde um elemento novo pode ficar.
         self.containers = {} if self.source is None else {
             node: position for position, node in enumerate(view_containers(self.root))}
@@ -98,18 +100,13 @@ def _path(container) -> str:
 
 
 def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
-            files: dict[str, tuple[bytes, list[int | str]]] | None = None,
-            theme_ids: list[int | str] | None = None) -> dict:
+            files: dict[str, tuple[bytes, Ids]] | None = None, theme_ids: Ids | None = None) -> dict:
     """
     *theme_xml* e *files* (caminho no tema -> conteúdo) entram no lugar dos
     arquivos do disco, para o preview mostrar também o que ainda não foi salvo.
     Os `ids` de cada um são os de `place_ids`, em serializer.py.
     """
-    try:
-        theme = _Document(theme_xml, is_theme=True, ids=theme_ids)
-        edited = {folder / name: _Document(content, ids=ids) for name, (content, ids) in (files or {}).items()}
-    except XmlInputError as exc:
-        raise ComposeError(str(exc)) from exc
+    theme, edited = _documents(folder, theme_xml, files, theme_ids)
     notes: list[str] = []
     options = _options(folder, notes)
     selected = _select(options, chosen)
@@ -150,10 +147,66 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
         "otherDestinations": current.other_destinations(),
         "definitions": current.nodes,
         "containers": current.containers(),
-        "variables": current.definitions,
+        "variables": [{key: value for key, value in definition.items() if key not in _INTERNAL}
+                      for definition in current.definitions],
         "currentVariables": sorted(current.defined.values()),
         "warnings": notes + list(current.warnings),
     }
+
+
+def _documents(folder: Path, theme_xml: bytes, files: dict[str, tuple[bytes, Ids]] | None,
+               theme_ids: Ids | None = None) -> tuple[_Document, dict[Path, _Document]]:
+    try:
+        theme = _Document(theme_xml, is_theme=True, ids=theme_ids)
+        return theme, {folder / name: _Document(content, ids=ids) for name, (content, ids) in (files or {}).items()}
+    except XmlInputError as exc:
+        raise ComposeError(str(exc)) from exc
+
+
+def variable_gaps(folder: Path, theme_xml: bytes, chosen: dict[str, str], files: dict[str, tuple[bytes, Ids]],
+                  name: str, user: tuple[str, str, str] | None) -> list[str]:
+    """
+    As opções do tema com que a variável *name* não tem valor, ou usa outra que
+    não tem. Com *user* (tipo, nome, propriedade), só importa se ela tem valor no
+    momento em que essa propriedade a lê.
+
+    Muda uma opção de cada vez a partir das escolhidas, e não todas as combinações.
+    A ordem de leitura só muda com a variante e a proporção: nas outras opções
+    basta ler as variáveis, sem os elementos.
+    """
+    theme, edited = _documents(folder, theme_xml, files)
+    options = _options(folder, [])
+    selected = _select(options, chosen)
+    systems = {system[0]: system for system in SYSTEMS}
+
+    def read(choice: dict[str, str], elements: bool) -> _Composer:
+        return _Composer(folder, theme, edited, options, choice, systems[choice["system"]], elements).run()
+
+    def has_gap(choice: dict[str, str], elements: bool) -> bool:
+        composer = read(choice, elements)
+        if elements:
+            return (*user, name) in composer.missing
+        index = composer.defined.get(name)
+        return index is None or not user and composer.definitions[index]["incomplete"]
+
+    if has_gap(selected, bool(user)):
+        return ["as opções escolhidas agora"]
+    now = read(selected, False)
+    if name not in now.defined:     # `system.name` e as outras do ES-DE sempre têm valor
+        return []
+    if any(definition["name"] == name and definition["fixed"] for definition in now.definitions):
+        return []
+    others = [
+        ("variant", "a variante", [option["name"] for option in options["variants"]]),
+        ("colorScheme", "o esquema de cores", [option["name"] for option in options["colorSchemes"]]),
+        ("fontSize", "o tamanho de fonte", options["fontSizes"]),
+        ("aspectRatio", "a proporção", options["aspectRatios"]),
+        ("system", "o sistema", list(systems)),
+    ]
+    if not any(definition["name"] == name and definition["bySystem"] for definition in now.definitions):
+        others.pop()
+    return [f"{label} {value}" for kind, label, values in others for value in values if value != selected[kind]
+            and has_gap({**selected, kind: value}, bool(user) and kind in ("variant", "aspectRatio"))]
 
 
 def _entry(system: tuple[str, str, str], composer: "_Composer") -> dict:
@@ -209,9 +262,12 @@ def _read_xml(path: str, modified: int, size: int) -> _Document:
 
 class _Composer:
     def __init__(self, folder: Path, theme: _Document, edited: dict[Path, _Document],
-                 options: dict, selected: dict[str, str], system: tuple[str, str, str]):
+                 options: dict, selected: dict[str, str], system: tuple[str, str, str], elements: bool = True):
+        """Sem *elements*, só lê as variáveis."""
         self.folder = folder
         self.selected = selected
+        self.reads_elements = elements
+        self.by_system: list[bool] = [False]    # se cada arquivo aberto foi escolhido por uma variável
         self.known = {
             "variant": {option["name"] for option in options["variants"]} | {"all"},
             "colorScheme": {option["name"] for option in options["colorSchemes"]},
@@ -231,6 +287,8 @@ class _Composer:
         self.absent = {f"system.{field}.{kind}" for field in ("name", "fullName", "theme")
                        for kind in ("autoCollections", "customCollections")}
         self.warnings: dict[str, None] = {}     # sem repetição, em ordem
+        # (tipo, nome, propriedade, variável) do que usa uma variável que não tem valor.
+        self.missing: set[tuple[str, str, str, str]] = set()
         self.found: dict[str, dict[tuple[str, str], dict]] = {view: {} for view in VIEWS}
         self.files: list[Path] = [folder / "theme.xml"]
         # (view, tipo, nome) -> onde está cada definição, na ordem de leitura.
@@ -324,6 +382,11 @@ class _Composer:
                     self.definitions.append({
                         "name": child.tag, "value": value, "raw": raw, "uses": uses,
                         "file": self._file_name(), "place": place, "block": block,
+                        # No começo do theme.xml, sem depender de nada: vale sempre.
+                        "fixed": parent is self.root and "${" not in raw,
+                        "incomplete": any(name not in self.variables and name not in self.absent
+                                          for name in _REFERENCE.findall(raw)),
+                        "bySystem": self.by_system[-1] or "${" in raw,
                     })
 
     def _includes(self, parent) -> None:
@@ -345,11 +408,13 @@ class _Composer:
                 self._warn(f"o include {raw} não foi lido: {exc}")
                 continue
             self.files.append(path)
+            self.by_system.append(self.by_system[-1] or "${" in raw)
             self.documents.append(document)
             self.read[path] = document
             self._file(document.root)
             self.documents.pop()
             self.files.pop()
+            self.by_system.pop()
 
     def _views(self, parent) -> None:
         file, position = self._file_name(), self.documents[-1].containers.get(parent)
@@ -361,6 +426,8 @@ class _Composer:
             # Dois blocos iguais no mesmo arquivo valem para as mesmas opções: um basta.
             if has_view or (file, block) not in self.destinations:
                 self.destinations[file, block] = {"file": file, "container": position, "block": block}
+        if not self.reads_elements:
+            return
         for node in parent.findall("view"):
             for view in split_names(node.get("name", "")):
                 if view in self.found:          # "all" só tem sons
@@ -398,6 +465,8 @@ class _Composer:
             if any(f"${{{name}}}" in raw for name in self.absent):
                 continue
             text = self._resolve(raw)
+            self.missing.update((element["type"], element["name"], child.tag, name)
+                                for name in _REFERENCE.findall(raw) if name not in self.variables)
             where = f'<{child.tag}> de <{element["type"]} name="{element["name"]}">'
             if not text:
                 self._warn(f"{where} está sem valor; o ES-DE recusa o tema")

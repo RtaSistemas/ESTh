@@ -67,6 +67,7 @@ backend/app/
 ├── source_patch.py              altera só o que foi editado no texto original
 ├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
 ├── change_element.py            nome de um elemento (tema inteiro) e lugar dele (mover, copiar)
+├── new_variable.py              variável nova, e ligar uma propriedade a ela
 ├── values.py                    ler/conferir/escrever valores (faixa e enum do schema)
 ├── xml_input.py                 única entrada de XML (recusa DOCTYPE, codificação sem perda)
 ├── geometry.py                  conversão normalizado (0..1) <-> pixel
@@ -97,6 +98,8 @@ frontend/src/
 ├── components/DestinationList.tsx  lista de lugares do tema
 ├── components/RenameDialog.tsx nome novo
 ├── components/MoveDialog.tsx   mover ou copiar para outro lugar do tema
+├── components/UseVariableDialog.tsx  ligar uma propriedade a uma variável
+├── components/NewVariableForm.tsx  nome, valor e alcance de uma variável nova
 ├── components/RemoveDialog.tsx de que lugares remover, e o que sai junto
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
@@ -152,6 +155,12 @@ frontend/src/
 - **Um valor que é `${variavel}` nunca vira um valor fixo sem perguntar**: isso o
   desligaria dos esquemas de cores. A edição da variável vai para `files`, pela
   posição em `variable_nodes`.
+- **Variável sem valor derruba o tema no ES-DE.** Criar ou usar uma variável só
+  passa depois de `variable_gaps` (compose.py) conferir cada opção do tema, uma de
+  cada vez. Variável nova vai em `newVariables`, com o bloco em
+  `variable_containers` (não é a mesma lista de `view_containers`).
+- **Um texto com `${...}` vale para qualquer tipo de propriedade** no modelo
+  (`is_reference`, em values.py). O painel e o canvas recebem o valor final.
 - **Uma sequência de teclas é um passo só do Desfazer**: `apply` recebe uma `key`
   e junta mudanças seguidas com a mesma. Nunca junta com o passo que está salvo.
 - **Campo que edita o tema é `DraftInput`**: um número vazio ou incompleto não
@@ -233,7 +242,7 @@ frontend/src/
 ## Escopo atual (não incluído ainda)
 
 Ver README.md, seção "Limits", para a lista completa: criar
-variantes, blocos ou arquivos, criar variáveis ou esquemas de cores, `<language>`, `animation`, `gameselector` e
+variantes, blocos ou arquivos, criar esquemas de cores, remover ou renomear variáveis, `<language>`, `animation`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.

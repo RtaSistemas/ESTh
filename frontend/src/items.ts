@@ -4,7 +4,7 @@
 
 import { fileProperties, THEME_FILE } from "./model";
 import { resolveVariable } from "./schema/types";
-import type { Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
+import type { PropertyDef, Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
 import { chainOf, fromText, locationOf, variablesOf, type VariableDefinition } from "./variables";
 import type { Drawable, SystemEntry } from "./render/elements";
 
@@ -23,7 +23,7 @@ export interface Source {
 }
 
 /** Onde uma edição é gravada: no modelo, ou em um lugar de um arquivo. */
-export type Target = { index: number } | { file: string; place: number | string } | { file: string; variable: number };
+export type Target = { index: number } | { file: string; place: number | string } | { file: string; variable: number | string };
 
 /** Um bloco em que um elemento novo pode ficar. */
 export interface Destination {
@@ -149,16 +149,33 @@ function withDefaults(element: Drawable, schema: Schema): Drawable {
   return { ...element, properties };
 }
 
+/** Um campo de texto ou de cor mostra o que está escrito; os outros, o valor final. */
+const isText = ({ type }: PropertyDef) => type === "STRING" || type === "PATH" || type === "COLOR";
+
 export function fileItems(model: ThemeModel, view: ViewName, schema: Schema, variables: Record<string, string>): Item[] {
   return model.views[view].map((element, index) => {
     const properties: Record<string, unknown> = {};
+    const definitions = new Map(schema.elements[element.type]?.properties.map((each) => [each.name, each]));
     for (const [name, value] of Object.entries(element.properties)) {
-      properties[name] = typeof value === "string" ? resolveVariable(value, variables) : value;
+      const definition = definitions.get(name);
+      const text = typeof value === "string" ? resolveVariable(value, variables) : undefined;
+      // Sem o valor da variável, um número fica com o padrão do ES-DE.
+      if (text !== undefined && definition && !isText(definition)) properties[name] = text.includes("${") ? undefined : fromText(text, definition);
+      else properties[name] = text ?? value;
     }
     return {
       id: String(index),
       element: withDefaults({ ...element, properties }, schema),
-      edited: element,
+      // Um campo de número não mostra `${tamanho}`: fica o valor dela.
+      edited: {
+        ...element,
+        properties: Object.fromEntries(
+          Object.entries(element.properties).map(([name, value]) => {
+            const definition = definitions.get(name);
+            return [name, definition && !isText(definition) ? properties[name] : value];
+          })
+        ),
+      },
       indices: [index],
       locations: [],
       place: null,
@@ -211,8 +228,9 @@ export function composedItems(
       properties[name] = value;
       if (typeof value !== "string") raw[name] = value;
     }
+    const textual = new Set(schema.elements[composed.type]?.properties.filter(isText).map(({ name }) => name));
     const show = (name: string, value: unknown) => {
-      raw[name] = value;
+      if (typeof value !== "string" || textual.has(name)) raw[name] = value;
       // Uma referência só o backend resolve: fica o valor anterior.
       if (!(typeof value === "string" && value.includes("${"))) properties[name] = value;
     };
@@ -237,8 +255,8 @@ export function composedItems(
           if (changed) {
             sources[name] = { file: THEME_FILE, index };
             show(name, value);
-          } else if (typeof value === "string") {
-            // Um número que é variável o parser não lê: fica o valor final.
+          } else if (textual.has(name)) {
+            // Um número que é variável fica com o valor final.
             raw[name] = value;
           }
         }

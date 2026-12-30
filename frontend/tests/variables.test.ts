@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { composedItems, type Preview } from "../src/items";
+import { composedItems, fileItems, type Preview } from "../src/items";
 import type { PropertyDef, Schema, ThemeModel } from "../src/schema/types";
-import { chainOf, countUses, fromText, isColor, linkedVariables, pickColor, toText, variablesOf } from "../src/variables";
+import { chainOf, countUses, fits, fromText, isColor, linkedVariables, pickColor, textForVariable, toText, variablesOf } from "../src/variables";
 
 const prop = (name: string, type: PropertyDef["type"], validValues: string[] | null = null): PropertyDef => ({
   name, type, default: null, minValue: null, maxValue: null, validValues, onlyWhen: null,
@@ -102,4 +102,53 @@ it("escolher uma cor mantém a transparência", () => {
     "00FF0080", "00FF00", "00FF00FF",
   ]);
   expect([isColor("FF00"), isColor("FF0000"), isColor("0.5 0.5")]).toEqual([false, true, false]);
+});
+
+describe("variáveis novas", () => {
+  it("só oferece as que servem para a propriedade", () => {
+    const cases: Array<[string, PropertyDef, boolean]> = [
+      ["FF0000", prop("c", "COLOR"), true],
+      ["abc", prop("c", "COLOR"), false],
+      ["0.1 0.2", prop("p", "NORMALIZED_PAIR"), true],
+      ["0.1", prop("p", "NORMALIZED_PAIR"), false],
+      ["0.1", prop("f", "FLOAT"), true],
+      ["x", prop("f", "FLOAT"), false],
+      ["true", prop("b", "BOOLEAN"), true],
+      ["0.5", prop("b", "BOOLEAN"), false],
+      ["left", prop("s", "STRING", ["left"]), true],
+      ["up", prop("s", "STRING", ["left"]), false],
+      ["./a.png", prop("x", "PATH"), true],
+    ];
+    for (const [text, definition, expected] of cases) expect([text, fits(text, definition)]).toEqual([text, expected]);
+  });
+
+  it("começa com o valor final, mas um caminho fica como está escrito", () => {
+    const [item] = composedItems(PREVIEW, BASE, BASE, "gamelist", SCHEMA);
+    const text = (name: string) => textForVariable(item, PROPS.find((each) => each.name === name)!);
+    expect([text("color"), text("pos"), text("path")]).toEqual(["FF0000", "0.10000 0.20000", "./${main}/${title}.png"]);
+  });
+
+  it("se editam pela chave, antes de salvar", () => {
+    const preview = {
+      ...PREVIEW, variables: [{ ...PREVIEW.variables![0], place: "new1" }, ...PREVIEW.variables!.slice(1)],
+    };
+    const created = (text: string): ThemeModel => ({
+      ...BASE,
+      files: { "colors.xml": { source: "<theme/>", edits: {}, newVariables: { new1: { container: 0, name: "main", text } } } },
+    });
+    expect(variablesOf(preview, created("FF0000"), created("00FF00"))[0]).toMatchObject({ value: "00FF00", changed: true });
+    expect(variablesOf(preview, created("FF0000"), created("FF0000"))[0].changed).toBe(false);
+  });
+});
+
+it("um número ou par que é variável aparece com o valor dela, ou com o padrão", () => {
+  const model: ThemeModel = {
+    ...BASE,
+    views: { system: [], gamelist: [{ type: "text", name: "a", properties: { pos: "${spot}", color: "${main}" } }] },
+  };
+  const [known] = fileItems(model, "gamelist", SCHEMA, { spot: "0.1 0.2", main: "FF0000" });
+  expect(known.element.properties).toEqual({ pos: [0.1, 0.2], color: "FF0000" });
+  expect(known.edited.properties).toEqual({ pos: [0.1, 0.2], color: "${main}" });
+  const [unknown] = fileItems(model, "gamelist", SCHEMA, {});
+  expect(unknown.element.properties.pos).toBeUndefined();
 });

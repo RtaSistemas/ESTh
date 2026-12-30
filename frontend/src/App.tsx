@@ -21,9 +21,11 @@ import { ElementList } from "./components/ElementList";
 import { Menu } from "./components/Menu";
 import { Viewport } from "./components/Viewport";
 import { isAsking, isTyping, shortcutOf } from "./keys";
+import { UseVariableDialog } from "./components/UseVariableDialog";
+import type { NewVariable, Scope } from "./components/NewVariableForm";
 import { VariableDialog } from "./components/VariableDialog";
 import { VariablesPanel } from "./components/VariablesPanel";
-import { countUses, linkedVariables, toText, variablesOf, type Variable } from "./variables";
+import { countUses, fits, linkedVariables, textForVariable, toText, variablesOf, type Variable } from "./variables";
 import type { ColorSchemeInfo, Schema, ThemeModel, ViewName } from "./schema/types";
 
 // Modelo de partida: um elemento de cada tipo suportado, com valores
@@ -170,6 +172,8 @@ export default function App() {
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
   const [tab, setTab] = useState<"element" | "variables">("element");
   const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | null>(null);
+  // A propriedade que vai usar uma variável; vazia para só criar uma.
+  const [linking, setLinking] = useState<string | null>(null);
   const [lastDestination, setLastDestination] = useState<Destination | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -265,6 +269,9 @@ export default function App() {
       return text === undefined ? [] : [[name, text]];
     })
   );
+  for (const { container, name, text } of Object.values(model.files?.[THEME_FILE]?.newVariables ?? {})) {
+    if (container === 0) editedVariables[name] = text;
+  }
   const variables = { ...model.variables, ...editedVariables, ...variablesByScheme[selectedScheme] };
   const items = useMemo<Item[]>(() => {
     if (!schema) return [];
@@ -367,8 +374,11 @@ export default function App() {
             continue;
           }
           const file = next.files![target.file];
-          if ("variable" in target) (file.variables ??= {})[target.variable] = value as string;
-          else (file.added?.[target.place]?.properties ?? (file.edits[target.place] ??= {}))[property] = value;
+          if ("variable" in target) {
+            const created = file.newVariables?.[target.variable];
+            if (created) created.text = value as string;
+            else (file.variables ??= {})[target.variable] = value as string;
+          } else (file.added?.[target.place]?.properties ?? (file.edits[target.place] ??= {}))[property] = value;
         }
       },
       joins
@@ -535,6 +545,28 @@ export default function App() {
       },
     };
   }
+
+  /** Pede ao backend o modelo com a variável, e o põe no histórico; devolve a causa quando não deu. */
+  async function changeWithVariable(path: string, body: object): Promise<string | null> {
+    const target = linking && selectedItem ? editTarget(selectedItem, linking) : null;
+    if (linking && !target) return "O preview está sendo atualizado. Tente de novo.";
+    const link = target && { view, type: selectedItem!.element.type, name: selectedItem!.element.name, property: linking, target };
+    try {
+      const response = await postJson(path, { model: outgoing(model, revisions), options, link, ...body });
+      commitModel((await response.json()).model);
+      setLinking(null);
+      return null;
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
+  const currentVariables = (composed?.preview.currentVariables ?? []).map((index) => definitions[index]);
+  const scopes: Scope[] = [
+    "theme",
+    ...(composed?.preview.options.colorSchemes.length ? (["colorScheme"] as const) : []),
+    ...(composed?.preview.options.fontSizes.length ? (["fontSize"] as const) : []),
+  ];
 
   // No modo do arquivo, `name="a, b"` é um item só, com dois nomes.
   const canRename = !!selectedItem && !/[,\s]/.test(selectedItem.edited.name);
@@ -937,6 +969,22 @@ export default function App() {
               onClose={() => setDialog(null)}
             />
           )}
+          {linking !== null && isFull && (() => {
+            const definition = selectedElementDef?.properties.find(({ name }) => name === linking);
+            if (linking && (!selectedItem || !definition)) return null;
+            return (
+              <UseVariableDialog
+                property={linking || undefined}
+                element={selectedItem?.element.name}
+                value={definition && textForVariable(selectedItem!, definition)}
+                variables={definition ? currentVariables.filter(({ value }) => fits(value, definition)) : []}
+                scopes={scopes}
+                onUse={(name) => changeWithVariable("/variable/use", { name })}
+                onCreate={(variable: NewVariable) => changeWithVariable("/variable/create", variable)}
+                onClose={() => setLinking(null)}
+              />
+            );
+          })()}
           {dialog === "remove" && composed && (
             <RemoveDialog
               items={removable}
@@ -974,6 +1022,7 @@ export default function App() {
                 uses: uses[index],
               }))}
               onChange={changeVariable}
+              onAdd={() => setLinking("")}
             />
           ) : (
             <Inspector
@@ -1001,6 +1050,7 @@ export default function App() {
                 return first && { name: first.name, changes: answers[first.name] ?? undefined };
               }}
               onForgetVariable={(name) => setAnswers(({ [name]: _forgotten, ...rest }) => rest)}
+              onUseVariable={isFull ? setLinking : undefined}
               onChange={updateProperty}
             />
           )}

@@ -138,17 +138,15 @@ def preview_theme(model: dict, chosen: dict[str, str]) -> dict:
     (`place`, a chave das edições em `model["files"]`).
     """
     result = compose_model(model, chosen)
-    del result["definitions"], result["containers"], result["indexOf"]
+    for key in ("definitions", "containers", "indexOf"):
+        del result[key]
     return result
 
 
 def compose_model(model: dict, chosen: dict[str, str]) -> dict:
-    """`preview_theme`, mais o que só change_element.py usa: os nós do XML e `indexOf`, por view."""
-    folder = _folder(model.get("folder") or "")
-    theme_xml = serialize_theme(model)
+    """`preview_theme`, mais o que só change_element.py e new_variable.py usam (os nós do XML e `indexOf`, por view)."""
+    folder, theme_xml, others = written_files(model)
     files = model.get("files") or {}
-    others = {_relative(folder, name): (content, place_ids(files[name]["source"], files[name], is_theme=False))
-              for name, (_, content) in _edited_files(folder, model).items()}
     theme_ids = place_ids(model["source"], files.get(THEME_FILE) or {}, is_theme=True) if model.get("source") else None
     result = compose(folder, theme_xml, chosen, others, theme_ids)
     # As posições são as do texto original: é ele que uma próxima edição usa.
@@ -163,6 +161,15 @@ def compose_model(model: dict, chosen: dict[str, str]) -> dict:
             for source in element["sources"].values():
                 source["index"] = index_of.get(source.pop("ref"))
     return result
+
+
+def written_files(model: dict) -> tuple[Path, bytes, dict]:
+    """A pasta, o theme.xml e os includes editados como vão ser gravados, para o `compose`."""
+    folder = _folder(model.get("folder") or "")
+    files = model.get("files") or {}
+    others = {_relative(folder, name): (content, place_ids(files[name]["source"], files[name], is_theme=False))
+              for name, (_, content) in _edited_files(folder, model).items()}
+    return folder, serialize_theme(model), others
 
 
 def _edited_files(folder: Path, model: dict) -> dict[str, tuple[bytes, bytes]]:

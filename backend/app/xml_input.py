@@ -60,6 +60,13 @@ def view_containers(root) -> list:
     return [root, *root.iter("variant", "aspectRatio")]
 
 
+def variable_containers(root) -> list:
+    """Os blocos que podem ter `<variables>`. A posição identifica o destino de uma variável nova."""
+    blocks = {"theme", "variant", "aspectRatio", "colorScheme", "fontSize"}
+    # `<fontSize>` também é uma propriedade, dentro de um elemento.
+    return [root, *(node for node in root.iter(*blocks - {"theme"}) if node.getparent().tag in blocks)]
+
+
 def variable_nodes(root) -> list:
     """As variáveis do arquivo, de todos os blocos. A posição identifica cada uma nas edições."""
     return [node for block in root.iter("variables") for node in child_elements(block)]
