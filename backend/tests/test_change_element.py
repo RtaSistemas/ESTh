@@ -58,29 +58,67 @@ def move(model, element, file, container, view="gamelist", copy=False, **options
 
 class TestRename:
     def test_every_definition_in_the_theme_changes_and_nothing_else(self, model):
-        result = rename_element(model, "text", "a", "title")
+        result = rename_element(model, "gamelist", "text", "a", "title")
         assert result["files"] == {"theme.xml": 3, "parts/other.xml": 1}
         expected = THEME.replace('"a, b"', '"title, b"').replace('name="a"', 'name="title"')
         assert written(result["model"]) == expected
         assert written(result["model"], "parts/other.xml") == OTHER.replace('"a"', '"title"')
         # An undo by the name also gives the file back.
-        back = rename_element(result["model"], "text", "title", "a")["model"]
+        back = rename_element(result["model"], "gamelist", "text", "title", "a")["model"]
         assert (written(back), back["files"]["parts/other.xml"]["names"]) == (THEME, {})
 
     def test_only_the_same_type_changes(self, model):
-        result = rename_element(model, "image", "i", "a")          # there is a <text name="a">
+        result = rename_element(model, "gamelist", "image", "i", "a")          # there is a <text name="a">
         assert written(result["model"]) == THEME
         assert '<image name="a">' in written(result["model"], "parts/more.xml")
 
     @pytest.mark.parametrize("name", ["", " ", "x y", "x,y", 'x"', "x<", "b", "a"])
     def test_a_name_that_is_not_correct_is_refused(self, model, name):
         with pytest.raises(ChangeError):
-            rename_element(model, "text", "a", name)
+            rename_element(model, "gamelist", "text", "a", name)
+
+    def test_the_other_view_is_not_the_same_element(self, tmp_path):
+        """ES-DE keeps the elements of each view apart: the same name there is another element."""
+        both = view('<text name="x"/>', "system") + view('<text name="x"/><text name="y"/>')
+        theme = f'<theme><include>./more.xml</include>{both}<variant name="list">{both}</variant></theme>'
+        more = f"<theme>{both}</theme>"
+        for name, content in {"theme.xml": theme, "more.xml": more, "capabilities.xml": CAPABILITIES}.items():
+            (tmp_path / name).write_bytes(content.encode())
+        model = open_theme(str(tmp_path))["model"]
+        system = view('<text name="x"/>', "system")
+        result = rename_element(model, "system", "text", "x", "y")          # "y" is in the other view
+        assert result["files"] == {"theme.xml": 2, "more.xml": 1}
+        assert written(result["model"]) == theme.replace(system, system.replace('"x"', '"y"'))
+        assert written(result["model"], "more.xml") == more.replace(system, system.replace('"x"', '"y"'))
+        with pytest.raises(ChangeError):
+            rename_element(model, "gamelist", "text", "x", "y")
+
+    def test_a_block_of_both_views_joins_them(self, tmp_path):
+        joint = view('<text name="x"/>', "system, gamelist")
+        views = view('<text name="x"/>', "system") + view('<text name="x"/><text name="y"/>')
+        theme = f"<theme><include>./more.xml</include>{views}</theme>"
+        for name, content in {"theme.xml": theme, "more.xml": f"<theme>{joint}</theme>",
+                              "capabilities.xml": CAPABILITIES}.items():
+            (tmp_path / name).write_bytes(content.encode())
+        model = open_theme(str(tmp_path))["model"]
+        with pytest.raises(ChangeError, match="gamelist"):
+            rename_element(model, "system", "text", "x", "y")
+        result = rename_element(model, "system", "text", "x", "z")
+        assert written(result["model"]) == theme.replace('"x"', '"z"')
+        assert written(result["model"], "more.xml") == f"<theme>{joint}</theme>".replace('"x"', '"z"')
+
+    def test_a_direct_block_of_both_views_stays_one_block(self, tmp_path):
+        theme = "<theme>" + view('<text name="x"/>', "system, gamelist") + "</theme>"
+        for name, content in {"theme.xml": theme, "capabilities.xml": CAPABILITIES}.items():
+            (tmp_path / name).write_bytes(content.encode())
+        model = open_theme(str(tmp_path))["model"]
+        result = rename_element(model, "gamelist", "text", "x", "z")
+        assert written(result["model"]) == theme.replace('"x"', '"z"')
 
     def test_a_new_element_and_a_theme_without_a_file(self):
         element = {"type": "text", "name": "n", "properties": {}}
         model = {"views": {"system": [], "gamelist": [element]}, "variables": {}, "warnings": []}
-        assert 'name="m"' in written(rename_element(model, "text", "n", "m")["model"])
+        assert 'name="m"' in written(rename_element(model, "gamelist", "text", "n", "m")["model"])
         assert element["name"] == "n"
 
 
@@ -183,10 +221,10 @@ class TestMove:
 
 
 def test_the_api_explains_a_refusal(model):
-    body = {"model": model, "type": "text", "name": "a"}
+    body = {"model": model, "view": "gamelist", "type": "text", "name": "a"}
     assert client.post("/element/rename", json=body | {"newName": "b"}).status_code == 422
     assert client.post("/element/rename", json=body | {"newName": "c"}).json()["files"]["theme.xml"] == 3
-    body |= {"view": "gamelist", "file": "theme.xml", "container": 9}
+    body |= {"file": "theme.xml", "container": 9}
     assert "does not exist" in client.post("/element/move", json=body).json()["detail"]
 
 
@@ -214,4 +252,4 @@ def test_a_name_that_was_removed_is_free(model):
     source = preview_theme(model, {})["files"]["parts/more.xml"]
     model["files"] = {"parts/more.xml": {"source": source, "edits": {}, "removed": [0]}}
     model["views"]["gamelist"].append({"type": "badges", "name": "new", "properties": {}})
-    assert '<badges name="k">' in written(rename_element(model, "badges", "new", "k")["model"])
+    assert '<badges name="k">' in written(rename_element(model, "gamelist", "badges", "new", "k")["model"])

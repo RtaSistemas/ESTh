@@ -307,10 +307,13 @@ property to read more. Read
 
 The two buttons near the name change the element itself:
 
-- **Rename** changes the name in all the theme. This
+- **Rename** changes the name of the element in all the theme. This
   includes the variants and the files that you do not see now, because ES-DE uses
-  the type and the name to join the definitions of an element. The change can
-  edit many files. If two elements have the same `zIndex`, ES-DE draws them in the
+  the view, the type and the name to join the definitions of an element. The change
+  can edit many files. An element in the `system` view and one in the `gamelist`
+  view can have the same name: they are different elements, and only the one that you
+  selected changes. But if the theme has a `<view name="system, gamelist">` with the
+  element, the name changes in the two views. If two elements have the same `zIndex`, ES-DE draws them in the
   sequence of their type and name, so a new name can change which one is in front.
 - **Move or copy** changes the place in the theme that contains
   the element. It does not change its position on the screen. Read
@@ -913,7 +916,7 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /folder/new` | JSON with `parent`, `name` and `layout` (`list`, `carousel` or `grid`) | The same as `POST /folder/open` |
 | `POST /folder/save` | JSON with `model`, `revisions` (one for each file) and `force` | The new `revisions` and the paths of the backups |
 | `POST /folder/preview` | JSON with `model` and `options` | The full theme: the elements, the file of each property, and the available options |
-| `POST /element/rename` | JSON with `model`, `type`, `name` and `newName` | The changed model, and the number of changes in each file |
+| `POST /element/rename` | JSON with `model`, `view`, `type`, `name` and `newName` | The changed model, and the number of changes in each file |
 | `POST /element/move` | JSON with `model`, `options`, `view`, `type`, `name`, `file`, `container` and `copyIt` | The changed model, the name of the element, and the properties that got a different value |
 | `POST /variable/create` | JSON with `model`, `options`, `name`, `value`, `scope` and `link` (the property that uses it, or nothing) | The changed model |
 | `POST /variable/use` | JSON with `model`, `options`, `name` and `link` | The changed model |

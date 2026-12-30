@@ -7,7 +7,9 @@ history like any edit.
 
 import posixpath
 import re
+from collections.abc import Callable
 from copy import deepcopy
+from typing import NamedTuple
 
 from .compose import OPTION_BLOCKS, THEME_FILE, VIEWS, refusals
 from .schema.es_de_elements import ELEMENTS, PropType
@@ -25,32 +27,50 @@ class ChangeError(Exception):
 # ── Name ─────────────────────────────────────────────────────────────────
 
 
-def rename_element(model: dict, element_type: str, old: str, new: str) -> dict:
+def rename_element(model: dict, view: str, element_type: str, old: str, new: str) -> dict:
     """
-    Changes the name in all definitions of the theme, also in variants and files
-    that are not on the screen: ES-DE joins them by type and name.
+    Changes the name in all definitions of the element, also in variants and files
+    that are not on the screen: ES-DE joins them by view, type and name. The same
+    name in the other view is another element, unless one block defines both.
     """
     if not _NAME.fullmatch(new):
         raise ChangeError("the name cannot be empty or contain a space, a comma, quotes, <, > or &")
     model = deepcopy(model)
     definitions = _named(model, element_type)
-    if any(new in split_names(name) for _, name, _ in definitions):
-        raise ChangeError(f'the theme already has a <{element_type}> with the name "{new}"')
+    views = {view}
+    for _ in VIEWS:                     # a shared block can bring another view, and that view another block
+        views.update(*(each.views for each in definitions if old in split_names(each.name) and each.views & views))
+    for each in definitions:
+        if new in split_names(each.name) and (taken := each.views & views):
+            raise ChangeError(f'the {min(taken)} view already has a <{element_type}> with the name "{new}"')
     counts: dict[str, int] = {}
-    for file, name, set_name in definitions:
-        if old in split_names(name):
+    for each in definitions:
+        if old in split_names(each.name) and each.views & views:
             # Only the name changes: `a, b` keeps its punctuation.
-            set_name(re.sub(rf"(?<![^\s,]){re.escape(old)}(?![^\s,])", lambda _: new, name))
-            counts[file] = counts.get(file, 0) + 1
+            each.set_name(re.sub(rf"(?<![^\s,]){re.escape(old)}(?![^\s,])", lambda _: new, each.name))
+            counts[each.file] = counts.get(each.file, 0) + 1
     if not counts:
-        raise ChangeError(f'the theme has no <{element_type}> with the name "{old}"')
+        raise ChangeError(f'the {view} view has no <{element_type}> with the name "{old}"')
     return {"model": model, "files": counts}
 
 
-def _named(model: dict, element_type: str) -> list[tuple]:
-    """(file, current name, function that changes the name) of each definition of the type in the theme."""
-    found = [(THEME_FILE, element["name"], _setter(element, "name"))
-             for elements in model["views"].values() for element in elements if element["type"] == element_type]
+class _Definition(NamedTuple):
+    file: str
+    name: str
+    views: set[str]
+    set_name: Callable[[str], None]
+
+
+def _named(model: dict, element_type: str) -> list[_Definition]:
+    """Each definition of the type in the theme, with its current name."""
+    # `<view name="system, gamelist">` gives an element to both views, with the same `ref`.
+    shared: dict[int, set[str]] = {}
+    for view, elements in model["views"].items():
+        for element in elements:
+            if element.get("ref") is not None:
+                shared.setdefault(element["ref"], set()).add(view)
+    found = [_Definition(THEME_FILE, element["name"], shared.get(element.get("ref"), {view}), _setter(element, "name"))
+             for view, elements in model["views"].items() for element in elements if element["type"] == element_type]
     files = model.setdefault("files", {})
     if model.get("folder"):
         sources = theme_sources(model)
@@ -60,12 +80,13 @@ def _named(model: dict, element_type: str) -> list[tuple]:
         entry = files.get(file) or {}
         for element in (entry.get("added") or {}).values():
             if element["type"] == element_type:
-                found.append((file, element["name"], _setter(element, "name")))
+                found.append(_Definition(file, element["name"], {element["view"]}, _setter(element, "name")))
         removed = {str(place) for place in entry.get("removed") or []}
         for place, node in enumerate(placed_elements(parse_root(encode_source(source)), file == THEME_FILE)):
             if node.tag == element_type and str(place) not in removed:
                 name = (entry.get("names") or {}).get(str(place), node.get("name", ""))
-                found.append((file, name, _place_setter(files, file, source, str(place), node.get("name", ""))))
+                found.append(_Definition(file, name, set(split_names(node.getparent().get("name", ""))),
+                                         _place_setter(files, file, source, str(place), node.get("name", ""))))
     return found
 
 
@@ -165,7 +186,8 @@ def _is_in(destinations: list[dict], destination: tuple[str, int]) -> bool:
 
 
 def _free_name(model: dict, element_type: str, name: str) -> str:
-    taken = {each for _, names, _ in _named(deepcopy(model), element_type) for each in split_names(names)}
+    taken = {each for definition in _named(deepcopy(model), element_type)
+             for each in split_names(definition.name)}
     stem, number = name.rstrip("0123456789") or name, 2
     while f"{stem}{number}" in taken:
         number += 1

@@ -163,8 +163,10 @@ frontend/src/
   derruba o tema**: os dois são gravados antes de quem os usa. Opção vazia só passa
   depois de `refusals` (compose.py); cópia só passa se desenhar igual à original.
 - **Renomear vale para o tema inteiro** (todos os XML da pasta, `names` em
-  `files`): o ES-DE junta definições por tipo e nome, e trocar só as da tela
-  dividiria o elemento em outra variante.
+  `files`), mas só na view do elemento: o ES-DE junta definições por view, tipo e
+  nome. Trocar só as da tela dividiria o elemento em outra variante; o mesmo nome na
+  outra view é outro elemento, a não ser que um `<view name="system, gamelist">`
+  defina os dois.
 - **Elemento movido ou copiado leva `base`**, o texto original dos filhos, também
   o que o schema não conhece. `properties` diz o que mudou depois
   (`_new_children`, em serializer.py). Quem move compara o antes e o depois e

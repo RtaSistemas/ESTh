@@ -526,7 +526,7 @@ export default function App() {
   async function renameSelected(newName: string): Promise<string | null> {
     const { type, name } = selectedItem!.edited;
     try {
-      const response = await postJson("/element/rename", { model: outgoing(model, revisions), type, name, newName });
+      const response = await postJson("/element/rename", { model: outgoing(model, revisions), view, type, name, newName });
       commitModel((await response.json()).model);
       if (isFull) setSelected([`${type} ${newName}`]);
       return null;

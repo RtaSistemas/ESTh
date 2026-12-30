@@ -24,7 +24,7 @@ export function RenameDialog({ name, onRename, onClose }: RenameDialogProps) {
   return (
     <dialog ref={dialog} className="dialog" aria-labelledby="rename-title" onClose={onClose}>
       <h2 id="rename-title">Rename {name}</h2>
-      <p>The name changes in the whole theme, also in the variants and files that are not on the screen now.</p>
+      <p>The name changes in all the variants and files of the theme, also in those that are not on the screen now. An element with this name in the other view does not change, unless one block of the theme defines the two.</p>
       <form onSubmit={submit}>
         <input
           className="text-input"

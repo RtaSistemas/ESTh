@@ -153,3 +153,28 @@ test("Remove the value takes the property out of the file, also when it is a var
   expect(block("image", "image1")).not.toContain("<size>");
   expect(block("text", "game-name")).not.toContain("<color>");
 });
+
+test("an element can have the name of one in the other view, and Rename changes only its own view", async ({ editor }) => {
+  const { page } = editor;
+  await topButton(editor).click();
+  await create(editor, "names", "List");
+  const rename = async (from: string, to: string) => {
+    await editor.row(from).click();
+    await page.getByRole("button", { name: "Rename" }).click();
+    await page.getByLabel("New name").fill(to);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".inspector-name")).toHaveText(to);
+  };
+  await editor.showView("system");
+  await rename("game-count", "game-name"); // the gamelist has a <text name="game-name">
+  await rename("background", "wall");
+  await editor.showView("gamelist");
+  await expect(editor.row("background")).toBeVisible();
+  await expect(editor.row("wall")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".folder-status")).toContainText("Saved");
+  const xml = readFileSync(join(editor.folder, "names", "theme.xml"), "utf8");
+  const [system, gamelist] = xml.split('<view name="gamelist">');
+  for (const name of ["wall", "game-name"]) expect(system).toContain(`name="${name}"`);
+  for (const name of ["background", "game-name"]) expect(gamelist).toContain(`name="${name}"`);
+});

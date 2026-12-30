@@ -167,6 +167,7 @@ class SaveRequest(BaseModel):
 
 class RenameRequest(BaseModel):
     model: dict
+    view: str
     type: str
     name: str
     newName: str
@@ -186,7 +187,7 @@ class MoveRequest(BaseModel):
 @app.post("/element/rename")
 def rename(request: RenameRequest):
     try:
-        return rename_element(request.model, request.type, request.name, request.newName)
+        return rename_element(request.model, request.view, request.type, request.name, request.newName)
     except (ChangeError, FolderError, ThemeSerializeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
