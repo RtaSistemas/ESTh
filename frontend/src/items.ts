@@ -48,12 +48,36 @@ export interface ComposedElement extends Drawable {
   places?: Source[];
 }
 
+export const ANIMATIONS = ["instant", "slide", "fade"] as const;
+export type Animation = (typeof ANIMATIONS)[number];
+export type ScreenChange =
+  | "systemToSystem"
+  | "systemToGamelist"
+  | "gamelistToGamelist"
+  | "gamelistToSystem"
+  | "startupToSystem"
+  | "startupToGamelist";
+
+/** A `<transitions>` of capabilities.xml. */
+export interface TransitionProfile {
+  /** Empty in a new one: the backend makes it from the label. */
+  name: string;
+  label: string;
+  selectable: boolean;
+  /** Empty: the profile does not give it. */
+  values: Record<ScreenChange, Animation | "">;
+}
+
 export interface Preview {
   options: Record<"variants" | "colorSchemes" | "systems", Array<{ name: string; displayName: string }>> &
     Record<"fontSizes" | "aspectRatios", string[]> &
     // Those that ES-DE accepts and the theme does not have yet.
-    Partial<Record<"unusedFontSizes" | "unusedAspectRatios", string[]>>;
+    Partial<Record<"unusedFontSizes" | "unusedAspectRatios" | "hiddenTransitions", string[]>> & {
+      transitions?: TransitionProfile[];
+    };
   selected: PreviewOptions;
+  /** The profile that a variant or an included file chooses; empty when ES-DE uses the first one. */
+  chosenTransitions?: string;
   reference: [number, number];
   views: Record<ViewName, ComposedElement[]>;
   systemEntries: SystemEntry[];

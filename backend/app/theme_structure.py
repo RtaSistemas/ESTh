@@ -13,6 +13,7 @@ import re
 from copy import deepcopy
 from xml.sax.saxutils import escape, quoteattr
 
+from .capabilities import with_root
 from .change_element import ChangeError
 from .compose import ASPECT_RATIOS, CAPABILITIES_FILE, FONT_SIZES, THEME_FILE, refusals
 from .parser import parse_theme_xml
@@ -75,8 +76,8 @@ def create_option(model: dict, options: dict[str, str], kind: str, name: str, la
     if not copies:
         _, patcher = open_patcher(texts[THEME_FILE])
         patcher.append(0, [f"<{kind} name={quoteattr(name)}>", f"</{kind}>"], (kind,))
-        changed[THEME_FILE] = _text(texts[THEME_FILE], patcher)
-    result = _with_texts(model, changed)
+        changed[THEME_FILE] = patched_text(texts[THEME_FILE], patcher)
+    result = with_texts(model, changed)
 
     after = {**options, kind: name}
     if source:
@@ -92,11 +93,11 @@ def create_option(model: dict, options: dict[str, str], kind: str, name: str, la
 
 def _declare(text: str | None, kind: str, name: str, label: str, source: str) -> str:
     """The capabilities.xml with the new option. ES-DE rejects a block with a name that is not in it."""
-    text = text or "<themeCapabilities>\n</themeCapabilities>\n"
+    text = with_root(text)
     _, patcher = open_patcher(text)
     if kind in _FIXED:
         patcher.append(0, [f"<{kind}>{name}</{kind}>"], (kind,))
-        return _text(text, patcher)
+        return patched_text(text, patcher)
     block = [f"<{kind} name={quoteattr(name)}>", f"\t<label>{escape(label)}</label>"]
     if kind == "variant":
         block.append("\t<selectable>true</selectable>")
@@ -105,7 +106,7 @@ def _declare(text: str | None, kind: str, name: str, label: str, source: str) ->
             if source and node.tag == kind and node.get("name") == source:
                 block += [f"\t{override}" for override in patcher.child_texts(ref, "override")]
     patcher.append(0, [*block, f"</{kind}>"], (kind,))
-    return _text(text, patcher)
+    return patched_text(text, patcher)
 
 
 def _copy_blocks(text: str, kind: str, source: str, name: str) -> str | None:
@@ -119,7 +120,7 @@ def _copy_blocks(text: str, kind: str, source: str, name: str) -> str | None:
     _, patcher = open_patcher(text)
     for ref in found:
         patcher.copy(ref, name)
-    return _text(text, patcher)
+    return patched_text(text, patcher)
 
 
 # ── Files ────────────────────────────────────────────────────────────────
@@ -148,13 +149,13 @@ def create_file(model: dict, options: dict[str, str], path: str, file: str, cont
     # With the parts that ES-DE reads before the <view> blocks, as authors do.
     patcher.append(refs[view_containers(root)[container]], [f"<include>{escape(relative)}</include>"],
                    ("variables", "colorScheme", "fontSize", "language", "include"))
-    return _with_texts(model, {path: _EMPTY_FILE, file: _text(text, patcher)}, created={path})
+    return with_texts(model, {path: _EMPTY_FILE, file: patched_text(text, patcher)}, created={path})
 
 
 # ── Text of the files ────────────────────────────────────────────────────
 
 
-def _text(source: str, patcher) -> str:
+def patched_text(source: str, patcher) -> str:
     result = ("\ufeff" if source.startswith("\ufeff") else "") + patcher.text()
     parse_root(encode_source(result))
     return result
@@ -174,7 +175,7 @@ def _current_texts(model: dict) -> dict[str, str]:
     return texts
 
 
-def _with_texts(model: dict, texts: dict[str, str], created: set[str] = frozenset()) -> dict:
+def with_texts(model: dict, texts: dict[str, str], created: set[str] = frozenset()) -> dict:
     """
     The model with these texts. `originals` are those of the files that the model did
     not have yet: the page puts them in the earlier history steps, for Undo.

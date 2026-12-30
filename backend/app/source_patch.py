@@ -239,6 +239,13 @@ class SourcePatcher:
         node = self._nodes[ref]
         self._after(node, _apply(self._data, [self._name(node, name)], node.start, node.end))
 
+    def move_before(self, ref: int, other: int) -> None:
+        """Moves the block *ref* to just before the block *other*, which comes earlier in the file."""
+        node, target = self._nodes[ref], self._nodes[other]
+        separator = self._newline + (self._line_indent(target) or b"")
+        self._edits += [self._removal(node),
+                        (target.start, target.start, self._data[node.start:node.end] + separator)]
+
     def append(self, ref: int, block: list[str], after: tuple[str, ...]) -> None:
         """
         Puts *block* (lines, with their indentation) in *ref*, after the last child with

@@ -79,6 +79,7 @@ backend/app/
 ├── new_theme.py                 arquivos de um tema novo (só o texto; quem grava é theme_folder.py)
 ├── change_element.py            nome de um elemento (tema inteiro) e lugar dele (mover, copiar)
 ├── theme_structure.py           opção nova (variante, cores, tela, fonte) e arquivo novo
+├── transitions.py               perfis de `<transitions>` do capabilities.xml
 ├── new_variable.py              variável nova, e ligar uma propriedade a ela
 ├── values.py                    ler/conferir/escrever valores (faixa e enum do schema)
 ├── xml_input.py                 única entrada de XML (recusa DOCTYPE, codificação sem perda)
@@ -118,6 +119,7 @@ frontend/src/
 ├── components/PathDialog.tsx   escolher um arquivo do tema para um caminho
 ├── paths.ts                     caminho a partir do arquivo que o usa, e modelos prontos
 ├── components/CreateDialog.tsx  variante, outra opção ou arquivo novo
+├── components/TransitionsDialog.tsx  perfis de transição entre telas
 ├── components/NewVariableForm.tsx  nome, valor e alcance de uma variável nova
 ├── components/RemoveDialog.tsx de que lugares remover, e o que sai junto
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
@@ -279,6 +281,10 @@ frontend/src/
   no GIF inteiro. Com mais de um `.json` no tema, o ES-DE 3.5.0 mostra o primeiro em
   todos (chave de cache vazia; visto na tela): o painel avisa. Ao comparar com o ES-DE,
   um Lottie por execução, e com `ddd` antes de `ks`. `stationary` e `metadataElement` ficam no arquivo, fora do painel.
+- **`<transitions>`**: o ES-DE usa o primeiro perfil do `capabilities.xml`, a não ser que uma
+  variante (ou a raiz de um arquivo incluído, nunca a do theme.xml) escolha outro. Nome
+  que não existe derruba o tema. Um só perfil, selecionável e sem `<label>`, usa uma lista
+  vazia ao abrir o menu (GuiMenu.cpp): por isso o rótulo é obrigatório.
 - **Em `textlist`, `lineSpacing` muda a distância entre linhas, mas não a altura
   de cada texto**, que é sempre 1,5 × a fonte.
 - **`image` maior que o próprio arquivo fica serrilhada no ES-DE** (`interpolation` é

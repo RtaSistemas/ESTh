@@ -28,6 +28,7 @@ import { PathDialog } from "./components/PathDialog";
 import { UseVariableDialog } from "./components/UseVariableDialog";
 import type { NewVariable, Scope } from "./components/NewVariableForm";
 import { VariableDialog } from "./components/VariableDialog";
+import { TransitionsDialog, type TransitionsChange } from "./components/TransitionsDialog";
 import { VariablesPanel } from "./components/VariablesPanel";
 import { countUses, fits, linkedVariables, textForVariable, toText, variablesOf, type Variable } from "./variables";
 import type { ColorSchemeInfo, Schema, ThemeModel, ViewName } from "./schema/types";
@@ -174,7 +175,7 @@ export default function App() {
   const [answers, setAnswers] = useState<Answers>({});
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
   const [tab, setTab] = useState<"element" | "variables">("element");
-  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | "images" | null>(null);
+  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | "images" | "transitions" | null>(null);
   // Counts the times that the editor added images to the folder.
   const [imagesVersion, setImagesVersion] = useState(0);
   // The property that will use a variable; empty to only create one.
@@ -580,6 +581,17 @@ export default function App() {
     }
   }
 
+  async function changeTransitions(change: TransitionsChange): Promise<string | null> {
+    try {
+      const response = await postJson("/theme/transitions", { model: outgoing(model, revisions), options, ...change });
+      const result: { model: ThemeModel; originals: Record<string, string> } = await response.json();
+      commitModel(result.model, result.originals);
+      return null;
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
   async function prepareMove(destination: Destination, copyIt: boolean) {
     const { type, name } = selectedItem!.edited;
     const { file, container } = destination;
@@ -902,6 +914,11 @@ export default function App() {
                 Create variant or file
               </button>
             )}
+            {isFull && composed && (
+              <button className="btn" onClick={() => setDialog("transitions")} title="How ES-DE goes from one screen to another">
+                Transitions
+              </button>
+            )}
             {model.folder && (
               <button className="btn" onClick={() => setDialog("images")} title="Systems without an image, and small images">
                 Images of the theme
@@ -1066,6 +1083,14 @@ export default function App() {
           )}
           {dialog === "create" && isFull && composed && (
             <CreateDialog preview={composed.preview} onCreate={create} onClose={() => setDialog(null)} />
+          )}
+          {/* A preview of an earlier model would show profiles that already changed. */}
+          {dialog === "transitions" && isFull && composed?.base === model && (
+            <TransitionsDialog
+              preview={composed.preview}
+              onApply={changeTransitions}
+              onClose={() => setDialog(null)}
+            />
           )}
           {dialog === "rename" && selectedItem && (
             <RenameDialog name={selectedItem.edited.name} onRename={renameSelected} onClose={() => setDialog(null)} />

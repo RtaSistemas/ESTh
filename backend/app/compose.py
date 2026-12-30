@@ -152,6 +152,8 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
             "systems": [{"name": name, "displayName": full_name} for name, full_name, _ in SYSTEMS],
         },
         "selected": selected,
+        # The profile that a file or a variant of the theme chooses. Without it, ES-DE uses the first one.
+        "chosenTransitions": current.transitions,
         "reference": reference_size(selected["aspectRatio"]),
         "views": {view: current.elements(view) for view in VIEWS},
         "systemEntries": entries,
@@ -261,7 +263,8 @@ def refusals(folder: Path, theme_xml: bytes, chosen: dict[str, str], files: dict
 def _options(folder: Path, notes: list[str], files: dict[str, tuple[bytes, Ids]] | None = None) -> dict:
     file = folder / CAPABILITIES_FILE
     edited = (files or {}).get(CAPABILITIES_FILE)
-    empty = {"variants": [], "colorSchemes": [], "fontSizes": [], "aspectRatios": []}
+    empty = {"variants": [], "colorSchemes": [], "fontSizes": [], "aspectRatios": [],
+             "transitions": [], "hiddenTransitions": []}
     if not edited and not file.is_file():
         return empty
     try:
@@ -316,6 +319,7 @@ class _Composer:
             "colorScheme": {option["name"] for option in options["colorSchemes"]},
             "fontSize": set(options["fontSizes"]),
             "aspectRatio": set(options["aspectRatios"]),
+            "transitions": {profile["name"] for profile in options["transitions"]},
         }
         name, full_name, system_theme = system
         self.variables = {
@@ -329,6 +333,7 @@ class _Composer:
         # They do not apply to a normal system: the property that uses them is ignored.
         self.absent = {f"system.{field}.{kind}" for field in ("name", "fullName", "theme")
                        for kind in ("autoCollections", "customCollections")}
+        self.transitions = ""
         self.warnings: dict[str, None] = {}     # no repetition, in order
         # (type, name, property, variable) of what uses a variable without a value.
         self.missing: set[tuple[str, str, str, str]] = set()
@@ -379,6 +384,8 @@ class _Composer:
     # ── Blocks ──────────────────────────────────────────────────────────
 
     def _file(self, root) -> None:
+        if len(self.files) > 1:     # ES-DE does not read it in the theme.xml itself
+            self._transitions(root)
         self._variables(root)
         self._choice(root, "colorScheme", self._variables, self._includes)
         self._choice(root, "fontSize", self._variables, self._includes)
@@ -388,7 +395,7 @@ class _Composer:
         self._choice(root, "aspectRatio", *self._aspect_ratio_steps())
 
     def _variant_steps(self):
-        return (*self._common_steps(), self._includes, self._views,
+        return (self._transitions, *self._common_steps(), self._includes, self._views,
                 lambda node: self._choice(node, "aspectRatio", *self._aspect_ratio_steps()))
 
     def _aspect_ratio_steps(self):
@@ -400,6 +407,14 @@ class _Composer:
             lambda node: self._choice(node, "colorScheme", self._variables, self._includes),
             lambda node: self._choice(node, "fontSize", self._variables, self._includes),
         )
+
+    def _transitions(self, parent) -> None:
+        if (node := parent.find("transitions")) is not None:
+            name = node.text or ""
+            if name in self.known["transitions"]:
+                self.transitions = name
+            else:
+                self._warn(f'<transitions> "{name}" is not in capabilities.xml{_REFUSED}')
 
     def _choice(self, parent, tag: str, *steps) -> None:
         """A block that applies only when its name is the chosen one."""

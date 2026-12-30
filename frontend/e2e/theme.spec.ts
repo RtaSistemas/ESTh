@@ -566,3 +566,58 @@ test("creates a file, and an element in it", async ({ editor }) => {
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<include>./new/clock.xml</include>");
   expect(editor.dialogs).toEqual([]);
 });
+
+test("makes and changes transitions, saves and undoes", async ({ editor }) => {
+  const folder = await open(editor);
+  const { page } = editor;
+  const dialog = page.getByRole("dialog");
+  const profiles = dialog.getByRole("group", { name: "Profiles" });
+  const read = () => readFileSync(join(folder, "capabilities.xml"), "utf8");
+  const start = async () => {
+    await page.getByText("File", { exact: true }).click();
+    await page.getByRole("button", { name: "Transitions", exact: true }).click();
+  };
+  const apply = async () => {
+    await dialog.getByRole("button", { name: "Apply" }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".save-state")).toHaveText("Saved");
+  };
+  await start();
+  await expect(dialog).toContainText("This theme has no profile");
+  await expect(dialog.getByRole("button", { name: "Apply" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "New profile" }).click();
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Write a label");
+  await dialog.getByLabel("Label").fill("Soft");
+  await dialog.getByRole("button", { name: "Fade" }).click();
+  await dialog.getByRole("combobox", { name: "System to game list" }).selectOption("slide");
+  await dialog.getByRole("combobox", { name: "Start to system" }).selectOption("");
+  await dialog.getByRole("checkbox", { name: "Slide" }).uncheck();
+  await apply();
+  const saved = read();
+  expect(saved).toMatch(/<transitions name="soft">\s*<label>Soft<\/label>\s*<selectable>true</);
+  expect(saved).toMatch(/<systemToSystem>fade<.*<systemToGamelist>slide</s);
+  expect(saved).not.toContain("startupToSystem");
+  expect(saved).toMatch(/<suppressTransitionProfiles>\s*<entry>builtin-slide<\/entry>\s*<\/supp/);
+
+  // A second one takes the place of the first; then the first one goes away.
+  await start();
+  await dialog.getByRole("button", { name: "New profile" }).click();
+  await dialog.getByLabel("Label").fill("Quick");
+  await expect(profiles.getByRole("button", { name: /Soft/ })).toContainText("ES-DE uses this one");
+  await dialog.getByRole("button", { name: "Use this one" }).click();
+  await expect(profiles.getByRole("button", { name: /Quick/ })).toContainText("ES-DE uses this one");
+  await profiles.getByRole("button", { name: /Soft/ }).click();
+  await dialog.getByRole("button", { name: "Remove profile" }).click();
+  await apply();
+  expect(read()).toContain('<transitions name="quick">');
+  expect(read()).not.toContain('name="soft"');
+
+  await editor.undo.click();
+  await editor.undo.click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".save-state")).toHaveText("Saved");
+  expect(read()).toBe(FILES["capabilities.xml"]);
+  expect(editor.dialogs).toEqual([]);
+});

@@ -737,8 +737,9 @@ files, use **Save**.
 - `<view name="all">`, and the `sound` and `gameselector` elements.
 - That ES-DE 3.5.0 can show only one Lottie file in each theme: it shows the first one
   in the place of all. The Inspector tells you. Use GIF files for the others.
-- Transitions, moving text and the movement of the lists. The first
-  game is always the selected game.
+- The movement of the transitions, moving text and the movement of the lists. The
+  first game is always the selected game. To select the transitions, use
+  **Transitions** in the **File** menu.
 - Elements that ES-DE shows only when its menu is open (`scope` is `menu`). The
   list of elements shows them, and you can edit their properties.
 - The languages of a theme. The preview does not apply `<language>` blocks.
@@ -935,6 +936,7 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /variable/use` | JSON with `model`, `options`, `name` and `link` | The changed model |
 | `POST /theme/option` | JSON with `model`, `options`, `kind` (`variant`, `colorScheme`, `fontSize` or `aspectRatio`), `name`, `label` and `source` (the option to copy, or nothing) | The changed `model`, and `originals`: the previous text of the files that were not in `files` |
 | `POST /theme/file` | JSON with `model`, `options`, `path`, and the place that includes it (`file` and `container`) | The same as `POST /theme/option` |
+| `POST /theme/transitions` | JSON with `model`, `options`, `profiles` (the first one is the one that ES-DE uses), `removed` and `hidden` (the profiles of ES-DE) | The same as `POST /theme/option` |
 | `GET /folder/assets?folder=&kind=` | The theme folder, and `image`, `font`, `video` or `animation` | The files, and the paths that have one file for each system |
 | `GET /folder/images?folder=` | The theme folder | The sets of images: the systems of each one, the images that are smaller than the others, and the names that are almost correct |
 | `POST /folder/images` | Form fields `folder`, `pattern` (the path with `${system.theme}`), `files`, `systems` (one for each file) and `replace` (the systems whose image can be replaced) | The new files and the paths of the backups |
@@ -959,6 +961,7 @@ backend/
 │   ├── serializer.py              internal model to theme.xml
 │   ├── source_patch.py            changes in the original text
 │   ├── change_element.py          name of an element, and its place in the theme
+│   ├── transitions.py             changes how ES-DE goes from one screen to another
 │   ├── theme_structure.py         makes variants, color schemes, screen shapes, font sizes and files
 │   ├── new_variable.py            makes a variable, and connects a property to it
 │   ├── theme_folder.py            opens and saves the files of the theme
@@ -1000,6 +1003,7 @@ frontend/
 │   ├── components/AddImagesDialog.tsx  copy of images into the theme, one for each system
 │   ├── components/SuggestionField.tsx  text field with the values that ES-DE knows
 │   ├── paths.ts                   paths that a property can use
+│   ├── components/TransitionsDialog.tsx  the profiles of the transitions
 │   ├── components/CreateDialog.tsx  makes a variant, another option or a file
 │   ├── components/NewVariableForm.tsx  name, value and scope of a new variable
 │   ├── components/RemoveDialog.tsx    places to remove an element from

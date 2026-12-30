@@ -46,6 +46,7 @@ from .theme_folder import (
 )
 from .theme_images import check_images
 from .theme_structure import create_file, create_option
+from .transitions import change_transitions
 from .variables import VariablesParseError, parse_variables_xml
 
 DEV_SERVER = "http://localhost:5173"
@@ -254,6 +255,21 @@ class NewFileRequest(BaseModel):
     container: int
 
 
+class TransitionProfile(BaseModel):
+    name: str = ""
+    label: str = ""
+    selectable: bool = True
+    values: dict[str, str]
+
+
+class TransitionsRequest(BaseModel):
+    model: dict
+    options: dict[str, str] = {}
+    profiles: list[TransitionProfile]
+    removed: list[str] = []
+    hidden: list[str] = []
+
+
 @app.post("/theme/option")
 def new_option(request: NewOptionRequest):
     try:
@@ -266,6 +282,15 @@ def new_option(request: NewOptionRequest):
 def new_file(request: NewFileRequest):
     try:
         return create_file(request.model, request.options, request.path, request.file, request.container)
+    except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/theme/transitions")
+def set_transitions(request: TransitionsRequest):
+    profiles = [profile.model_dump() for profile in request.profiles]
+    try:
+        return change_transitions(request.model, request.options, profiles, request.removed, request.hidden)
     except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
