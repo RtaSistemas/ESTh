@@ -93,7 +93,7 @@ export class Editor {
   }
 
   openMenu() {
-    return this.page.getByText("Arquivo ▾").click();
+    return this.page.locator("summary", { hasText: "Arquivo" }).click();
   }
 
   /** A linha de um elemento na lista. */
@@ -113,17 +113,17 @@ export class Editor {
   }
 
   async addElement(type: string) {
-    await this.page.getByLabel("Tipo do elemento novo").selectOption(type);
-    await this.page.getByRole("button", { name: "+ Adicionar elemento" }).click();
+    await this.page.getByRole("button", { name: "Adicionar elemento" }).click();
+    await this.page.getByRole("dialog").getByRole("button", { name: type, exact: true }).click();
   }
 
   showView(view: "system" | "gamelist") {
-    return this.page.getByLabel("View do tema").selectOption(view);
+    return this.page.getByRole("button", { name: view, exact: true }).click();
   }
 
   property(name: string) {
     return this.page
-      .locator(".prop-row", { has: this.page.locator(`label:text-is("${name}")`) })
+      .locator(".prop-row", { has: this.page.locator(`label[title="${name}"]`) })
       .locator("input");
   }
 

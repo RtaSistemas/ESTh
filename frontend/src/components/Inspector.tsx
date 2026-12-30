@@ -1,5 +1,7 @@
+import { useState, type ReactNode } from "react";
 import { pickColor } from "../variables";
 import { DraftInput } from "./DraftInput";
+import { Icon, TypeIcon } from "./Icon";
 import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
 
 interface InspectorProps {
@@ -9,6 +11,8 @@ interface InspectorProps {
   // vez de propriedades (editar várias de tipos possivelmente diferentes
   // ao mesmo tempo não é o escopo — use os botões de alinhar na toolbar).
   multiSelectedCount?: number;
+  /** O que dá para fazer com o conjunto. */
+  groupActions?: ReactNode;
   // Por que uma propriedade não pode ser editada; undefined quando pode.
   lockReason?: (propName: string) => string | undefined;
   // Onde a edição é gravada, quando não é no lugar principal do theme.xml.
@@ -28,6 +32,7 @@ export function Inspector({
   element,
   elementDef,
   multiSelectedCount,
+  groupActions,
   lockReason,
   origin,
   resolved,
@@ -35,12 +40,15 @@ export function Inspector({
   onForgetVariable,
   onChange,
 }: InspectorProps) {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(closedSections);
+
   if (multiSelectedCount && multiSelectedCount > 1) {
     return (
       <div className="inspector">
-        <div className="inspector-empty">
-          {multiSelectedCount} elementos selecionados. Use os botões de alinhar na toolbar, ou
-          clique em um só (sem shift) para editar propriedades.
+        <div className="inspector-header">
+          <h2>{multiSelectedCount} elementos selecionados</h2>
+          <p className="inspector-hint">Arraste para mover todos juntos, ou alinhe:</p>
+          {groupActions}
         </div>
       </div>
     );
@@ -49,7 +57,10 @@ export function Inspector({
   if (!element || !elementDef) {
     return (
       <div className="inspector">
-        <div className="inspector-empty">Selecione um elemento no canvas ou na lista.</div>
+        <div className="inspector-empty">
+          <Icon name="cursor" size={28} />
+          <p>Selecione um elemento no canvas ou na lista.</p>
+        </div>
       </div>
     );
   }
@@ -66,7 +77,7 @@ export function Inspector({
       const [x, y] = (value as [number, number]) ?? [0, 0];
       return (
         <div className="prop-row">
-          <label className="prop-label">{propDef.name}</label>
+          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
           <div className="prop-pair">
             <div className="axis-field">
               <span className="axis-tag">X</span>
@@ -100,7 +111,7 @@ export function Inspector({
     if (propDef.type === "FLOAT" || propDef.type === "UNSIGNED_INTEGER") {
       return (
         <div className="prop-row">
-          <label className="prop-label">{propDef.name}</label>
+          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
           <DraftInput
             className="number-input"
             type="number"
@@ -118,7 +129,7 @@ export function Inspector({
     if (propDef.type === "BOOLEAN") {
       return (
         <div className="prop-row">
-          <label className="prop-label">{propDef.name}</label>
+          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
           <label className="switch">
             <input
               type="checkbox"
@@ -135,7 +146,7 @@ export function Inspector({
     if (propDef.type === "STRING" && propDef.validValues) {
       return (
         <div className="prop-row">
-          <label className="prop-label">{propDef.name}</label>
+          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
           <select
             className="select-input"
             value={value as string}
@@ -156,7 +167,7 @@ export function Inspector({
       const hex = color.slice(0, 6);
       return (
         <div className="prop-row">
-          <label className="prop-label">{propDef.name}</label>
+          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
           <div className="color-field">
             <DraftInput
               type="color"
@@ -175,7 +186,7 @@ export function Inspector({
     // PATH, STRING livre e demais tipos: input de texto simples
     return (
       <div className="prop-row">
-        <label className="prop-label">{propDef.name}</label>
+        <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
         <DraftInput
           className="text-input"
           type="text"
@@ -187,57 +198,124 @@ export function Inspector({
     );
   }
 
+  // Quase tudo vem do mesmo lugar: ele aparece uma vez, e só as exceções na propriedade.
+  const places = elementDef.properties.flatMap(({ name }) =>
+    name in properties && origin ? [origin(name)?.label ?? "theme.xml"] : []
+  );
+  const mainPlace = mostCommon(places);
+
+  function toggle(title: string) {
+    const next = new Set(closed);
+    if (!next.delete(title)) next.add(title);
+    closedSections = next;
+    setClosed(next);
+  }
+
+  function renderField(propDef: PropertyDef) {
+    const reason = lockReason?.(propDef.name);
+    const from = origin?.(propDef.name);
+    const link = variable?.(propDef.name);
+    const isSet = propDef.name in properties && properties[propDef.name] != null;
+    return (
+      <fieldset
+        key={propDef.name}
+        className={`prop-field${isSet ? "" : " is-default"}`}
+        disabled={!!reason}
+        title={reason ?? from?.detail}
+      >
+        {reason && (
+          <span className="prop-lock" role="img" aria-label={reason}>
+            <Icon name="lock" size={12} />
+          </span>
+        )}
+        {renderProperty(propDef)}
+        {link && (
+          <p className="prop-variable">
+            <Icon name="link" size={12} />
+            <span>
+              Variável {link.name}
+              {link.changes && (
+                <>
+                  . As mudanças vão para {link.changes}.{" "}
+                  <button type="button" onClick={() => onForgetVariable?.(link.name)}>
+                    Perguntar de novo
+                  </button>
+                </>
+              )}
+            </span>
+          </p>
+        )}
+        {isSet && origin && (from?.label ?? "theme.xml") !== mainPlace && (
+          <p className="prop-origin" title={from?.label}>
+            {from?.label ?? "theme.xml"}
+          </p>
+        )}
+      </fieldset>
+    );
+  }
+
   return (
     <div className="inspector">
       <div className="inspector-header">
-        <p className="inspector-eyebrow">Propriedades</p>
-        <div className="inspector-type-row">
-          {/* Cor do badge vem do grupo do schema (primary/secondary), não
-              do nome da tag — instancesPerView já vem do mesmo campo. */}
+        <div className="inspector-title">
+          {/* A cor vem do grupo do schema (primary/secondary), não do nome da tag. */}
           <span
             className="type-badge"
             style={
               {
                 "--type-badge-color":
-                  elementDef.group === "primary"
-                    ? "var(--badge-primary-group)"
-                    : "var(--badge-secondary-group)",
+                  elementDef.group === "primary" ? "var(--badge-primary-group)" : "var(--badge-secondary-group)",
               } as React.CSSProperties
             }
           >
+            <TypeIcon type={element.type} size={14} />
             {element.type}
           </span>
+          <p className="inspector-name">{element.name}</p>
         </div>
-        <p className="inspector-name">{element.name}</p>
+        {mainPlace && <p className="prop-origin" title={mainPlace}>
+            {mainPlace}
+          </p>}
       </div>
 
-      <div className="inspector-body">
-        {elementDef.properties.map((propDef) => {
-          const reason = lockReason?.(propDef.name);
-          const from = origin?.(propDef.name);
-          const link = variable?.(propDef.name);
-          return (
-            <fieldset key={propDef.name} className="prop-field" disabled={!!reason} title={reason ?? from?.detail}>
-              {reason && <span className="prop-lock" aria-label={reason}>🔒</span>}
-              {renderProperty(propDef)}
-              {link && (
-                <p className="prop-variable">
-                  Variável {link.name}
-                  {link.changes && (
-                    <>
-                      . As mudanças vão para {link.changes}.{" "}
-                      <button type="button" onClick={() => onForgetVariable?.(link.name)}>
-                        Perguntar de novo
-                      </button>
-                    </>
-                  )}
-                </p>
-              )}
-              {from && <p className="prop-origin">{from.label}</p>}
-            </fieldset>
-          );
-        })}
-      </div>
+      {SECTIONS.map(({ title }) => {
+        const shown = elementDef.properties.filter((propDef) => sectionOf(propDef) === title);
+        return (
+          shown.length > 0 && (
+            <section key={title} className="prop-section">
+              <button className="section-toggle" aria-expanded={!closed.has(title)} onClick={() => toggle(title)}>
+                {title}
+                <Icon name="chevron" size={14} />
+              </button>
+              {!closed.has(title) && <div className="inspector-body">{shown.map(renderField)}</div>}
+            </section>
+          )
+        );
+      })}
     </div>
   );
 }
+
+// Só para arrumar o painel: vale o tipo do valor e o nome da propriedade, nunca
+// o tipo do elemento. O que não se encaixa fica na última seção.
+const SECTIONS: Array<{ title: string; has: (propDef: PropertyDef) => boolean }> = [
+  { title: "Posição e tamanho", has: ({ name }) => /^(pos|size|origin|rotation.*|zIndex|(max|min|crop)Size)$/.test(name) },
+  { title: "Cores", has: ({ name, type }) => type === "COLOR" || /opacity|gradient|saturation|brightness/i.test(name) },
+  { title: "Imagem", has: ({ name, type }) => (type === "PATH" && !name.startsWith("font")) || /image|tile|corner|flip|interpolation/i.test(name) },
+  { title: "Texto", has: ({ name }) => /font|text|letter|line|align|format|metadata|systemdata/i.test(name) },
+  { title: "Outras", has: () => true },
+];
+const sectionOf = (propDef: PropertyDef) => SECTIONS.find(({ has }) => has(propDef))!.title;
+
+/** As seções fechadas, iguais para todos os elementos enquanto a página está aberta. */
+let closedSections: ReadonlySet<string> = new Set();
+
+function mostCommon(values: string[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+/** `horizontalAlignment` quebra a linha entre as palavras. */
+const breakable = (name: string) =>
+  name.split(/(?=[A-Z])/).flatMap((word, index) => (index ? [<wbr key={index} />, word] : [word]));

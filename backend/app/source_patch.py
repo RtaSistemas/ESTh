@@ -168,27 +168,31 @@ class SourcePatcher:
 
     # ── Elementos novos ──────────────────────────────────────────────────
 
-    def add(self, added: dict[str, list[tuple[str, str, Changes]]]) -> None:
+    def remove(self, ref: int) -> None:
+        self._edits.append(self._removal(self._nodes[ref]))
+
+    def add(self, added: dict[str, list[tuple[str, str, Changes]]], ref: int = 0) -> None:
         """
-        *added*: view -> (tipo, nome, propriedades) dos elementos novos.
+        *added*: view -> (tipo, nome, propriedades) dos elementos novos do bloco *ref*.
 
         Vão para o último bloco que é só dessa view, ou para um bloco novo. Os
         blocos novos entram juntos: duas edições no mesmo ponto se sobrepõem.
         """
+        container = self._nodes[ref]
         new_views = []
         for view_name, elements in added.items():
             view = next(
-                (child for child in reversed(self._root.children)
+                (child for child in reversed(container.children)
                  if child.tag == "view" and split_names(child.name) == [view_name]), None
             )
-            indent = self._child_indent(view) if view else self._child_indent(self._root) + self._unit
+            indent = self._child_indent(view) if view else self._child_indent(container) + self._unit
             rendered = [self._element(*element, indent) for element in elements]
             if view:
                 self._edits.append(self._insertion(view, rendered))
             else:
-                new_views.append(self._view((view_name,), rendered, self._child_indent(self._root)))
+                new_views.append(self._view((view_name,), rendered, self._child_indent(container)))
         if new_views:
-            self._edits.append(self._insertion(self._root, new_views))
+            self._edits.append(self._insertion(container, new_views))
 
     # ── Texto e espaços ──────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composedItems, editTarget, fileItems, lockReason, originOf, type Preview } from "../src/items";
+import { alsoRemoved, composedItems, editTarget, fileItems, lockReason, originOf, type Item, type Preview } from "../src/items";
 import { cloneModel, outgoing, withFile } from "../src/model";
 import type { PropertyDef, Schema, ThemeModel } from "../src/schema/types";
 
@@ -26,8 +26,8 @@ const MODEL: ThemeModel = {
   warnings: [],
   variables: {},
 };
-const composed = (name: string, properties: object, sources: object, indices: number[], shared = false) =>
-  ({ type: "text", name, properties, sources, indices, shared }) as Preview["views"]["gamelist"][number];
+const composed = (name: string, properties: object, sources: object, indices: number[]) =>
+  ({ type: "text", name, properties, sources, indices }) as Preview["views"]["gamelist"][number];
 const PREVIEW = {
   views: {
     system: [],
@@ -36,10 +36,10 @@ const PREVIEW = {
         pos: { file: "theme.xml", index: 0 },
         fontSize: { file: "sizes/big.xml", index: null },
         color: { file: "theme.xml", index: 0 },
-      }, [0], true),
+      }, [0]),
       composed("b", { pos: [0.2, 0.2] }, { pos: { file: "theme.xml", index: 1 } }, [1]),
       composed("c", { pos: [0.2, 0.2] }, { pos: { file: "theme.xml", index: 1 } }, [1]),
-      composed("x", { pos: [0.3, 0.3] }, { pos: { file: "other.xml", index: null } }, [], true),
+      composed("x", { pos: [0.3, 0.3] }, { pos: { file: "other.xml", index: null } }, []),
     ],
   },
 } as unknown as Preview;
@@ -80,14 +80,17 @@ describe("composedItems", () => {
     for (const item of items(model)) {
       expect(editTarget(item, "pos")).toBeNull();
       expect(editTarget(item, "opacity")).toBeNull();
-      expect(item.removable).toBe(false);
+      expect(item.homes).toEqual([]);
     }
   });
 
-  it("só remove o que existe apenas no theme.xml e em um elemento só", () => {
-    expect(items().map(({ removable }) => removable)).toEqual([false, false, false, false]);
-    const alone = { views: { ...PREVIEW.views, gamelist: [PREVIEW.views.gamelist[1]] } } as Preview;
-    expect(composedItems(alone, MODEL, MODEL, "gamelist", SCHEMA)[0].removable).toBe(true);
+  it("diz de que lugares cada elemento pode sair", () => {
+    expect(items().map(({ homes }) => homes.map(({ target }) => target))).toEqual([
+      [{ index: 0 }],
+      [{ index: 1 }],
+      [{ index: 1 }],
+      [],
+    ]);
   });
 });
 
@@ -106,7 +109,7 @@ describe("outros arquivos do tema", () => {
       system: [],
       gamelist: [
         {
-          ...composed("t", { pos: [0.3, 0.3], path: "img/a.png" }, { pos: more(4), path: more(2, "../${x}.png") }, [], true),
+          ...composed("t", { pos: [0.3, 0.3], path: "img/a.png" }, { pos: more(4), path: more(2, "../${x}.png") }, []),
           places: [more(2), more(4)],
         },
       ],
@@ -162,4 +165,17 @@ describe("outros arquivos do tema", () => {
     cloneModel(model).files!["more.xml"].edits[2].pos = [1, 1];
     expect(model.files!["more.xml"].edits[2].pos).toEqual([0, 0]);
   });
+});
+
+it("alsoRemoved só conta quem está no mesmo trecho", () => {
+  const at = (place: number) => ({ file: "more.xml", place, block: "", ref: null });
+  const el = (name: string, indices: number[], places: object[] = []) => ({ type: "text", name, properties: {}, sources: {}, indices, places });
+  const preview = {
+    files: { "more.xml": "<theme/>" },
+    views: { gamelist: [el("a", [], [at(1)]), el("b", [], [at(1)]), el("c", [], [at(2)]), el("d", [0])], system: [el("a", [], [at(1)]), el("d", [0])] },
+  } as unknown as Preview;
+  const [a, , , d] = preview.views.gamelist.map(({ type, name }) => ({ id: `${type} ${name}` })) as Item[];
+  expect(alsoRemoved(preview, "gamelist", [a], [{ file: "more.xml", place: 1 }])).toEqual(["b", "a (system)"]);
+  // O índice 0 da gamelist não é o índice 0 da system.
+  expect(alsoRemoved(preview, "gamelist", [d], [{ index: 0 }])).toEqual([]);
 });

@@ -17,12 +17,11 @@ from datetime import datetime
 from pathlib import Path
 
 from .capabilities import CapabilitiesParseError, parse_capabilities
-from .compose import compose
+from .compose import THEME_FILE, compose
 from .parser import parse_theme_xml
-from .serializer import ThemeSerializeError, serialize_file, serialize_theme
+from .serializer import ThemeSerializeError, place_ids, serialize_file, serialize_theme
 from .xml_input import encode_source
 
-THEME_FILE = "theme.xml"
 BACKUP_FOLDER = ".esth-backup"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc"}
@@ -140,8 +139,14 @@ def preview_theme(model: dict, chosen: dict[str, str]) -> dict:
     """
     folder = _folder(model.get("folder") or "")
     theme_xml = serialize_theme(model)
-    others = {_relative(folder, name): content for name, (_, content) in _edited_files(folder, model).items()}
-    result = compose(folder, theme_xml, chosen, others)
+    files = model.get("files") or {}
+    others = {_relative(folder, name): (content, place_ids(files[name]["source"], files[name], is_theme=False))
+              for name, (_, content) in _edited_files(folder, model).items()}
+    theme_ids = place_ids(model["source"], files.get(THEME_FILE) or {}, is_theme=True) if model.get("source") else None
+    result = compose(folder, theme_xml, chosen, others, theme_ids)
+    # As posições são as do texto original: é ele que uma próxima edição usa.
+    result["files"] |= {_relative(folder, name): file["source"] for name, file in files.items()
+                        if _relative(folder, name) in result["files"]}
     written = parse_theme_xml(theme_xml)
     for view, elements in result["views"].items():
         index_of = _match(written["views"][view], model["views"].get(view, []))
@@ -161,8 +166,7 @@ def _edited_files(folder: Path, model: dict) -> dict[str, tuple[bytes, bytes]]:
         if not isinstance(file, dict) or not isinstance(file.get("source"), str):
             raise ThemeSerializeError(f"{name}: falta o texto original do arquivo")
         try:
-            files[name] = encode_source(file["source"]), serialize_file(
-                file["source"], file.get("edits") or {}, file.get("variables"))
+            files[name] = encode_source(file["source"]), serialize_file(file["source"], file)
         except (ThemeSerializeError, UnicodeError, LookupError) as exc:
             raise ThemeSerializeError(f"{name}: {exc}") from exc
     return files

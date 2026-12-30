@@ -206,11 +206,12 @@ Inspector change.
 
 **5. Resize an element.** Drag one of the four white squares at the corners.
 
-**6. Add an element.** At the bottom left, select `rating` in the list of types and click
-**+ Adicionar elemento** (Add element). In the Inspector, set `pos` to
-`0.6` and `0.6`. Set `size` to `0.2` and `0.06`. Five stars show.
+**6. Add an element.** At the top of the list of elements, click the **+** button
+(**Adicionar elemento**, Add element). A window shows the types. Click `rating`.
+In the Inspector, set `pos` to `0.6` and `0.6`. Set `size` to `0.2` and `0.06`. Five stars show.
 
-**7. Correct an error.** Click **↶ Desfazer** (Undo) or **↷ Refazer** (Redo).
+**7. Correct an error.** At the top, click the left arrow (**Desfazer**, Undo) or
+the right arrow (**Refazer**, Redo).
 
 **8. Save the result.** In the **Arquivo** menu, click **Exportar theme.xml** (Export). The browser
 downloads the file. It contains the new element:
@@ -222,14 +223,17 @@ downloads the file. It contains the new element:
 </rating>
 ```
 
-The file contains only the properties that you set. ES-DE uses its default
-values for the others.
+The file contains only the properties that are necessary and the ones that you
+set. ES-DE uses its default values for the others.
 
 ## The screen
 
 The screen has the list of elements on the left, the canvas in the center, and
-the properties on the right. The blue bar at the top shows the folder of the
-theme, and "✓ Salvo" (Saved) or "● Não salvo" (Not saved).
+the properties on the right. The bar at the top shows the name of the theme
+folder, and "Salvo" (Saved) or "Não salvo" (Not saved). Put the pointer on the
+name to read the full path.
+
+A button that shows only a symbol has a name. Put the pointer on it to read it.
 
 ### Toolbar
 
@@ -239,10 +243,6 @@ theme, and "✓ Salvo" (Saved) or "● Não salvo" (Not saved).
 | **Salvar** | Writes the files that you edited in that folder. ESTh keeps the previous versions. |
 | **Arquivo** | Opens the menu below. |
 | **Desfazer** / **Refazer** | Undo / redo. If you type a number, or push an arrow key many times without a pause, that is one step. |
-| **Esq.** / **Topo** | Aligns the selected elements to the left edge / top edge. |
-| **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
-
-The align buttons operate when you select two or more elements.
 
 The **Arquivo** (File) menu is for work without the folder of the theme:
 
@@ -259,8 +259,8 @@ The last three items do not show if ESTh gets that data from the folder.
 
 ### List of elements
 
-The first list selects the view: `system` or `gamelist`. Below it, ESTh shows
-all the elements of the view. The first one is in front of the others. Write a
+The two buttons above the canvas select the view: `system` or `gamelist`. The
+list shows all the elements of that view. The first one is in front of the others. Write a
 name, a type or a file in the search field to find an element.
 
 Click an element to select it. Use the list for an element that is behind a
@@ -274,8 +274,20 @@ different one, because a click on the canvas selects the one in front.
 
 | Button | Function |
 |---|---|
-| **+ Adicionar elemento** | Adds an element of the type in the list above it. |
-| **Remover selecionado** | Removes the selected elements. |
+| **Adicionar elemento** (+) | Opens a window. You select where the element goes, and its type. |
+| **Remover selecionado** (trash) | Removes the selected elements. |
+
+**Where a new element goes.** The window shows the places in the theme that apply
+to the options that you see: the primary part of `theme.xml`, a variant, an aspect
+ratio or an included file. An element in a variant shows only with that variant.
+If you do not know which place to use, keep "Parte principal do tema" (Primary
+part of the theme).
+
+**What the removal changes.** A theme can define one element in many places. If
+the element is not only in the primary part, ESTh shows all the places and you
+select the ones to remove. If you keep one, the element stays with the values of
+that place. ESTh also tells you which other elements use the same text and go
+with it. You can undo the removal.
 
 ### Canvas
 
@@ -284,7 +296,7 @@ different one, because a click on the canvas selects the one in front.
 - **Move:** drag an element. If you selected a group, all its elements move.
 - **Resize:** drag a corner. A group keeps its proportions between elements.
 
-The bar below the canvas has two controls:
+The bar at the bottom of the canvas has two controls:
 
 - **Grade** (Grid) shows lines. The number is the distance between them, as a
   fraction of the screen. When you drag an element, its top left corner goes to
@@ -303,13 +315,23 @@ ES-DE. Drag the element to give it a position.
 
 ### Inspector
 
-The Inspector shows all the properties of one selected element. A change has
-an immediate effect on the canvas when the preview supports that property.
+The Inspector shows all the properties of one selected element, in groups. Click
+the title of a group to close it. A change has an immediate effect on the canvas
+when the preview supports that property. A gray value is the default of ES-DE:
+the theme does not set it.
 
-Small text below a property shows the file and the block that contain its value,
-for example `theme.xml › variant "list"`. No text shows if the value is in the
-primary part of `theme.xml`. Put the pointer on the property to read more. Read
+The text below the name of the element shows the file and the block that contain
+most of its values, for example `theme.xml › variant "list"`. If a value comes
+from a different place, the text is below that property. Put the pointer on the
+property to read more. Read
 [Where a change goes](#where-a-change-goes) before you edit these values.
+
+If you select two or more elements, the Inspector shows buttons to align them:
+
+| Button | Function |
+|---|---|
+| **Esquerda** / **Topo** | Aligns the elements to the left edge / top edge. |
+| **Centro H** / **Centro V** | Puts the centers on the same horizontal position / vertical position. |
 
 ### Keyboard
 
@@ -360,8 +382,8 @@ this theme).
 
 **2.** Edit the theme.
 
-**3.** Click **Salvar** (Save). The blue bar at the top shows "✓ Salvo"
-("Saved") when all your changes are in the files, and "● Não salvo" ("Not
+**3.** Click **Salvar** (Save). The bar at the top shows "Salvo"
+("Saved") when all your changes are in the files, and "Não salvo" ("Not
 saved") when they are not.
 
 ESTh keeps your original file. It changes only the values that you
@@ -428,8 +450,8 @@ file keeps the initial value until you edit that property.
 
 ## Preview options
 
-When you open a theme from its folder, a second bar shows these lists. They
-change only the preview. They do not change the theme.
+When you open a theme from its folder, the bar above the canvas shows these
+lists. They change only the preview. They do not change the theme.
 
 | List | Function |
 |---|---|
@@ -574,10 +596,10 @@ there. Save frequently.
 counters. A gray box shows where the image or the video of a game goes. The
 real image can have a different shape.
 
-**What you cannot do in other files and blocks.** You can change the properties
-of an element there. You cannot add or remove an element there. A new element
-always goes to the primary part of `theme.xml`. You also cannot change the custom
-icons of a theme.
+**New files and blocks.** You can add an element to a file or a block that
+exists. You cannot make a new variant, a new aspect ratio or a new file, and you
+cannot move an element from one place to a different one. You also cannot change
+the name of an element or the custom icons of a theme.
 
 **Variables.** You can change the value of a variable. You cannot add, remove or
 rename a variable or a color scheme. The **Variáveis** tab shows only the
@@ -638,7 +660,7 @@ and show, but we did not compare them with ES-DE. Test your theme in ES-DE.
 | "O tema não foi salvo." ("The theme was not saved.") | A value is not correct, the disk is full, or you do not have permission to write. | Read the cause in the message. If the theme is in a system folder, copy it to your themes folder first. |
 | "O tema não foi exportado." ("The theme was not exported.") | A value is not correct, or the backend does not operate. | The message gives the element, the property and the permitted range. Correct the value in the Inspector. |
 | The export of a theme has less data than the original. | You imported it with an older version of ESTh, which did not keep the original file. | Import the original `theme.xml` again. |
-| "Só pode haver um elemento ..." ("There can be only one element ..."). | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
+| A type is gray in the window to add an element. | The view already has that `carousel`, `grid` or `textlist`. | Edit the element that exists, or remove it first. |
 
 ## For developers
 
@@ -751,6 +773,8 @@ them. Do not change these two values: the export uses them to find the text.
 in `views`: the included files, and the blocks of `theme.xml`. For each file, it
 has the original text (`source`), the new values (`edits`), by the position of
 the element in the file, and the new variables (`variables`), by their position.
+It also has the positions of the elements that you removed (`removed`) and the new
+elements (`added`). All positions are those of the original text.
 
 `warnings` contains one message for each item that the preview does not show.
 The panel below the canvas shows them. You can also call the API:
@@ -812,6 +836,9 @@ frontend/
 │   ├── components/Canvas.tsx      canvas and mouse operations
 │   ├── components/DraftInput.tsx  field that keeps text that is not complete
 │   ├── components/Menu.tsx        Arquivo menu
+│   ├── components/Icon.tsx        symbols of the buttons and types
+│   ├── components/AddDialog.tsx   type and place of a new element
+│   ├── components/RemoveDialog.tsx    places to remove an element from
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/FolderDialog.tsx    selection of the theme folder
 │   ├── components/PreviewOptionsBar.tsx   variant, colors, system

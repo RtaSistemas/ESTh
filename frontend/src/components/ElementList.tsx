@@ -1,37 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { drawOrder, type Item } from "../items";
 import { isHidden } from "../render/elements";
-import type { Schema, ViewName } from "../schema/types";
+import type { Schema } from "../schema/types";
+import { Icon, TypeIcon } from "./Icon";
 
 interface ElementListProps {
   items: Item[];
   schema: Schema | null;
-  view: ViewName;
-  onViewChange: (view: ViewName) => void;
   selected: string[];
   onSelect: (id: string, additive: boolean) => void;
-  onAdd: (type: string) => void;
+  onAdd: () => void;
   onRemove: () => void;
   canRemove: boolean;
-  /** Por que o que está selecionado não pode ser removido. */
-  removeHint?: string;
 }
 
 /** Tudo o que a tela tem, do que está na frente ao que está no fundo. */
-export function ElementList({
-  items,
-  schema,
-  view,
-  onViewChange,
-  selected,
-  onSelect,
-  onAdd,
-  onRemove,
-  canRemove,
-  removeHint,
-}: ElementListProps) {
+export function ElementList({ items, schema, selected, onSelect, onAdd, onRemove, canRemove }: ElementListProps) {
   const [filter, setFilter] = useState("");
-  const [chosenType, setChosenType] = useState("");
   const list = useRef<HTMLUListElement>(null);
 
   // Quem seleciona no canvas vê a linha na lista.
@@ -40,8 +25,6 @@ export function ElementList({
     list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [last]);
 
-  const types = Object.entries(schema?.elements ?? {}).flatMap(([type, { views }]) => (views.includes(view) ? [type] : []));
-  const type = types.includes(chosenType) ? chosenType : types[0] ?? "";
   const wanted = filter.trim().toLowerCase();
   const shown = schema
     ? drawOrder(items, schema)
@@ -53,61 +36,71 @@ export function ElementList({
 
   return (
     <aside className="elements" aria-label="Elementos">
-      <div className="elements-header">
-        <select className="select" aria-label="View do tema" value={view} onChange={(e) => onViewChange(e.target.value as ViewName)}>
-          <option value="system">system</option>
-          <option value="gamelist">gamelist</option>
-        </select>
+      <div className="panel-header">
+        <h2>
+          Elementos <span className="count">{items.length}</span>
+        </h2>
+        <button
+          className="btn btn-icon"
+          aria-label="Remover selecionado"
+          title="Remover selecionado (Delete)"
+          onClick={onRemove}
+          disabled={!canRemove}
+        >
+          <Icon name="trash" />
+        </button>
+        <button
+          className="btn btn-icon btn-accent"
+          aria-label="Adicionar elemento"
+          title="Adicionar elemento"
+          onClick={onAdd}
+          disabled={!schema}
+        >
+          <Icon name="plus" />
+        </button>
+      </div>
+      <label className="search">
+        <Icon name="search" size={14} />
         <input
-          className="text-input"
           type="search"
           aria-label="Procurar elemento"
-          placeholder={`Procurar em ${items.length} elementos`}
+          placeholder="Nome, tipo ou arquivo"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
-      </div>
+      </label>
       <ul ref={list} className="elements-list">
-        {shown.map(({ id, element, locations }) => (
-          <li key={id}>
-            <button
-              className="element-row"
-              aria-pressed={selected.includes(id)}
-              title={locations.length ? `Definido em ${locations.join(", ")}` : undefined}
-              onClick={(e) => onSelect(id, e.shiftKey || e.ctrlKey || e.metaKey)}
-            >
-              <span className="element-name">{element.name}</span>
-              <span className="element-type">{element.type}</span>
-              {isHidden(element) && (
-                <span className="element-hidden">
-                  {element.properties.scope === "menu" && element.properties.visible !== false ? "só no menu" : "oculto"}
+        {shown.map(({ id, element, locations }) => {
+          const inMenu = element.properties.scope === "menu" && element.properties.visible !== false;
+          const hidden = isHidden(element) ? (inMenu ? "só no menu" : "oculto") : null;
+          return (
+            <li key={id}>
+              <button
+                className={`element-row${hidden ? " is-hidden" : ""}`}
+                aria-pressed={selected.includes(id)}
+                title={[element.type, ...locations].join("\n")}
+                onClick={(e) => onSelect(id, e.shiftKey || e.ctrlKey || e.metaKey)}
+              >
+                <TypeIcon type={element.type} />
+                <span className="element-text">
+                  <span className="element-name">{element.name}</span>
+                  <span className="element-location">
+                    <span>{locations[0] ?? element.type}</span>
+                    {locations.length > 1 && ` e mais ${locations.length - 1}`}
+                  </span>
                 </span>
-              )}
-              {locations.length > 0 && (
-                <span className="element-location">
-                  <span>{locations[0]}</span>
-                  {locations.length > 1 && ` e mais ${locations.length - 1}`}
-                </span>
-              )}
-            </button>
-          </li>
-        ))}
+                {hidden && (
+                  <span className="element-hidden">
+                    <Icon name="hidden" size={13} />
+                    {hidden}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="elements-empty">{wanted ? "Nada encontrado." : "Nenhum elemento."}</li>}
       </ul>
-      <div className="elements-footer">
-        <select className="select" aria-label="Tipo do elemento novo" value={type} onChange={(e) => setChosenType(e.target.value)}>
-          {types.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <button className="btn btn-primary" onClick={() => onAdd(type)} disabled={!type}>
-          + Adicionar elemento
-        </button>
-        <button className="btn btn-danger" onClick={onRemove} disabled={!canRemove} title={removeHint ?? "Remover (Delete)"}>
-          🗑 Remover selecionado{selected.length > 1 ? "s" : ""}
-        </button>
-      </div>
     </aside>
   );
 }

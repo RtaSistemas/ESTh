@@ -109,9 +109,8 @@ test("o grid desenha as linhas e colunas que cabem na área", async ({ editor })
 });
 
 test("um elemento sem pos aparece com contorno tracejado", async ({ editor }) => {
-  await editor.importTheme("<theme/>");
-  // Uma imagem nova não tem pos: o ES-DE não define um valor padrão.
-  await editor.addElement("image");
+  // O ES-DE não define um valor padrão para a pos de uma imagem.
+  await editor.importTheme('<theme><view name="gamelist"><image name="a"/></view></theme>');
   // Uma linha horizontal logo acima da base da caixa (0.02 + 0.1): dentro do
   // contorno, a cor alterna entre o traço claro e o vão.
   const lightness = () =>

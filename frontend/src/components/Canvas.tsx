@@ -40,7 +40,7 @@ const CANVAS_HEX = {
   slateBlue: "#5d80ab", // contraste 4.41
   teal: "#458487", // contraste 4.21
   indigo: "#6272a5", // contraste 3.84
-  lightBlue: "#7aa2f7", // contraste 7.16 — reservado pro contorno de seleção
+  lightBlue: "#4a90ff", // reservado pro contorno de seleção
 } as const;
 
 // No modo do arquivo, uma cor de fundo mostra a área de cada elemento mesmo
@@ -371,7 +371,7 @@ export function Canvas({
             }}
           />
         )}
-        {/* Rótulo acima do elemento; encostado no topo, desce para dentro.
+        {/* Rótulo acima do elemento; sem espaço, abaixo; se ocupa a tela toda, dentro.
             Com o tema completo, só o selecionado tem rótulo. */}
         {(scene.placeholders ? drawn : chosen).map(({ item, box, positioned }) => {
           const isSelected = selected.includes(item.id);
@@ -379,15 +379,18 @@ export function Canvas({
           const fontSize = 11 / displayScale;
           const gap = 5 / displayScale;
           const tagHeight = fontSize + 8 / displayScale;
-          const y = box.y - gap - tagHeight >= 0 ? box.y - gap - tagHeight : box.y + gap;
+          const above = box.y - gap - tagHeight;
+          const below = box.y + box.height + gap;
+          const y = above >= 0 ? above : below + tagHeight <= refH ? below : box.y + gap;
           return (
             <Label key={`label-${item.id}`} x={Math.max(0, box.x)} y={y} listening={false}>
               <Tag fill={isSelected ? SELECTION_COLOR : "#0b0c0fcc"} cornerRadius={3 / displayScale} />
               <KonvaText
                 text={positioned ? `${type}:${name}` : `${type}:${name} · sem pos real`}
                 fontSize={fontSize}
+                fontFamily="Inter Variable, sans-serif"
                 padding={4 / displayScale}
-                fill={isSelected ? "#0b0c0f" : "#e8e9ec"}
+                fill={isSelected ? "#ffffff" : "#e8e9ec"}
                 fontStyle={isSelected ? "bold" : "normal"}
               />
             </Label>

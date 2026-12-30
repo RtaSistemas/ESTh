@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Icon } from "./Icon";
 import { DraftInput } from "./DraftInput";
 import { isColor, locationOf, pickColor, type Variable } from "../variables";
 
@@ -28,14 +29,16 @@ export function VariablesPanel({ variables, onChange }: VariablesPanelProps) {
           a opção Cores.
         </p>
         {variables.length === 0 && <p className="variables-note">Este tema não tem variáveis.</p>}
-        <input
-          className="text-input"
-          type="search"
-          aria-label="Procurar variável"
-          placeholder="Procurar nome ou valor"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+        <label className="search">
+          <Icon name="search" size={14} />
+          <input
+            type="search"
+            aria-label="Procurar variável"
+            placeholder="Nome ou valor"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </label>
         {[...groups].map(([location, entries]) => (
           <section key={location} aria-label={location}>
             <h3 className="variables-group">{location}</h3>

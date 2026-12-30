@@ -91,6 +91,9 @@ frontend/src/
 ├── components/Viewport.tsx     zoom, rolagem e barra da grade
 ├── components/DraftInput.tsx   campo que guarda o texto incompleto
 ├── components/Menu.tsx         menu Arquivo
+├── components/Icon.tsx         ícones SVG (nunca emoji ou letra no lugar de ícone)
+├── components/AddDialog.tsx    tipo e destino de um elemento novo
+├── components/RemoveDialog.tsx de que lugares remover, e o que sai junto
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
@@ -131,6 +134,10 @@ frontend/src/
   e pela posição do elemento nele (`placed_elements`, em `xml_input.py`). Essa
   posição só vale para o `source` que está junto; se o texto do preview é outro,
   nada é editável até o próximo.
+- **Toda posição de `files` é a do texto original**, também depois de criar
+  (`added`, com o bloco em `view_containers`) ou remover (`removed`): `place_ids`
+  traduz as do resultado. Por isso o preview devolve o `source` original de um
+  arquivo editado, e não o texto novo (senão a tela o bloqueia).
 - **Um valor que é `${variavel}` nunca vira um valor fixo sem perguntar**: isso o
   desligaria dos esquemas de cores. A edição da variável vai para `files`, pela
   posição em `variable_nodes`.
@@ -138,8 +145,9 @@ frontend/src/
   e junta mudanças seguidas com a mesma. Nunca junta com o passo que está salvo.
 - **Campo que edita o tema é `DraftInput`**: um número vazio ou incompleto não
   chega ao modelo, e um valor de variável só pergunta no fim da digitação.
-- **Elemento novo não grava valores padrão**: `properties` começa vazio, e o
-  desenho completa com o schema (`withDefaults`).
+- **Elemento novo não grava valores padrão**: só `pos` (e `size`), e só quando o
+  ES-DE não tem um padrão, porque sem ela ele não apareceria. O resto o desenho
+  completa com o schema (`withDefaults`).
 - **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo
   de um tema na pasta de outro.
 - **O backend recusa pedido de outro site** (Origin e Host, em `main.py`).
@@ -169,6 +177,10 @@ frontend/src/
   o valor resolvido.
 - Elementos são desenhados no canvas **ordenados por `zIndex`**, não pela
   ordem do array do modelo (bug já corrigido uma vez — não reintroduzir).
+
+- **Aparência**: cores, raios e fontes só pelas variáveis do topo de
+  `styles.css`. A interface é neutra e o azul marca só ação e seleção, para não
+  competir com o tema editado. Mudou a tela: olhe capturas de mais de um tema.
 
 ## Armadilhas conhecidas
 
@@ -209,8 +221,8 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Limits", para a lista completa: criar ou
-remover elementos em outros arquivos ou blocos, criar variáveis ou esquemas de cores, `<language>`, `animation`, `gameselector` e
+Ver README.md, seção "Limits", para a lista completa: criar
+variantes, blocos ou arquivos, mudar o nome de um elemento, criar variáveis ou esquemas de cores, `<language>`, `animation`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.

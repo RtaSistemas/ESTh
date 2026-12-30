@@ -18,7 +18,7 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:5173",
     // Nesta janela a tela do ES-DE cabe com 50%: um pixel do mouse são dois dela.
-    viewport: { width: 1526, height: 1000 },
+    viewport: { width: 1582, height: 1000 },
     // 1 pixel de tela = 1 pixel do canvas: os testes leem cores do canvas.
     deviceScaleFactor: 1,
     actionTimeout: 5_000,

@@ -20,8 +20,27 @@ function cloneFile({ source, ...rest }: FileEdits): FileEdits {
   return source === undefined ? copy : { ...copy, source };
 }
 
-const isEdited = ({ edits, variables = {} }: FileEdits) =>
-  [...Object.values(edits), variables].some((values) => Object.keys(values).length > 0);
+const isEdited = ({ edits, variables = {}, removed = [], added = {} }: FileEdits) =>
+  [...Object.values(edits), variables, removed, added].some((values) => Object.keys(values).length > 0);
+
+/** As propriedades que o modelo muda em um elemento de um arquivo. */
+export function fileProperties(model: ThemeModel, file: string, place: number | string): Record<string, unknown> {
+  const entry = model.files?.[file];
+  return entry?.added?.[place]?.properties ?? entry?.edits[place] ?? {};
+}
+
+/** Uma chave para um elemento novo, que nenhum outro do arquivo usa. */
+export function newKey(file: FileEdits | undefined): string {
+  let number = 1;
+  while (file?.added?.[`new${number}`]) number++;
+  return `new${number}`;
+}
+
+/** Todos os nomes escritos no tema, também os de variantes que não estão na tela. */
+export function namesIn(texts: string[]): Set<string> {
+  const names = texts.flatMap((text) => [...text.matchAll(/\sname\s*=\s*(?:"([^"]*)"|'([^']*)')/g)]);
+  return new Set(names.flatMap(([, double, single]) => (double ?? single).split(/[,\s]+/)));
+}
 
 /** Os arquivos, além do theme.xml, que têm edições. */
 export function editedFiles(model: ThemeModel): string[] {
@@ -62,8 +81,8 @@ export function withFile(model: ThemeModel, folder: string, name: string, source
 
 // O ES-DE junta elementos de mesmo tipo e nome em um só, então um nome
 // repetido alteraria o elemento que já existe.
-export function unusedName(type: string, elements: ThemeElement[]): string {
-  const used = new Set(elements.filter((el) => el.type === type).map((el) => el.name));
+export function unusedName(type: string, elements: ThemeElement[], taken: Set<string> = new Set()): string {
+  const used = new Set([...taken, ...elements.filter((el) => el.type === type).map((el) => el.name)]);
   let number = 1;
   while (used.has(`${type}${number}`)) number++;
   return `${type}${number}`;

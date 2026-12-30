@@ -321,6 +321,69 @@ class TestOtherFiles:
             self._save(model)
         assert (folder / "parts/more.xml").read_bytes() == MORE
 
+    def test_elements_enter_and_leave_and_the_rest_stays(self, folder, model):
+        file = model["files"]["parts/more.xml"]
+        new = {"container": 1, "type": "text", "properties": {"text": "a & b"}}
+        file["removed"] = [1]
+        file["edits"] = {"1": {"text": "é removido"}, "0": {"pos": [1, 1]}}
+        file["added"] = {
+            "new1": {**new, "view": "gamelist", "name": "n1"},
+            "new2": {**new, "view": "gamelist", "name": "n2", "properties": {}},
+            "new3": {**new, "view": "system", "name": "n3", "container": 0},
+        }
+        saved = self._save(model)
+
+        # A <view name="system, gamelist"> não recebe um elemento só da gamelist.
+        result = (folder / "parts/more.xml").read_bytes()
+        assert result == (
+            MORE.replace(b"0 0", b"1.00000 1.00000").replace(b'\t\t\t<text name="t" />\r\n', b"").replace(
+                b"\t\t</view>\r\n",
+                b'\t\t</view>\r\n\t\t<view name="gamelist">\r\n\t\t\t<text name="n1">\r\n'
+                b"\t\t\t\t<text>a &amp; b</text>\r\n\t\t\t</text>\r\n"
+                b'\t\t\t<text name="n2">\r\n\t\t\t</text>\r\n\t\t</view>\r\n',
+            ).replace(
+                b"</theme>",
+                b'\t<view name="system">\r\n\t\t<text name="n3">\r\n\t\t\t<text>a &amp; b</text>\r\n'
+                b"\t\t</text>\r\n\t</view>\r\n</theme>",
+            )
+        )
+        assert (folder / "theme.xml").read_bytes() == ORIGINAL
+
+        for change in ("removed", "added", "edits"):
+            file[change] = {}
+        self._save(model, saved["revisions"])
+        assert (folder / "parts/more.xml").read_bytes() == MORE
+
+    @pytest.mark.parametrize("change", [
+        {"removed": [9]}, {"removed": [-1]}, {"removed": ["x"]}, {"removed": 5},
+        *({"added": {"new1": {"container": 0, "view": "gamelist", "type": "text", "name": "n", "properties": {}} | wrong}}
+          for wrong in ({"container": 9}, {"container": None}, {"view": "all"}, {"type": "sound"}, {"name": " "},
+                        {"properties": {"invented": 1}}, {"properties": {"pos": [99]}}, {"properties": {"text": "\x01"}},
+                        {"properties": None})),
+        {"added": {"new1": {}}},
+    ])
+    def test_a_new_or_removed_element_that_is_not_correct_writes_nothing(self, folder, model, change):
+        model["files"]["parts/more.xml"].update(change)
+        res = client.post("/folder/save", json={"model": model, "revisions": {"theme.xml": revision_of(ORIGINAL)}})
+        assert res.status_code == 422
+        assert _files(folder) == ["parts/more.xml", "theme.xml"]
+        assert (folder / "parts/more.xml").read_bytes() == MORE
+
+    def test_the_main_part_of_the_theme_belongs_to_the_model(self, folder, model):
+        new = {"container": 0, "view": "gamelist", "type": "text", "name": "n", "properties": {}}
+        model["files"]["theme.xml"] = {"edits": {}, "added": {"new1": new}}
+        with pytest.raises(ThemeSerializeError, match="destino"):
+            self._save(model)
+
+    @pytest.mark.parametrize("step", ["remove", "add"])
+    def test_a_result_without_the_change_is_refused(self, folder, model, monkeypatch, step):
+        model["files"]["parts/more.xml"] |= {"removed": [0], "added": {"new1": {
+            "container": 0, "view": "gamelist", "type": "text", "name": "n", "properties": {}}}}
+        monkeypatch.setattr(SourcePatcher, step, lambda *args: None)
+        with pytest.raises(ThemeSerializeError):
+            self._save(model)
+        assert _files(folder) == ["parts/more.xml", "theme.xml"]
+
     def test_an_unknown_property_is_explained(self, model):
         model["files"] = {"parts/more.xml": {"source": MORE.decode(), "edits": {"0": {"invented": "1"}}}}
         with pytest.raises(ThemeSerializeError, match="não tem a propriedade invented"):

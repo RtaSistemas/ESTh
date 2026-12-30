@@ -44,12 +44,20 @@ def placed_elements(root, is_theme: bool) -> list:
     blocos como `<variant>` e, fora do theme.xml, todos.
 
     A posição nesta lista identifica o elemento nas edições (`files` do
-    modelo). Ela não muda quando o arquivo é editado: o editor só cria e
-    remove elementos nas `<view>` diretas do theme.xml.
+    modelo). É sempre a do texto original: quem remove ou cria elementos traduz
+    as posições do resultado de volta (`place_ids`, em serializer.py).
     """
     return [node for node in root.iter("*")
             if (view := node.getparent()) is not None and view.tag == "view"
             and not (is_theme and view.getparent() is root)]
+
+
+def view_containers(root) -> list:
+    """
+    Os blocos que podem ter uma `<view>`: o próprio tema, `<variant>` e
+    `<aspectRatio>`. A posição identifica o destino de um elemento novo.
+    """
+    return [root, *root.iter("variant", "aspectRatio")]
 
 
 def variable_nodes(root) -> list:

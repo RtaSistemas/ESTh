@@ -2,7 +2,7 @@
 // arquivo. No modo "Tema completo", são os elementos que o backend montou com
 // os includes e as variantes; cada propriedade diz em que arquivo se grava.
 
-import { THEME_FILE } from "./model";
+import { fileProperties, THEME_FILE } from "./model";
 import { resolveVariable } from "./schema/types";
 import type { Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
 import { chainOf, fromText, locationOf, variablesOf, type VariableDefinition } from "./variables";
@@ -12,8 +12,8 @@ export interface Source {
   file: string;
   /** Posição em `model.views[view]`, se está em uma <view> direta do theme.xml. */
   index: number | null;
-  /** Senão, posição do elemento no arquivo; null quando não dá para editar. */
-  place?: number | null;
+  /** Senão, posição do elemento no arquivo, ou a chave dele se é novo; null quando não dá para editar. */
+  place?: number | string | null;
   /** Os blocos em volta: `variant "list"`. */
   block?: string;
   /** O que está escrito, quando não é igual ao valor final. */
@@ -23,15 +23,29 @@ export interface Source {
 }
 
 /** Onde uma edição é gravada: no modelo, ou em um lugar de um arquivo. */
-export type Target = { index: number } | { file: string; place: number } | { file: string; variable: number };
+export type Target = { index: number } | { file: string; place: number | string } | { file: string; variable: number };
+
+/** Um bloco em que um elemento novo pode ficar. */
+export interface Destination {
+  file: string;
+  /** Posição do bloco no arquivo; o 0 do theme.xml é a parte principal, que está no modelo. */
+  container: number;
+  block: string;
+}
+
+export const isMain = ({ file, container }: Destination) => file === THEME_FILE && container === 0;
+
+/** Um lugar do tema em que o elemento está definido. */
+export interface Home {
+  target: Target;
+  label: string;
+}
 
 export interface ComposedElement extends Drawable {
   sources: Record<string, Source>;
   indices: number[];
   /** Onde mais o elemento é definido, na ordem em que o ES-DE lê. */
   places?: Source[];
-  /** Também definido fora de uma <view> direta do theme.xml. */
-  shared: boolean;
 }
 
 export interface Preview {
@@ -41,8 +55,10 @@ export interface Preview {
   reference: [number, number];
   views: Record<ViewName, ComposedElement[]>;
   systemEntries: SystemEntry[];
-  /** Texto dos includes que têm elementos. */
+  /** Texto dos includes. */
   files?: Record<string, string>;
+  /** Os blocos que valem para as opções escolhidas. */
+  destinations?: Destination[];
   /** Todas as definições de variáveis lidas, e a que vale no fim para cada nome. */
   variables?: VariableDefinition[];
   currentVariables?: number[];
@@ -69,8 +85,8 @@ export interface Item {
   /** Onde o elemento começa, se ele não está no modelo. */
   place: Source | null;
   sources: Record<string, Source>;
-  /** Só existe em uma <view> direta do theme.xml: pode ser removido. */
-  removable: boolean;
+  /** De onde ele pode ser removido; vazio enquanto não dá para saber. */
+  homes: Home[];
 }
 
 /** Os elementos do fundo para a frente. Um empate fica na ordem do tema. */
@@ -81,7 +97,7 @@ export function drawOrder(items: Item[], schema: Schema): Item[] {
 }
 
 const targetOf = ({ index, file, place }: Source): Target | null =>
-  index !== null ? { index } : place != null ? { file, place } : null;
+  index != null ? { index } : place != null ? { file, place } : null;
 
 /** De onde vem o valor; uma propriedade que ninguém definiu vai para o elemento do theme.xml, ou para o primeiro lugar. */
 function sourceOf(item: Item, property: string): Source | null {
@@ -145,7 +161,7 @@ export function fileItems(model: ThemeModel, view: ViewName, schema: Schema, var
       locations: [],
       place: null,
       sources: {},
-      removable: true,
+      homes: [{ target: { index }, label: THEME_FILE }],
     };
   });
 }
@@ -172,13 +188,10 @@ export function composedItems(
     file === THEME_FILE || (model.files?.[file]?.source ?? preview.files?.[file]) === preview.files?.[file];
   const place = (source: Source): Source =>
     !stale && isKnown(source.file) ? source : { ...source, index: null, place: null };
-  const editsOf = (from: ThemeModel, { file, place }: Source) => from.files?.[file]?.edits[place ?? -1] ?? {};
-  // `name="a, b"` no arquivo são dois elementos: tirar um tiraria os dois.
-  const uses = new Map<number, number>();
-  for (const { indices } of preview.views[view]) for (const index of indices) uses.set(index, (uses.get(index) ?? 0) + 1);
+  const editsOf = (from: ThemeModel, { file, place }: Source) => fileProperties(from, file, place ?? -1);
   const variables = variablesOf(preview, base, model);
   return preview.views[view].map((composed) => {
-    const { sources: found, indices, places = [], shared, ...drawable } = composed;
+    const { sources: found, indices, places = [], ...drawable } = composed;
     const sources = Object.fromEntries(Object.entries(found).map(([name, source]) => [name, place(source)]));
     const properties = { ...composed.properties };
     const raw: Record<string, unknown> = { ...composed.properties };
@@ -237,7 +250,36 @@ export function composedItems(
       locations: [...new Set([...(indices.length ? [THEME_FILE] : []), ...places.map(locationOf)])],
       place: places.length ? place(places[0]) : null,
       sources,
-      removable: !stale && !shared && indices.length > 0 && indices.every((index) => uses.get(index) === 1),
+      homes: [
+        ...(stale ? [] : indices.map((index) => ({ target: { index }, label: THEME_FILE }))),
+        ...places.map(place).flatMap((where) => {
+          const target = targetOf(where);
+          return target ? [{ target, label: locationOf(where) }] : [];
+        }),
+      ],
     };
   });
+}
+
+export const sameTarget = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * O que mais sai do tema com estes lugares: `<view name="system, gamelist">` e
+ * `name="a, b"` são um trecho só para vários elementos.
+ */
+export function alsoRemoved(preview: Preview, view: ViewName, removed: Item[], targets: Target[]): string[] {
+  const gone = new Set(removed.map(({ id }) => `${view} ${id}`));
+  const found = Object.entries(preview.views).flatMap(([name, elements]) =>
+    elements
+      .filter(({ type, name: own, places = [], indices }) => {
+        if (gone.has(`${name} ${type} ${own}`)) return false;
+        const itsTargets = [
+          ...(name === view ? indices.map((index) => ({ index })) : []),
+          ...places.flatMap((source) => targetOf(source) ?? []),
+        ];
+        return itsTargets.some((itsTarget) => targets.some((target) => sameTarget(target, itsTarget)));
+      })
+      .map(({ name: own }) => (name === view ? own : `${own} (${name})`))
+  );
+  return [...new Set(found)];
 }

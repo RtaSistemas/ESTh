@@ -29,7 +29,7 @@ const PREVIEW = {
     system: [],
     gamelist: [
       {
-        type: "text", name: "a", indices: [], shared: true, places: [],
+        type: "text", name: "a", indices: [], places: [],
         properties: { color: "FF0000", pos: [0.1, 0.2], text: "FF0000", path: "" },
         sources: {
           color: source("${title}", [1]),

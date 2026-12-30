@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Icon } from "./Icon";
 import { isAsking, isTyping, shortcutOf } from "../keys";
 
 export const GRIDS = [0.01, 0.025, 0.05, 0.1];
@@ -85,19 +86,15 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
   }, []);
 
   return (
-    <>
+    <div className="viewport-area">
       <div className="viewport" ref={frame}>
         {scale !== null && children(scale)}
       </div>
       <div className="view-bar">
-        <label className="preview-option">
-          Grade
-          <select
-            className="select"
-            value={grid ?? ""}
-            title="Mostra linhas e encaixa nelas o que você arrasta"
-            onChange={(e) => onGridChange(e.target.value ? Number(e.target.value) : null)}
-          >
+        <label className="view-grid" title="Mostra linhas e encaixa nelas o que você arrasta">
+          <Icon name="grid" />
+          <span>Grade</span>
+          <select value={grid ?? ""} onChange={(e) => onGridChange(e.target.value ? Number(e.target.value) : null)}>
             <option value="">Desligada</option>
             {GRIDS.map((step) => (
               <option key={step} value={step}>
@@ -106,19 +103,26 @@ export function Viewport({ reference, grid, onGridChange, children }: ViewportPr
             ))}
           </select>
         </label>
+        <span className="toolbar-divider" />
         <div className="toolbar-group" role="group" aria-label="Zoom">
-          <button className="btn" aria-label="Diminuir o zoom" title="Diminuir (-)" onClick={() => zoomTo(scale! / STEP)}>
-            −
+          <button className="btn btn-icon" aria-label="Diminuir o zoom" title="Diminuir (-)" onClick={() => zoomTo(scale! / STEP)}>
+            <Icon name="minus" />
           </button>
           <output className="zoom-value">{Math.round((scale ?? 1) * 100)}%</output>
-          <button className="btn" aria-label="Aumentar o zoom" title="Aumentar (+)" onClick={() => zoomTo(scale! * STEP)}>
-            +
+          <button className="btn btn-icon" aria-label="Aumentar o zoom" title="Aumentar (+)" onClick={() => zoomTo(scale! * STEP)}>
+            <Icon name="plus" />
           </button>
-          <button className="btn" disabled={zoom === null} title="Mostrar a tela inteira (0)" onClick={() => setZoom(null)}>
-            Ajustar
+          <button
+            className="btn btn-icon"
+            aria-label="Ajustar"
+            disabled={zoom === null}
+            title="Ajustar: mostrar a tela inteira (0)"
+            onClick={() => setZoom(null)}
+          >
+            <Icon name="fit" />
           </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

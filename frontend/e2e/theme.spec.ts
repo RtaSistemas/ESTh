@@ -80,7 +80,6 @@ test("cada edição é gravada no arquivo de onde o valor veio", async ({ editor
   await editor.drag([0.6, 0.6], [0.6, 0.2]);
   await editor.expectPixel(0.6, 0.2, BLUE);
   await expect(page.locator(".prop-origin").first()).toHaveText("parts/more.xml");
-  await expect(page.getByRole("button", { name: "Remover selecionado" })).toBeDisabled();
   await expect(page.locator(".folder-status")).not.toContainText("Salvo");
   await save();
   const moved = FILES["parts/more.xml"].replace("<pos>0.5 0.5</pos>", "<pos>0.50000 0.10000</pos>");
@@ -92,7 +91,8 @@ test("cada edição é gravada no arquivo de onde o valor veio", async ({ editor
   await editor.expectPixel(0.8, 0.8, BLUE);
   await editor.drag([0.8, 0.8], [0.8, 0.5]);
   await editor.expectPixel(0.8, 0.5, BLUE);
-  await expect(page.locator(".prop-origin").first()).toHaveText('theme.xml › variant "right"');
+  await expect(page.locator(".prop-field .prop-origin")).toHaveText('theme.xml › variant "right"');
+  await expect(page.locator(".prop-field:disabled")).toHaveCount(0);
   await editor.drag([0.2, 0.2], [0.2, 0.7]);
   await editor.expectPixel(0.2, 0.7, RED);
   await save();
@@ -154,10 +154,10 @@ test("um elemento novo entra no tema completo e pode ser removido", async ({ edi
   await expect(editor.page.locator(".inspector-name")).toHaveText("image1");
   await editor.property("path").fill("./blue.png");
   await editor.property("size").first().fill("0.2");
-  await editor.expectPixel(0.05, 0.25, BLUE);
+  await editor.expectPixel(0.36, 0.45, BLUE);
 
   await editor.page.getByRole("button", { name: "Remover selecionado" }).click();
-  await editor.expectPixel(0.05, 0.25, BLACK);
+  await editor.expectPixel(0.36, 0.45, BLACK);
   await editor.page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(editor.page.locator(".folder-status")).toContainText("Salvo");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toBe(THEME);
@@ -274,4 +274,70 @@ test.describe("variáveis", () => {
     await editor.click(0.1, 0.1);
     await expect(page.locator(".inspector-name")).toHaveText("a");
   });
+});
+
+test("cria um elemento em uma variante, muda, salva e remove", async ({ editor }) => {
+  const VARIANT = `<variant name="left">${gamelist('<image name="v"><pos>0 0</pos></image>')}</variant>`;
+  const files = { ...FILES, "theme.xml": THEME.replace("</theme>", `${VARIANT}</theme>`) };
+  const folder = await open(editor, files);
+  const { page } = editor;
+  const read = () => readFileSync(join(folder, "theme.xml"), "utf8");
+  const save = async () => {
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.locator(".save-state")).toHaveText("Salvo");
+  };
+
+  await page.getByRole("button", { name: "Adicionar elemento" }).click();
+  await expect(page.getByRole("radio", { name: "Parte principal do tema" })).toBeChecked();
+  await page.getByRole("radio", { name: 'variant "left"' }).check();
+  await page.getByRole("dialog").getByRole("button", { name: "image", exact: true }).click();
+  await expect(page.locator(".inspector-name")).toHaveText("image1");
+  await expect(page.locator(".inspector-header .prop-origin")).toHaveText('theme.xml › variant "left"');
+  await editor.property("path").fill("./blue.png");
+  await editor.expectPixel(0.5, 0.45, BLUE);
+  // Antes de salvar, ele já se move como os outros.
+  await editor.drag([0.5, 0.45], [0.5, 0.85]);
+  await editor.expectPixel(0.5, 0.45, BLACK);
+  await save();
+  expect(read()).toMatch(/<variant name="left">.*<image name="image1">.*<\/variant>/s);
+  expect(read()).toContain("<pos>0.35000 0.80000</pos>");
+
+  // Depois de salvo, e com outro na mesma variante, sai com a tecla Delete.
+  await editor.row("image1").click();
+  await page.keyboard.press("Delete");
+  await page.getByRole("dialog").getByRole("button", { name: "Remover", exact: true }).click();
+  await expect(editor.row("image1")).toHaveCount(0);
+  await editor.undo.click();
+  await expect(editor.row("image1")).toHaveCount(1);
+  // Arrastar, escolher a imagem e criar.
+  for (let step = 0; step < 3; step++) await editor.undo.click();
+  await expect(editor.row("image1")).toHaveCount(0);
+  await save();
+  expect(read()).toBe(files["theme.xml"]);
+  expect(editor.dialogs).toEqual([]);
+});
+
+test("remover diz os lugares e o que mais sai junto", async ({ editor }) => {
+  const image = (name: string) => `<image name="${name}"><path>./blue.png</path><pos>0.1 0.1</pos><size>0.1 0.1</size></image>`;
+  const files = {
+    ...FILES,
+    "theme.xml": `<theme><include>./parts/more.xml</include>${gamelist(image("a"))}</theme>`,
+    "parts/more.xml": `<theme>${gamelist(image("a, b"))}${gamelist(image("c"))}</theme>`,
+  };
+  const folder = await open(editor, files);
+  const { page } = editor;
+  const dialog = page.getByRole("dialog");
+  await editor.row("a").click();
+  await page.getByRole("button", { name: "Remover selecionado" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("também saem: b.");
+  // Só do theme.xml: os outros dois ficam.
+  await dialog.getByRole("checkbox", { name: "parts/more.xml" }).uncheck();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Remover", exact: true }).click();
+  await expect(editor.row("a")).toContainText("parts/more.xml");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.locator(".save-state")).toHaveText("Salvo");
+
+  expect(readFileSync(join(folder, "theme.xml"), "utf8")).not.toContain("<image");
+  expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).toBe(files["parts/more.xml"]);
 });

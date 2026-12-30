@@ -28,7 +28,7 @@ async function openFolder(editor: Editor, files: Record<string, string>) {
   await page.getByLabel("Caminho da pasta").fill(folder);
   await page.getByRole("button", { name: "Ir", exact: true }).click();
   await page.getByRole("button", { name: "Abrir este tema" }).click();
-  await expect(page.locator(".folder-status")).toContainText("✓ Salvo");
+  await expect(page.locator(".folder-status")).toContainText("Salvo");
   return folder;
 }
 
@@ -114,7 +114,7 @@ test("o zoom cabe na janela, aumenta no ponteiro e mantém as posições", async
   const fitted = await width();
   await page.setViewportSize({ width: 1800, height: 1100 });
   await expect.poll(width).toBeGreaterThan(fitted + 100);
-  await page.setViewportSize({ width: 1526, height: 1000 });
+  await page.setViewportSize({ width: 1582, height: 1000 });
   await expect.poll(width).toBeCloseTo(fitted, 0);
 
   const before = (await editor.canvas.boundingBox())!;
@@ -147,26 +147,26 @@ test("Ctrl+S termina o campo, salva, e o aviso acompanha o disco", async ({ edit
   const status = page.locator(".folder-status");
   await editor.row("a").click();
   await editor.property("pos").first().fill("0.5");
-  await expect(status).toContainText("● Não salvo");
+  await expect(status).toContainText("Não salvo");
   // O aviso continua certo depois de recarregar.
   await page.reload();
-  await expect(status).toContainText("● Não salvo");
+  await expect(status).toContainText("Não salvo");
   await editor.row("a").click();
   await editor.property("pos").first().press("ControlOrMeta+s");
-  await expect(status).toContainText("✓ Salvo");
+  await expect(status).toContainText("Salvo");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toBe(ONE.replace("0.2 0.2</pos>", "0.50000 0.20000</pos>"));
   await page.reload();
-  await expect(status).toContainText("✓ Salvo");
+  await expect(status).toContainText("Salvo");
 
   // Salvar no meio de uma sequência não a junta com o que vem depois.
   await editor.row("a").click();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(status).toContainText("✓ Salvo");
+  await expect(status).toContainText("Salvo");
   await page.keyboard.press("ArrowRight");
-  await expect(status).toContainText("● Não salvo");
+  await expect(status).toContainText("Não salvo");
   await editor.undo.click();
-  await expect(status).toContainText("✓ Salvo");
+  await expect(status).toContainText("Salvo");
   expect(editor.dialogs).toEqual([]);
 });
 
@@ -184,7 +184,6 @@ test("a lista diz onde cada elemento está e mostra os ocultos", async ({ editor
   await editor.row("menu").click();
   await expect(editor.page.locator(".inspector-name")).toHaveText("menu");
   await expect.poll(() => editor.pixel(0.6, 0.7)).not.toEqual([0, 0, 0, 255]);
-  await expect(editor.page.getByRole("button", { name: "Remover selecionado" })).toBeDisabled();
 });
 
 test("um número que é variável só pergunta quando a pessoa termina", async ({ editor }) => {
@@ -206,6 +205,6 @@ test("um número que é variável só pergunta quando a pessoa termina", async (
   await expect(size).toHaveValue("0.055");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<x>0.02</x>");
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(page.locator(".folder-status")).toContainText("✓ Salvo");
+  await expect(page.locator(".folder-status")).toContainText("Salvo");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<x>0.055</x>");
 });

@@ -45,7 +45,7 @@ export function FolderDialog({ start, onOpen, onClose }: FolderDialogProps) {
   }, []);
 
   return (
-    <dialog ref={dialog} className="folder-dialog" aria-labelledby="folder-title" onClose={onClose}>
+    <dialog ref={dialog} className="dialog folder-dialog" aria-labelledby="folder-title" onClose={onClose}>
       <h2 id="folder-title">Abrir pasta do tema</h2>
       <p>Escolha a pasta que contém o arquivo theme.xml.</p>
 
@@ -93,7 +93,7 @@ export function FolderDialog({ start, onOpen, onClose }: FolderDialogProps) {
         </>
       )}
 
-      <div className="folder-actions">
+      <div className="dialog-actions">
         <span>{list && !list.isTheme && "Esta pasta não tem theme.xml."}</span>
         <button className="btn" onClick={() => dialog.current?.close()}>
           Cancelar

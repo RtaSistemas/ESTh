@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Icon } from "./Icon";
 
 /** Um botão que abre uma lista de ações; fecha depois de uma, com Esc ou com um clique fora. */
 export function Menu({ label, children }: { label: string; children: ReactNode }) {
@@ -18,7 +19,10 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
 
   return (
     <details ref={menu} className="menu">
-      <summary className="btn">{label} ▾</summary>
+      <summary className="btn">
+        {label}
+        <Icon name="chevron" size={14} />
+      </summary>
       {/* O clique em um <label> gera outro no <input>: fecha só depois dele. */}
       <div className="menu-items" onClick={(e) => (e.target as Element).closest("button, input") && menu.current?.removeAttribute("open")}>
         {children}

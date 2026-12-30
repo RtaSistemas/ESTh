@@ -17,7 +17,7 @@ export function VariableDialog({ property, element, chain, onChoose, onCancel }:
   useEffect(() => dialog.current?.showModal(), []);
 
   return (
-    <dialog ref={dialog} className="folder-dialog variable-dialog" aria-labelledby="variable-title" onClose={onCancel}>
+    <dialog ref={dialog} className="dialog variable-dialog" aria-labelledby="variable-title" onClose={onCancel}>
       <h2 id="variable-title">Este valor vem de uma variável</h2>
       <p>
         <code>{property}</code> de <code>{element}</code> usa <code>{chain[0].variable.name}</code>. Onde mudar?
@@ -35,7 +35,7 @@ export function VariableDialog({ property, element, chain, onChoose, onCancel }:
         <strong>Mudar só aqui</strong>
         <span>O valor fica fixo e deixa de acompanhar a variável, também nos outros esquemas de cores.</span>
       </button>
-      <div className="folder-actions">
+      <div className="dialog-actions">
         <span />
         <button className="btn" onClick={() => dialog.current?.close()}>
           Cancelar

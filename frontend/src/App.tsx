@@ -5,13 +5,16 @@ import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { composedItems, editTarget, fileItems, lockReason, originOf, type Item, type PreviewOptions, type Target } from "./items";
-import { THEME_FILE, cloneModel, editedFiles, outgoing, revisionKey, unusedName, withFile } from "./model";
+import { alsoRemoved, composedItems, editTarget, fileItems, lockReason, isMain, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
+import { THEME_FILE, cloneModel, editedFiles, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
 import { elementSize, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
+import { AddDialog } from "./components/AddDialog";
+import { Icon } from "./components/Icon";
+import { RemoveDialog } from "./components/RemoveDialog";
 import { ElementList } from "./components/ElementList";
 import { Menu } from "./components/Menu";
 import { Viewport } from "./components/Viewport";
@@ -91,6 +94,13 @@ interface Change {
 /** Mudanças no mesmo campo com uma pausa menor que esta são um passo do Desfazer. */
 const BURST_MS = 1500;
 
+const ALIGNMENTS = [
+  { mode: "left", label: "Esquerda", icon: "alignLeft", title: "Alinha a borda esquerda de todos pela mais à esquerda" },
+  { mode: "top", label: "Topo", icon: "alignTop", title: "Alinha a borda superior de todos pela mais acima" },
+  { mode: "centerH", label: "Centro H", icon: "centerH", title: "Centraliza todos no mesmo eixo horizontal" },
+  { mode: "centerV", label: "Centro V", icon: "centerV", title: "Centraliza todos no mesmo eixo vertical" },
+] as const;
+
 const ARROWS: Record<string, [number, number]> = {
   arrowleft: [-1, 0],
   arrowright: [1, 0],
@@ -157,12 +167,15 @@ export default function App() {
   const [answers, setAnswers] = useState<Answers>({});
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
   const [tab, setTab] = useState<"element" | "variables">("element");
+  const [dialog, setDialog] = useState<"add" | "remove" | null>(null);
+  const [lastDestination, setLastDestination] = useState<Destination | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [saving, setSaving] = useState(false);
   // O modelo que está igual ao disco: qualquer edição cria outro objeto.
   const [savedModel, setSavedModel] = useState<ThemeModel | null>(persisted?.saved ? persisted.model : null);
   const isSaved = savedModel === model;
   // A última mudança, se a próxima ainda pode fazer parte dela.
+  const latest = useRef(model);
   const burst = useRef<{ key: string; model: ThemeModel; time: number } | null>(null);
 
   // Tema aberto por pasta lê as imagens dela; os demais, as importadas.
@@ -343,8 +356,28 @@ export default function App() {
     const last = burst.current;
     const joins = !!key && last?.key === key && last.model === model && Date.now() - last.time < BURST_MS;
 
+    commit(
+      found.flatMap(({ target }) => ("file" in target ? [target.file] : [])),
+      (next) => {
+        for (const { target, property, value } of found) {
+          if ("index" in target) {
+            next.views[view][target.index].properties[property] = value;
+            continue;
+          }
+          const file = next.files![target.file];
+          if ("variable" in target) (file.variables ??= {})[target.variable] = value as string;
+          else (file.added?.[target.place]?.properties ?? (file.edits[target.place] ??= {}))[property] = value;
+        }
+      },
+      joins
+    );
+    burst.current = key ? { key, model: latest.current, time: Date.now() } : null;
+  }
+
+  /** Outro passo do Desfazer, com mudanças em *changed*; com *joins*, no lugar do último. */
+  function commit(changed: string[], change: (next: ThemeModel) => void, joins = false) {
     // O texto original de cada arquivo entra em todos os passos do histórico.
-    const files = new Set(found.flatMap(({ target }) => ("file" in target ? [target.file] : [])));
+    const files = new Set(changed);
     const prepare = (step: ThemeModel) =>
       [...files].reduce((prepared, name) => {
         const saved = revisionKey(model.folder!, name) in revisions;
@@ -352,15 +385,11 @@ export default function App() {
       }, step);
     const past = history.slice(0, historyIndex + 1).map(prepare);
     const next = cloneModel(past[historyIndex]);
-    for (const { target, property, value } of found) {
-      if ("index" in target) next.views[view][target.index].properties[property] = value;
-      else if ("variable" in target) (next.files![target.file].variables ??= {})[target.variable] = value as string;
-      else (next.files![target.file].edits[target.place] ??= {})[property] = value;
-    }
+    change(next);
     if (joins) past.pop();
     setHistory([...past, next]);
     setHistoryIndex(past.length);
-    burst.current = key ? { key, model: next, time: Date.now() } : null;
+    latest.current = next;
     // `prepare` troca os objetos do histórico, e "salvo" é um deles.
     setSavedModel((saved) => past[history.indexOf(saved!)] ?? saved);
   }
@@ -416,42 +445,69 @@ export default function App() {
     );
   }
 
-  function addElement(newElementType: string) {
-    if (!schema) return;
-    const elementDef = schema.elements[newElementType];
-    if (!elementDef) return;
+  const destinations = (isFull && composed?.preview.destinations) || [];
+  // Os tipos primários (carousel, grid, textlist) só podem existir uma vez por view.
+  const takenTypes = items.flatMap(({ element: { type } }) =>
+    schema?.elements[type]?.instancesPerView === "single" ? [type] : []
+  );
 
-    // Elementos "single" (primários, ex. carousel/grid/textlist) só podem
-    // existir uma vez por view — reforça a regra do schema na UI.
-    if (elementDef.instancesPerView === "single") {
-      const alreadyExists = items.some(({ element }) => element.type === newElementType);
-      if (alreadyExists) {
-        alert(`Só pode haver um elemento "${newElementType}" por view.`);
-        return;
-      }
+  function addElement(type: string, destination: Destination | null) {
+    setDialog(null);
+    setLastDestination(destination);
+    // Também não repete um nome de outro arquivo ou variante: o ES-DE juntaria os dois.
+    const added = Object.values(model.files ?? {}).flatMap((file) => Object.values(file.added ?? {}));
+    const taken = namesIn([model.source ?? "", ...Object.values(composed?.preview.files ?? {})]);
+    const name = unusedName(type, [...elements, ...added, ...items.map(({ element }) => element)], taken);
+    // Só o que o ES-DE não tem como padrão: sem posição, o elemento não apareceria.
+    const properties: Record<string, unknown> = {};
+    const defaults = Object.fromEntries(schema!.elements[type].properties.map((each) => [each.name, each.default]));
+    if (defaults.pos === null) {
+      properties.pos = [0.35, 0.4];
+      if (defaults.size === null) properties.size = [0.3, 0.2];
     }
-
-    // Também não repete um nome que está em outro arquivo do tema.
-    const name = unusedName(newElementType, [...elements, ...items.map(({ element }) => element)]);
-    applyModelChange((prev) => {
-      const next = cloneModel(prev);
-      // Sem propriedades: o que não está no arquivo tem o valor padrão do ES-DE.
-      next.views[view].push({ type: newElementType, name, properties: {} });
-      return next;
-    });
-    setSelected([isFull ? `${newElementType} ${name}` : String(elements.length)]);
+    if (!destination || isMain(destination)) {
+      commit([], (next) => next.views[view].push({ type, name, properties }));
+    } else {
+      const { file, container } = destination;
+      commit([file], (next) => {
+        const entry = next.files![file];
+        (entry.added ??= {})[newKey(entry)] = { container, view, type, name, properties };
+      });
+    }
+    setTab("element");
+    setSelected([isFull ? `${type} ${name}` : String(elements.length)]);
   }
 
-  const removable = selectedItems.filter((item) => item.removable);
+  const removable = selectedItems.filter(({ homes }) => homes.length > 0);
 
-  function deleteSelectedElements() {
+  function askToRemove() {
     if (!removable.length) return;
-    const gone = new Set(removable.flatMap(({ indices }) => indices));
-    applyModelChange((prev) => {
-      const next = cloneModel(prev);
-      next.views[view] = next.views[view].filter((_, index) => !gone.has(index));
-      return next;
-    });
+    // Um elemento que só está na parte principal sai sem pergunta.
+    const homes = removable.flatMap((item) => item.homes);
+    const isSimple =
+      homes.length === removable.length &&
+      homes.every(({ target }) => "index" in target) &&
+      new Set(homes.map(({ target }) => JSON.stringify(target))).size === homes.length &&
+      !(composed && isFull && alsoRemoved(composed.preview, view, removable, homes.map(({ target }) => target)).length);
+    if (isSimple) removeTargets(homes.map(({ target }) => target));
+    else setDialog("remove");
+  }
+
+  function removeTargets(targets: Target[]) {
+    setDialog(null);
+    commit(
+      targets.flatMap((target) => ("file" in target ? [target.file] : [])),
+      (next) => {
+        const gone = new Set(targets.flatMap((target) => ("index" in target ? [target.index] : [])));
+        next.views[view] = next.views[view].filter((_, index) => !gone.has(index));
+        for (const target of targets) {
+          if (!("place" in target)) continue;
+          const file = next.files![target.file];
+          if (file.added?.[target.place]) delete file.added[target.place];
+          else if (!file.removed?.includes(target.place as number)) (file.removed ??= []).push(target.place as number);
+        }
+      }
+    );
     setSelected([]);
   }
 
@@ -617,7 +673,7 @@ export default function App() {
     if (isTyping(event)) return;
     if (shortcut === "escape") return setSelected([]);
     if (!selectedItems.length) return;
-    if (shortcut === "delete" || shortcut === "backspace") return run(deleteSelectedElements);
+    if (shortcut === "delete" || shortcut === "backspace") return run(askToRemove);
     const direction = ARROWS[shortcut.replace("shift+", "")];
     if (direction) run(() => nudge(direction[0] * step, direction[1] * step));
   };
@@ -633,35 +689,38 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <div className="brand-bar">
-        <div className="brand">
-          <span className="brand-mark">ES</span>
-          <span className="brand-title">Theme Editor</span>
-        </div>
-        {model.folder && (
-          <span className="folder-status" role="status" title={model.folder}>
-            {isSaved ? "✓ Salvo" : <strong className="unsaved">● Não salvo</strong>} · {model.folder}
-          </span>
-        )}
-      </div>
-
       <header className="topbar">
+        <svg className="brand-mark" viewBox="0 0 24 24" role="img" aria-label="ESTh">
+          <rect width="24" height="24" rx="7" />
+          <path d="M6.5 7.5h11v7h-11zM9.5 17.5h5" />
+        </svg>
+        {model.folder ? (
+          <div className="folder-status" role="status" title={model.folder}>
+            <strong>{model.folder.split(/[\\/]/).pop()}</strong>
+            <span className={`save-state${isSaved ? "" : " unsaved"}`}>{isSaved ? "Salvo" : "Não salvo"}</span>
+          </div>
+        ) : (
+          <div className="theme-name">Tema sem pasta</div>
+        )}
+
         <div className="toolbar-group">
-          <button className="btn btn-primary" onClick={() => setChoosingFolder(true)}>
-            Abrir pasta do tema
+          <button className="btn btn-icon" aria-label="Desfazer" title="Desfazer (Ctrl+Z)" onClick={undo} disabled={historyIndex === 0}>
+            <Icon name="undo" />
           </button>
           <button
-            className="btn btn-primary"
-            onClick={handleSave}
-            disabled={!model.folder || saving}
-            title={
-              model.folder
-                ? `Grava em ${[THEME_FILE, ...editedFiles(model)].join(", ")} e guarda a versão anterior em .esth-backup (Ctrl+S)`
-                : "Abra o tema pela pasta para poder salvar nela"
-            }
+            className="btn btn-icon"
+            aria-label="Refazer"
+            title="Refazer (Ctrl+Shift+Z)"
+            onClick={redo}
+            disabled={historyIndex === history.length - 1}
           >
-            Salvar
+            <Icon name="redo" />
           </button>
+        </div>
+
+        <span className="toolbar-spacer" />
+
+        <div className="toolbar-group">
           <Menu label="Arquivo">
             <button className="btn" onClick={handleNewTheme} title="Descarta o tema atual e recomeça do zero">
               Novo tema
@@ -702,99 +761,55 @@ export default function App() {
               </label>
             )}
           </Menu>
-        </div>
-
-        <span className="toolbar-divider" />
-
-        <div className="toolbar-group">
-          <button className="btn" onClick={undo} disabled={historyIndex === 0} title="Desfazer (Ctrl+Z)">
-            ↶ Desfazer
+          <button className="btn" onClick={() => setChoosingFolder(true)}>
+            <Icon name="folder" />
+            Abrir pasta do tema
           </button>
           <button
-            className="btn"
-            onClick={redo}
-            disabled={historyIndex === history.length - 1}
-            title="Refazer (Ctrl+Shift+Z)"
+            className="btn btn-primary"
+            onClick={handleSave}
+            disabled={!model.folder || saving}
+            title={
+              model.folder
+                ? `Grava em ${[THEME_FILE, ...editedFiles(model)].join(", ")} e guarda a versão anterior em .esth-backup (Ctrl+S)`
+                : "Abra o tema pela pasta para poder salvar nela"
+            }
           >
-            ↷ Refazer
-          </button>
-        </div>
-
-        <span className="toolbar-divider" />
-
-        <div className="toolbar-group">
-          <button
-            className="btn"
-            onClick={() => alignSelected("left")}
-            disabled={selectedItems.length < 2}
-            title="Alinha a borda esquerda de todos pela mais à esquerda"
-          >
-            ⇤ Esq.
-          </button>
-          <button
-            className="btn"
-            onClick={() => alignSelected("top")}
-            disabled={selectedItems.length < 2}
-            title="Alinha a borda superior de todos pela mais acima"
-          >
-            ⤒ Topo
-          </button>
-          <button
-            className="btn"
-            onClick={() => alignSelected("centerH")}
-            disabled={selectedItems.length < 2}
-            title="Centraliza todos no mesmo eixo horizontal"
-          >
-            ↔ Centro H
-          </button>
-          <button
-            className="btn"
-            onClick={() => alignSelected("centerV")}
-            disabled={selectedItems.length < 2}
-            title="Centraliza todos no mesmo eixo vertical"
-          >
-            ↕ Centro V
+            Salvar
           </button>
         </div>
       </header>
-
-      {(model.folder || colorSchemes.length > 0) && (
-        <PreviewOptionsBar
-          hasFolder={!!model.folder}
-          schemes={colorSchemes}
-          scheme={selectedScheme}
-          onSchemeChange={setSelectedScheme}
-          full={isFull}
-          onFullChange={(full) => {
-            setFullTheme(full);
-            setSelected([]);
-          }}
-          preview={composed?.preview}
-          onChange={(name, value) => setOptions((prev) => ({ ...prev, [name]: value }))}
-        />
-      )}
 
       <div className="app-body">
         <ElementList
           items={items}
           schema={schema}
-          view={view}
-          onViewChange={(next) => {
-            setView(next);
-            setSelected([]);
-          }}
           selected={selected}
           onSelect={handleSelect}
-          onAdd={addElement}
-          onRemove={deleteSelectedElements}
+          onAdd={() => setDialog("add")}
+          onRemove={askToRemove}
           canRemove={removable.length > 0}
-          removeHint={
-            selectedItems.length > removable.length
-              ? "Só dá para remover o que está apenas em uma <view> direta do theme.xml"
-              : undefined
-          }
         />
         <div className="app-main">
+          <PreviewOptionsBar
+            view={view}
+            onViewChange={(next) => {
+              setView(next);
+              setSelected([]);
+            }}
+            hasFolder={!!model.folder}
+            schemes={colorSchemes}
+            scheme={selectedScheme}
+            onSchemeChange={setSelectedScheme}
+            full={isFull}
+            onFullChange={(full) => {
+              setFullTheme(full);
+              setSelected([]);
+            }}
+            preview={composed?.preview}
+            onChange={(name, value) => setOptions((prev) => ({ ...prev, [name]: value }))}
+          />
+
           {isFull && previewError && (
             <p className="preview-error" role="alert">
               O preview não foi atualizado: {previewError}
@@ -838,6 +853,26 @@ export default function App() {
               />
             ) : null;
           })()}
+          {dialog === "add" && schema && (
+            <AddDialog
+              schema={schema}
+              view={view}
+              taken={takenTypes}
+              destinations={destinations}
+              start={lastDestination}
+              onAdd={addElement}
+              onClose={() => setDialog(null)}
+            />
+          )}
+          {dialog === "remove" && composed && (
+            <RemoveDialog
+              items={removable}
+              preview={composed.preview}
+              view={view}
+              onRemove={removeTargets}
+              onClose={() => setDialog(null)}
+            />
+          )}
           {choosingFolder && (
             <FolderDialog
               start={model.folder}
@@ -873,6 +908,16 @@ export default function App() {
               element={selectedItem?.edited ?? null}
               elementDef={selectedElementDef}
               multiSelectedCount={selectedItems.length}
+              groupActions={
+                <div className="align-grid">
+                  {ALIGNMENTS.map(({ mode, label, icon, title }) => (
+                    <button key={mode} className="btn" title={title} onClick={() => alignSelected(mode)}>
+                      <Icon name={icon} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              }
               lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
               origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}
               resolved={selectedItem?.element.properties}

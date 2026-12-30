@@ -53,6 +53,10 @@ export interface FileEdits {
   edits: Record<string, Record<string, unknown>>;
   // Posição da variável no arquivo -> texto.
   variables?: Record<string, string>;
+  // Posições dos elementos removidos.
+  removed?: number[];
+  // Chave -> elemento novo. `container` é a posição do bloco no arquivo.
+  added?: Record<string, ThemeElement & { container: number; view: ViewName }>;
 }
 
 export interface ThemeModel {

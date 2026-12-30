@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "./Icon";
 
 // O que o editor não mostra do tema importado. O export mantém tudo isso.
 export function WarningsPanel({ warnings }: { warnings: string[] }) {
@@ -15,7 +16,9 @@ export function WarningsPanel({ warnings }: { warnings: string[] }) {
   return (
     <section className="warnings" aria-label="Avisos da importação">
       <button className="warnings-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "▾" : "▸"} ⚠ {warnings.length === 1 ? "1 aviso" : `${warnings.length} avisos`} da importação
+        <Icon name="warning" size={14} />
+        {warnings.length === 1 ? "1 aviso" : `${warnings.length} avisos`} da importação
+        <Icon name="chevron" size={14} />
       </button>
       {open && (
         <>

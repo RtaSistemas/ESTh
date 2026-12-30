@@ -33,9 +33,11 @@ from .xml_input import (
     placed_elements,
     split_names,
     variable_nodes,
+    view_containers,
 )
 
 VIEWS = ("system", "gamelist")
+THEME_FILE = "theme.xml"
 _PRIMARIES = {name for name, definition in ELEMENTS.items() if definition.group == "primary"}
 DEFAULT_SYSTEM = "snes"
 _CAROUSEL_REACH = 5             # sistemas para cada lado do escolhido
@@ -70,7 +72,8 @@ def reference_size(aspect_ratio: str) -> tuple[int, int]:
 class _Document:
     """Um arquivo do tema, com a posição de cada elemento que o editor pode alterar."""
 
-    def __init__(self, content: bytes, is_theme: bool = False):
+    def __init__(self, content: bytes, is_theme: bool = False, ids: list[int | str] | None = None):
+        """*ids*: a chave de cada elemento, quando o conteúdo já tem elementos a mais ou a menos."""
         self.root = parse_root(content)
         if self.root.tag != "theme":
             raise XmlInputError(f"a raiz é <{self.root.tag}>, e não <theme>")
@@ -79,26 +82,32 @@ class _Document:
             placed, variables = placed_elements(self.root, is_theme), variable_nodes(self.root)
         except XmlInputError:       # aparece no preview, mas não pode ser gravado
             self.source, placed, variables = None, [], []
-        self.places = {node: (position, _block(node))
-                       for nodes in (placed, variables) for position, node in enumerate(nodes)}
+        keys = range(len(placed)) if ids is None else ids
+        self.places = {node: (key, _path(node.getparent().getparent()))
+                       for nodes in (zip(keys, placed), enumerate(variables)) for key, node in nodes}
+        # Onde um elemento novo pode ficar.
+        self.containers = {} if self.source is None else {
+            node: position for position, node in enumerate(view_containers(self.root))}
 
 
-def _block(node) -> str:
-    """Os blocos em volta da `<view>` ou de `<variables>`: `variant "list, grid"`."""
-    around = [f'{parent.tag} "{", ".join(split_names(parent.get("name", "")))}"'
-              for parent in node.getparent().iterancestors() if parent.tag != "theme"]
+def _path(container) -> str:
+    """Os blocos em volta de uma `<view>` ou de `<variables>`: `variant "list, grid"`."""
+    around = [f'{node.tag} "{", ".join(split_names(node.get("name", "")))}"'
+              for node in (container, *container.iterancestors()) if node.tag != "theme"]
     return " › ".join(reversed(around))
 
 
 def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
-            files: dict[str, bytes] | None = None) -> dict:
+            files: dict[str, tuple[bytes, list[int | str]]] | None = None,
+            theme_ids: list[int | str] | None = None) -> dict:
     """
     *theme_xml* e *files* (caminho no tema -> conteúdo) entram no lugar dos
     arquivos do disco, para o preview mostrar também o que ainda não foi salvo.
+    Os `ids` de cada um são os de `place_ids`, em serializer.py.
     """
     try:
-        theme = _Document(theme_xml, is_theme=True)
-        edited = {folder / name: _Document(content) for name, content in (files or {}).items()}
+        theme = _Document(theme_xml, is_theme=True, ids=theme_ids)
+        edited = {folder / name: _Document(content, ids=ids) for name, (content, ids) in (files or {}).items()}
     except XmlInputError as exc:
         raise ComposeError(str(exc)) from exc
     notes: list[str] = []
@@ -136,6 +145,8 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
         "views": {view: current.elements(view) for view in VIEWS},
         "systemEntries": entries,
         "files": current.sources(),
+        "destinations": [{"file": THEME_FILE, "container": 0, "block": ""},
+                         *(each for key, each in current.destinations.items() if key != (THEME_FILE, ""))],
         "variables": current.definitions,
         "currentVariables": sorted(current.defined.values()),
         "warnings": notes + list(current.warnings),
@@ -219,6 +230,8 @@ class _Composer:
         self.warnings: dict[str, None] = {}     # sem repetição, em ordem
         self.found: dict[str, dict[tuple[str, str], dict]] = {view: {} for view in VIEWS}
         self.files: list[Path] = [folder / "theme.xml"]
+        # Os blocos que valem para estas opções, sem repetição, na ordem de leitura.
+        self.destinations: dict[tuple[str, str], dict] = {}
         self.edited = edited
         self.documents: list[_Document] = [theme]       # os abertos agora, junto com `files`
         self.read: dict[Path, _Document] = {}
@@ -235,9 +248,9 @@ class _Composer:
         return [self.found[view][key] for key in sorted(self.found[view], key=lambda key: "_".join(key))]
 
     def sources(self) -> dict[str, str]:
-        """O texto dos arquivos com elementos: é a base de uma edição neles."""
+        """O texto dos arquivos que podem ser gravados: é a base de uma edição neles."""
         return {path.relative_to(self.folder).as_posix(): document.source
-                for path, document in self.read.items() if document.places}
+                for path, document in self.read.items() if document.source is not None}
 
     def _warn(self, text: str) -> None:
         file = self.files[-1]
@@ -320,6 +333,15 @@ class _Composer:
             self.files.pop()
 
     def _views(self, parent) -> None:
+        file, position = self._file_name(), self.documents[-1].containers.get(parent)
+        # Um arquivo só de variáveis ou de sons não é lugar de elemento.
+        has_view = any(name in VIEWS for view in parent.findall("view")
+                       for name in split_names(view.get("name", "")))
+        if position is not None and (has_view or parent.tag != "theme"):
+            block = _path(parent)
+            # Dois blocos iguais no mesmo arquivo valem para as mesmas opções: um basta.
+            if has_view or (file, block) not in self.destinations:
+                self.destinations[file, block] = {"file": file, "container": position, "block": block}
         for node in parent.findall("view"):
             for view in split_names(node.get("name", "")):
                 if view in self.found:          # "all" só tem sons
@@ -341,10 +363,8 @@ class _Composer:
         for name in split_names(node.get("name", "")):
             element = self.found[view].setdefault((node.tag, name), {
                 "type": node.tag, "name": name, "properties": {}, "sources": {}, "refs": [], "places": [],
-                "shared": False,
             })
             if ref is None:
-                element["shared"] = True
                 if place is not None and where not in element["places"]:
                     element["places"].append(where)
             elif ref not in element["refs"]:

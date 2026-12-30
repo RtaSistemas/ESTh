@@ -276,7 +276,7 @@ def test_each_property_says_where_it_came_from(opened):
 
     mine = find(result, "mine")
     assert mine["indices"] == [0]
-    assert mine["shared"] is True                       # a variante também o define
+    assert [place["block"] for place in mine["places"]] == ['variant "list"']     # a variante também o define
     assert mine["sources"] == {
         "pos": {"file": "theme.xml", "index": 0, "place": None, "block": ""},
         "fontSize": {"file": "theme.xml", "index": None, "place": 0, "block": 'variant "list"'},
@@ -353,6 +353,13 @@ def test_the_preview_shows_edits_in_other_files(opened):
     assert find(result, "mine")["properties"]["fontSize"] == 0.4
 
 
+def test_an_edited_file_keeps_its_original_text(opened):
+    # É a base das posições: com outro texto, a tela não deixaria mais editar o arquivo.
+    source = preview(opened).json()["files"]["more.xml"]
+    opened["files"] = {"more.xml": {"source": source, "edits": {"0": {"pos": [0.5, 0.5]}}}}
+    assert preview(opened).json()["files"] == {"more.xml": source}
+
+
 def test_an_invalid_value_is_explained(opened):
     opened["views"]["gamelist"][0]["properties"]["fontSize"] = 9
 
@@ -368,3 +375,42 @@ def test_only_fonts_of_the_theme_are_served(theme, opened):
 
     assert get("font.ttf").content == b"font"
     assert [get(path).status_code for path in ("notes.txt", "gone.ttf", "../font.ttf")] == [404] * 3
+
+
+# ── Criar e remover em qualquer parte do tema ────────────────────────────
+
+
+def test_the_places_for_a_new_element(theme):
+    build = theme({
+        "theme.xml": "<include>./colors.xml</include><include>./sounds.xml</include><include>./more.xml</include>"
+                     '<variant name="list"><include>./colors.xml</include></variant>'
+                     '<variant name="list">' + gamelist(text("a")) + "</variant>"
+                     '<variant name="other">' + gamelist(text("b")) + "</variant>",
+        "colors.xml": "<variables><x>1</x></variables>",
+        "sounds.xml": '<view name="all"><sound name="s"/></view>',
+        "more.xml": gamelist(text("c")) + '<aspectRatio name="4:3">' + gamelist(text("d")) + "</aspectRatio>",
+    }, variant="list")
+    # Só o que vale para as opções; dos dois blocos "list", o que já tem uma <view>.
+    assert build["destinations"] == [
+        {"file": "theme.xml", "container": 0, "block": ""},
+        {"file": "more.xml", "container": 0, "block": ""},
+        {"file": "theme.xml", "container": 2, "block": 'variant "list"'},
+    ]
+
+
+def test_new_and_removed_elements_keep_the_places_of_the_others(opened):
+    new = {"view": "gamelist", "type": "text", "properties": {"text": "x"}}
+    opened["files"] = {
+        "more.xml": {
+            "source": preview(opened).json()["files"]["more.xml"], "edits": {}, "removed": [0],
+            "added": {"new1": {**new, "name": "first", "container": 0}},
+        },
+        "theme.xml": {"edits": {}, "added": {"new1": {**new, "name": "second", "container": 1}}},
+    }
+    result = preview(opened, variant="list").json()
+
+    names = [element["name"] for element in result["views"]["gamelist"]]
+    assert "theirs" not in names
+    assert [place["place"] for name in ("first", "second", "mine")
+            for place in find(result, name)["places"]] == ["new1", "new1", 0]
+    assert find(result, "mine")["properties"]["fontSize"] == 0.2
