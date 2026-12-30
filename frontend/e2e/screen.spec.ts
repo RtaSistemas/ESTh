@@ -208,3 +208,33 @@ test("a number that is a variable asks only when the user stops typing", async (
   await expect(page.locator(".folder-status")).toContainText("Saved");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<x>0.055</x>");
 });
+
+test("an edit made while a file is imported does not break the history", async ({ editor }) => {
+  await load(editor, ONE);
+  let release = () => {};
+  const late = new Promise<void>((resolve) => (release = resolve));
+  await editor.page.route(/\/theme\/parse$/, async (route) => {
+    await late;
+    await route.continue();
+  });
+  const other = '<theme><view name="gamelist"><image name="later"><pos>0 0</pos><size>0.1 0.1</size></image></view></theme>';
+  await editor.page.locator("label.file-btn", { hasText: "Import theme.xml" }).locator("input").setInputFiles({ name: "theme.xml", mimeType: "text/xml", buffer: Buffer.from(other) });
+  // Two steps back during the request: the import goes after the step that is on the screen.
+  await editor.row("a").click();
+  await editor.page.keyboard.press("ArrowRight");
+  await editor.page.getByRole("button", { name: "Undo" }).click();
+  await editor.page.getByRole("button", { name: "Undo" }).click();
+  release();
+  await expect(editor.row("later")).toBeVisible();
+  await expect(editor.page.getByRole("button", { name: "Redo" })).toBeDisabled();
+});
+
+test("tells when the browser cannot keep the work", async ({ editor }) => {
+  await editor.page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await load(editor, ONE);
+  await expect(editor.page.getByRole("alert")).toContainText("cannot keep this work");
+});

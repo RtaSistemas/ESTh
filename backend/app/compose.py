@@ -46,6 +46,7 @@ DEFAULT_SYSTEM = "snes"
 _CAROUSEL_REACH = 5             # systems on each side of the chosen one
 _CAROUSEL_SEARCH = 12           # how far to look for a system that the theme draws
 _MAX_DEPTH = 30
+OPTION_BLOCKS = ("variant", "colorScheme", "fontSize", "aspectRatio")
 _REFUSED = "; ES-DE rejects the theme"
 _REFERENCE = re.compile(r"\$\{([^}]*)\}")
 _NUMBER = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)")
@@ -227,10 +228,10 @@ def _entry(system: tuple[str, str, str], composer: "_Composer") -> dict:
 
 
 def refusals(folder: Path, theme_xml: bytes, chosen: dict[str, str], files: dict[str, tuple[bytes, Ids]],
-             kind: str) -> list[str]:
+             kind: str = "") -> list[str]:
     """
-    Why ES-DE would reject the theme with the option *kind* chosen, with each value
-    of the other options, one at a time.
+    Why ES-DE would reject the theme with the chosen options, and with each value of
+    the options other than *kind*, one at a time.
     """
     theme, edited = _documents(folder, theme_xml, files)
     options = _options(folder, [], files)
@@ -244,7 +245,7 @@ def refusals(folder: Path, theme_xml: bytes, chosen: dict[str, str], files: dict
     found = {}
     for choice in choices:
         warnings = _Composer(folder, theme, edited, options, choice, system).run().warnings
-        found |= {warning: None for warning in warnings if warning.endswith(_REFUSED)}
+        found |= {warning.removesuffix(_REFUSED): None for warning in warnings if warning.endswith(_REFUSED)}
     return list(found)
 
 

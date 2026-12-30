@@ -53,12 +53,15 @@ export function loadPersistedProject(): PersistedProject | null {
   }
 }
 
-export function savePersistedProject(project: PersistedProject): void {
+/** False if the browser refused it: localStorage has a size limit. */
+export function savePersistedProject(project: PersistedProject): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+    return true;
   } catch {
-    // Quota exceeded or localStorage not available: the autosave is best
-    // effort, and the error is ignored.
+    // An old project must not come back in place of this one.
+    clearPersistedProject();
+    return false;
   }
 }
 

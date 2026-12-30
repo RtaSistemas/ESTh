@@ -89,7 +89,7 @@ export function layoutText(
 
 let measuring: CanvasRenderingContext2D | null = null;
 
-export function fontOf({ family, size }: Pick<TextStyle, "family" | "size">): string {
+function fontOf({ family, size }: Pick<TextStyle, "family" | "size">): string {
   return `${size}px ${family}`;
 }
 

@@ -174,6 +174,12 @@ def written_files(model: dict) -> tuple[Path, bytes, dict]:
     return folder, serialize_theme(model), others
 
 
+def to_compose(model: dict, options: dict[str, str]) -> tuple:
+    """What `refusals` of compose.py needs."""
+    folder, theme_xml, files = written_files(model)
+    return folder, theme_xml, options, files
+
+
 def _edited_files(folder: Path, model: dict) -> dict[str, tuple[bytes, bytes]]:
     """The includes that the model edits: path -> (original content, new content)."""
     files = {}

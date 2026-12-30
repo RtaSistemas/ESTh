@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { Icon } from "./Icon";
 import { isAsking, isTyping, shortcutOf } from "../keys";
 
-export const GRIDS = [0.01, 0.025, 0.05, 0.1];
+const GRIDS = [0.01, 0.025, 0.05, 0.1];
 
 // More than 200% would make a canvas too large for the memory of the browser.
 const [MIN_ZOOM, MAX_ZOOM] = [0.1, 2];

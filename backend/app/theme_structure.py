@@ -24,7 +24,7 @@ from .theme_folder import (
     read_text,
     revision_of,
     theme_sources,
-    written_files,
+    to_compose,
 )
 from .xml_input import decode_source, encode_source, parse_root, split_names, variable_containers, view_containers
 
@@ -83,8 +83,8 @@ def create_option(model: dict, options: dict[str, str], kind: str, name: str, la
         if _shown(result["model"], after) != _shown(model, {**options, kind: source}):
             raise ChangeError(f'the copy is not the same as "{source}"; the theme did not change')
     else:
-        known = refusals(*_written(model, options), kind)
-        new = [cause for cause in refusals(*_written(result["model"], after), kind) if cause not in known]
+        known = refusals(*to_compose(model, options), kind)
+        new = [cause for cause in refusals(*to_compose(result["model"], after), kind) if cause not in known]
         if new:
             raise ChangeError(f"empty, it would make ES-DE reject the theme. Start with a copy. Cause: {new[0]}")
     return result
@@ -198,11 +198,6 @@ def _with_texts(model: dict, texts: dict[str, str], created: set[str] = frozense
             originals[file] = on_disk
         files[file] = {"source": text, "edits": {}, "revision": revision}
     return {"model": {**model, "files": files}, "originals": originals}
-
-
-def _written(model: dict, options: dict[str, str]) -> tuple:
-    folder, theme_xml, files = written_files(model)
-    return folder, theme_xml, options, files
 
 
 def _shown(model: dict, options: dict[str, str]) -> dict:

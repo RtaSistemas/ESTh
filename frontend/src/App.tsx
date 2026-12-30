@@ -118,6 +118,8 @@ type Answers = Record<string, string | null>;
 
 export default function App() {
   const [schema, setSchema] = useState<Schema | null>(null);
+  // The backend did not answer the first request.
+  const [isWaiting, setIsWaiting] = useState(false);
 
   // Read only once (lazy initializer); the useState calls below start from it
   // and not always from SEED_MODEL.
@@ -127,25 +129,23 @@ export default function App() {
   // change (move, edit a property, add, remove, import) pushes a new snapshot
   // and discards the "future" if the user edits after an undo.
   // The undo history is not stored, only the current snapshot.
-  const [history, setHistory] = useState<ThemeModel[]>([persisted?.model ?? SEED_MODEL]);
-  const [historyIndex, setHistoryIndex] = useState(0);
+  const [{ steps: history, index: historyIndex }, setHistory] = useState({
+    steps: [persisted?.model ?? SEED_MODEL],
+    index: 0,
+  });
   const model = history[historyIndex];
 
-  function applyModelChange(updater: (prev: ThemeModel) => ThemeModel) {
-    setHistory((prevHistory) => {
-      const next = updater(prevHistory[historyIndex]);
-      const truncated = prevHistory.slice(0, historyIndex + 1);
-      return [...truncated, next];
-    });
-    setHistoryIndex((i) => i + 1);
+  /** Another theme, as a new step after the one that is on the screen when it arrives. */
+  function replaceModel(next: ThemeModel) {
+    setHistory(({ steps, index }) => ({ steps: [...steps.slice(0, index + 1), next], index: index + 1 }));
   }
 
   function undo() {
-    setHistoryIndex((i) => Math.max(0, i - 1));
+    setHistory(({ steps, index }) => ({ steps, index: Math.max(0, index - 1) }));
   }
 
   function redo() {
-    setHistoryIndex((i) => Math.min(history.length - 1, i + 1));
+    setHistory(({ steps, index }) => ({ steps, index: Math.min(steps.length - 1, index + 1) }));
   }
 
   const [view, setView] = useState<ViewName>(persisted?.view ?? "gamelist");
@@ -198,6 +198,9 @@ export default function App() {
   const isFull = fullTheme && !!model.folder;
   const { current: composed, error: previewError } = usePreview(model, options, revisions, isFull);
 
+  // False when the browser has no space for the project.
+  const [isKept, setIsKept] = useState(true);
+
   // Restores the assets stored in an earlier session, once, on mount.
   useEffect(() => {
     loadAllAssetFiles().then((files) => {
@@ -215,7 +218,7 @@ export default function App() {
   // that it does not write on each key when you type a number in the Inspector).
   useEffect(() => {
     const save = () =>
-      savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, saved: isSaved });
+      setIsKept(savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, saved: isSaved }));
     const timeout = setTimeout(save, 400);
     // A reload or a closed page before the pause does not lose the last edit.
     window.addEventListener("pagehide", save);
@@ -232,8 +235,7 @@ export default function App() {
     if (!ok) return;
     clearPersistedProject();
     clearAssetFiles();
-    setHistory([SEED_MODEL]);
-    setHistoryIndex(0);
+    setHistory({ steps: [SEED_MODEL], index: 0 });
     setSelected([]);
     setView("gamelist");
     setColorSchemes([]);
@@ -244,14 +246,18 @@ export default function App() {
   }
 
   useEffect(() => {
-    request("/schema")
-      .then((r) => r.json())
-      .then(setSchema)
-      .catch(() => {
-        // Without the backend the editor still works: only import/export and the
-        // checks on the server are off; the local visual edit is not affected.
-        console.warn("Cannot load /schema from the backend. Start the backend on port 8000.");
-      });
+    let retry: ReturnType<typeof setTimeout>;
+    // The backend can start after the page.
+    const load = () =>
+      request("/schema")
+        .then((r) => r.json())
+        .then(setSchema)
+        .catch(() => {
+          setIsWaiting(true);
+          retry = setTimeout(load, 1000);
+        });
+    void load();
+    return () => clearTimeout(retry);
   }, []);
 
   const elements = model.views[view];
@@ -405,8 +411,7 @@ export default function App() {
     const next = cloneModel(past[historyIndex]);
     change(next);
     if (joins) past.pop();
-    setHistory([...past, next]);
-    setHistoryIndex(past.length);
+    setHistory({ steps: [...past, next], index: past.length });
     latest.current = next;
     // `prepare` replaces the history objects, and "saved" is one of them.
     setSavedModel((saved) => past[history.indexOf(saved!)] ?? saved);
@@ -656,7 +661,7 @@ export default function App() {
       const res = await postJson("/folder/open", { path });
       const opened: { model: ThemeModel; revision: string; colorSchemes: ColorSchemeInfo[] } =
         await res.json();
-      applyModelChange(() => opened.model);
+      replaceModel(opened.model);
       setAnswers({});
       setSavedModel(opened.model);
       const folder = opened.model.folder!;
@@ -749,7 +754,7 @@ export default function App() {
   function handleImport(file: File) {
     return attempt("The theme was not imported.", async () => {
       const parsed: ThemeModel = await (await upload("/theme/parse", file)).json();
-      applyModelChange(() => parsed);
+      replaceModel(parsed);
       setSelected([]);
     });
   }
@@ -929,6 +934,17 @@ export default function App() {
             onChange={(name, value) => setOptions((prev) => ({ ...prev, [name]: value }))}
           />
 
+          {!schema && isWaiting && (
+            <p className="preview-error" role="alert">
+              The backend does not respond. Start it; the page then continues without a reload.
+            </p>
+          )}
+          {!isKept && (
+            <p className="preview-error" role="alert">
+              The browser cannot keep this work: a reload of the page loses it. Use{" "}
+              {model.folder ? "Save" : "File › Export theme.xml"}.
+            </p>
+          )}
           {isFull && previewError && (
             <p className="preview-error" role="alert">
               The preview was not updated: {previewError}

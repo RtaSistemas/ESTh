@@ -1,5 +1,7 @@
 """Change the name and the place of an element, without losing anything that the theme says about it."""
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -137,6 +139,40 @@ class TestMove:
     def test_what_cannot_be_done_is_explained(self, model, element, file, container, copy, cause):
         with pytest.raises(ChangeError, match=cause):
             move(model, element, file, container, copy=copy)
+
+    # ES-DE rejects a theme in which a property has no value; the options that are not chosen count too.
+    @pytest.mark.parametrize("blocks, file, container", [
+        ("<colorScheme name='dark'><variables><late>1</late></variables></colorScheme>"
+         "<variant name='list'><variables><late>1</late></variables>PLACE</variant>", "theme.xml", 0),
+        ("<variant name='list'><variables><late>1</late></variables>PLACE</variant>", "parts/more.xml", 0),
+        ("<variant name='list'><variables><late>1</late></variables>PLACE</variant>", "theme.xml", 2),
+        ("<variant name='list'><variables><late>1</late></variables>PLACE</variant>"
+         "<variant name='grid'><aspectRatio name='4:3'>OTHER</aspectRatio></variant>", "theme.xml", 5),
+    ])
+    def test_a_place_where_a_variable_has_no_value_is_refused(self, model, blocks, file, container):
+        text = '<text name="t"><pos>0 0</pos><lineSpacing>${late}</lineSpacing></text>'
+        blocks = blocks.replace("PLACE", view(text)).replace("OTHER", view('<image name="z"/>'))
+        capabilities = CAPABILITIES.replace("</theme", "<aspectRatio>16:9</aspectRatio><aspectRatio>4:3</aspectRatio>"
+                                            "<colorScheme name='dark'/><colorScheme name='light'/></theme")
+        folder = Path(model["folder"])
+        (folder / "capabilities.xml").write_text(capabilities)
+        (folder / "theme.xml").write_text(THEME.replace("</theme>", blocks + "</theme>"))
+        model = open_theme(str(folder))["model"]
+        with pytest.raises(ChangeError, match="lineSpacing.*has no value"):
+            move(model, ("text", "t"), file, container, copy=True)
+
+    def test_a_theme_that_already_has_the_problem_can_still_be_changed(self, model):
+        model["source"] = model["source"].replace("${big}", "${nothing}")
+        assert written(move(model, ("text", "a"), "theme.xml", 0)["model"]).count("${nothing}") == 2
+
+    def test_a_block_for_all_variants_is_examined_with_the_chosen_one(self, model):
+        only_grid = (f"<variant name='grid'><variables><late>1</late></variables>"
+                     f"{view('<text name="t"><lineSpacing>${late}</lineSpacing></text>')}</variant>")
+        model["source"] = model["source"].replace("</theme>", f"{only_grid}<variant name='all'>{view('<clock name="c"/>')}</variant></theme>")
+        # Read with the variant list, ${late} has no value: the cause names the property once.
+        with pytest.raises(ChangeError) as refusal:
+            move(model, ("text", "t"), "theme.xml", 4, copy=True, variant="grid")
+        assert str(refusal.value).count("rejects") == 0 and "lineSpacing" in str(refusal.value)
 
     def test_twice_and_back(self, model):
         moved = move(model, ("image", "i"), "theme.xml", 1)["model"]

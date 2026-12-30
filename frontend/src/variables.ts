@@ -66,7 +66,7 @@ export function chainOf({ raw, uses }: Pick<Source, "raw" | "uses">, variables: 
 }
 
 /** A free text is edited as it is written, with the variable in it. */
-export const isWritten = ({ type, validValues }: PropertyDef) => type === "PATH" || (type === "STRING" && !validValues);
+const isWritten = ({ type, validValues }: PropertyDef) => type === "PATH" || (type === "STRING" && !validValues);
 
 /** The variables that an edit of this property can change. */
 export function linkedVariables(item: Item, property: PropertyDef | undefined, variables: Variable[]): Variable[] {

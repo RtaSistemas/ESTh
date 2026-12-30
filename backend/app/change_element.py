@@ -9,10 +9,10 @@ import posixpath
 import re
 from copy import deepcopy
 
-from .compose import THEME_FILE, VIEWS
+from .compose import OPTION_BLOCKS, THEME_FILE, VIEWS, refusals
 from .schema.es_de_elements import ELEMENTS, PropType
 from .serializer import read_base
-from .theme_folder import compose_model, theme_sources
+from .theme_folder import compose_model, theme_sources, to_compose
 from .xml_input import child_elements, encode_source, parse_root, placed_elements, split_names
 
 _NAME = re.compile(r"""[^\s,<>&"'\x00-\x1f]+""")
@@ -99,6 +99,7 @@ def move_element(model: dict, options: dict[str, str], view: str, element_type: 
     `changed` tells which properties got another value, for example because a
     variable has another value in the new place.
     """
+    original = model
     model = deepcopy(model)
     before = compose_model(model, options)
     definitions = before["definitions"]
@@ -137,9 +138,26 @@ def move_element(model: dict, options: dict[str, str], view: str, element_type: 
             added[f"new{number}"] = {"container": container, "view": each, **element}
 
     after = compose_model(model, options)       # also checks that it can be written
+    # The new place is read earlier, or with other options: a variable may have no value there.
+    there = options | _options_of(before["containers"][destination])
+    if causes := refusals(*to_compose(model, there)):
+        known = {_without_file(cause) for cause in refusals(*to_compose(original, there))}
+        if new := [cause for cause in causes if _without_file(cause) not in known]:
+            raise ChangeError(f"ES-DE would reject the theme with the element in this place. Cause: {new[0]}")
     changed = [prop for each in views for prop in _differences(before, after, each, element_type, name, new_name)]
     return {"model": model, "name": new_name, "active": is_active,
             "changed": sorted(set(changed)) if is_active else []}
+
+
+def _options_of(container) -> dict[str, str]:
+    """The options with which ES-DE reads the block."""
+    around = [container, *container.iterancestors()]
+    names = {node.tag: split_names(node.get("name", "")) for node in around if node.tag in OPTION_BLOCKS}
+    return {tag: found[0] for tag, found in names.items() if found and found[0] != "all"}
+
+
+def _without_file(cause: str) -> str:
+    return cause.partition(": ")[2]
 
 
 def _is_in(destinations: list[dict], destination: tuple[str, int]) -> bool:

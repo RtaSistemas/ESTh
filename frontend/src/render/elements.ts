@@ -42,7 +42,7 @@ export interface Scene {
 export type Drawable = ThemeElement & { icons?: Record<string, string> };
 
 /** Without `size` or a content that gives a size. */
-export const UNKNOWN_SIZE: Pair = [0.2, 0.1];
+const UNKNOWN_SIZE: Pair = [0.2, 0.1];
 
 type Ctx = CanvasRenderingContext2D;
 type Props = Record<string, unknown>;
