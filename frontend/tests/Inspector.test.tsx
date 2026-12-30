@@ -170,3 +170,16 @@ describe("Inspector: remove a value", () => {
     expect(screen.queryByRole("button", { name: /Remove the value/ })).not.toBeInTheDocument();
   });
 });
+
+describe("Inspector: the files of the theme", () => {
+  it("only a path has the button to choose a file, and only with a theme folder", () => {
+    const onChoosePath = vi.fn();
+    const { rerender } = render(
+      <Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChoosePath={onChoosePath} onChange={vi.fn()} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Choose a file/ }));
+    expect(onChoosePath).toHaveBeenCalledWith("path");
+    rerender(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /^Choose a file/ })).not.toBeInTheDocument();
+  });
+});

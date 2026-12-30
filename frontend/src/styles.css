@@ -814,6 +814,17 @@ select option {
 .is-default select:not(:focus) {
   color: var(--text-muted);
 }
+.path-field {
+  display: flex;
+  gap: 4px;
+}
+.path-field input {
+  flex: 1;
+  min-width: 0;
+}
+.path-field .btn {
+  flex-shrink: 0;
+}
 .prop-pair {
   display: flex;
   gap: 6px;
@@ -1249,6 +1260,58 @@ input[type="color"]::-webkit-color-swatch {
 .prop-clear {
   left: 58px;
 }
+
+/* ── Choose a file of the theme ────────────────────────────────────────── */
+.path-dialog {
+  width: min(620px, 92vw);
+}
+.path-dialog .destination-list {
+  height: 340px;
+  max-height: 48vh;
+}
+.path-dialog .search {
+  margin-top: 14px;
+}
+.path-dialog h3 {
+  margin: 8px 8px 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.path-dialog .destination span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.path-thumb {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 56px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+.path-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.path-result {
+  min-height: 40px;
+  margin-top: 10px;
+  color: var(--text-secondary);
+}
+.path-result code {
+  overflow-wrap: anywhere;
+}
+.path-result details {
+  margin-top: 4px;
+}
+.path-result details p {
+  max-height: 72px;
+  overflow-y: auto;
+}
+
 .create-form .form-field {
   grid-template-columns: 68px minmax(0, 1fr);
 }

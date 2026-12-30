@@ -73,6 +73,7 @@ backend/app/
 ├── serializer.py               modelo interno -> theme.xml (confere antes de devolver)
 ├── source_patch.py              altera só o que foi editado no texto original
 ├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
+├── theme_assets.py              imagens, fontes e vídeos que um caminho pode usar (só lê nomes)
 ├── new_theme.py                 arquivos de um tema novo (só o texto; quem grava é theme_folder.py)
 ├── change_element.py            nome de um elemento (tema inteiro) e lugar dele (mover, copiar)
 ├── theme_structure.py           opção nova (variante, cores, tela, fonte) e arquivo novo
@@ -108,6 +109,8 @@ frontend/src/
 ├── components/RenameDialog.tsx nome novo
 ├── components/MoveDialog.tsx   mover ou copiar para outro lugar do tema
 ├── components/UseVariableDialog.tsx  ligar uma propriedade a uma variável
+├── components/PathDialog.tsx   escolher um arquivo do tema para um caminho
+├── paths.ts                     caminho a partir do arquivo que o usa, e modelos prontos
 ├── components/CreateDialog.tsx  variante, outra opção ou arquivo novo
 ├── components/NewVariableForm.tsx  nome, valor e alcance de uma variável nova
 ├── components/RemoveDialog.tsx de que lugares remover, e o que sai junto
@@ -142,7 +145,7 @@ frontend/src/
   que foram editados ou criados aqui.** Sempre nesta ordem: conferir se o disco mudou em algum
   (409), copiar as versões atuais para `.esth-backup/`, gravar ao lado e trocar
   com `os.replace`; se um falhar, os anteriores voltam. Caminho vindo de fora
-  passa por `_folder`/`_inside`.
+  passa por `theme_path`/`_inside`.
 - **Tema novo é simples de propósito**: um lugar para cada elemento e cada cor, sem
   arte de terceiros, em pasta que não existia (`create_theme`). Não acrescente
   variantes nem repetições a ele (`tests/test_new_theme.py`).
@@ -187,6 +190,9 @@ frontend/src/
   `variable_containers` (não é a mesma lista de `view_containers`).
 - **Um texto com `${...}` vale para qualquer tipo de propriedade** no modelo
   (`is_reference`, em values.py). O painel e o canvas recebem o valor final.
+- **Caminho no XML começa sempre com `./`**, também para subir: `./../a.png`. Com
+  `../a.png` ou `a.png` o ES-DE não acha o arquivo e, num `<include>`, recusa o tema
+  (conferido no ES-DE 3.5.0). Ele parte da pasta do arquivo que contém o valor.
 - **Uma sequência de teclas é um passo só do Desfazer**: `apply` recebe uma `key`
   e junta mudanças seguidas com a mesma. Nunca junta com o passo que está salvo.
 - **Campo que edita o tema é `DraftInput`**: um número vazio ou incompleto não

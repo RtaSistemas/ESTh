@@ -26,6 +26,8 @@ interface InspectorProps {
   onForgetVariable?: (name: string) => void;
   /** Absent when only theme.xml is on the screen. */
   onUseVariable?: (propName: string) => void;
+  /** Absent when the theme is not in a folder. */
+  onChoosePath?: (propName: string) => void;
   onChange: (propName: string, value: unknown) => void;
 }
 
@@ -45,6 +47,7 @@ export function Inspector({
   variable,
   onForgetVariable,
   onUseVariable,
+  onChoosePath,
   onChange,
 }: InspectorProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(closedSections);
@@ -192,16 +195,34 @@ export function Inspector({
     }
 
     // PATH, free STRING and other types: simple text input
+    const input = (
+      <DraftInput
+        className="text-input"
+        type="text"
+        value={(value as string) ?? ""}
+        allowEmpty
+        onCommit={(text) => onChange(propDef.name, text)}
+      />
+    );
     return (
       <div className="prop-row">
         <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
-        <DraftInput
-          className="text-input"
-          type="text"
-          value={(value as string) ?? ""}
-          allowEmpty
-          onCommit={(text) => onChange(propDef.name, text)}
-        />
+        {propDef.type === "PATH" && onChoosePath ? (
+          <div className="path-field">
+            {input}
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label={`Choose a file for ${propDef.name}`}
+              title="Choose from the files of the theme"
+              onClick={() => onChoosePath(propDef.name)}
+            >
+              <Icon name="folder" size={14} />
+            </button>
+          </div>
+        ) : (
+          input
+        )}
       </div>
     );
   }

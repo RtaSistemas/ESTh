@@ -5,7 +5,7 @@ import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { alsoRemoved, composedItems, editTarget, fileItems, lockReason, isMain, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
+import { alsoRemoved, composedItems, editTarget, fileItems, fileOf, lockReason, isMain, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
@@ -23,6 +23,7 @@ import { ElementList } from "./components/ElementList";
 import { Menu } from "./components/Menu";
 import { Viewport } from "./components/Viewport";
 import { isAsking, isTyping, shortcutOf } from "./keys";
+import { PathDialog } from "./components/PathDialog";
 import { UseVariableDialog } from "./components/UseVariableDialog";
 import type { NewVariable, Scope } from "./components/NewVariableForm";
 import { VariableDialog } from "./components/VariableDialog";
@@ -175,6 +176,8 @@ export default function App() {
   const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | null>(null);
   // The property that will use a variable; empty to only create one.
   const [linking, setLinking] = useState<string | null>(null);
+  // The property for which the user chooses a file.
+  const [choosingPath, setChoosingPath] = useState<string | null>(null);
   const [lastDestination, setLastDestination] = useState<Destination | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [namingTheme, setNamingTheme] = useState(false);
@@ -1055,6 +1058,24 @@ export default function App() {
               />
             );
           })()}
+          {choosingPath !== null && model.folder && selectedItem && (() => {
+            const definition = selectedElementDef?.properties.find(({ name }) => name === choosingPath);
+            return definition?.asset ? (
+              <PathDialog
+                folder={model.folder}
+                property={choosingPath}
+                kind={definition.asset}
+                file={fileOf(selectedItem, choosingPath)}
+                current={toText(selectedItem.edited.properties[choosingPath])}
+                system={isFull ? composed?.preview.selected.system : undefined}
+                onChoose={(path) => {
+                  setChoosingPath(null);
+                  edit([{ id: selectedItem.id, property: choosingPath, value: path }]);
+                }}
+                onClose={() => setChoosingPath(null)}
+              />
+            ) : null;
+          })()}
           {dialog === "remove" && composed && (
             <RemoveDialog
               items={removable}
@@ -1122,6 +1143,7 @@ export default function App() {
               }}
               onForgetVariable={(name) => setAnswers(({ [name]: _forgotten, ...rest }) => rest)}
               onUseVariable={isFull ? setLinking : undefined}
+              onChoosePath={model.folder ? setChoosingPath : undefined}
               onChange={updateProperty}
             />
           )}

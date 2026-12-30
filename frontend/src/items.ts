@@ -110,6 +110,9 @@ function sourceOf(item: Item, property: string): Source | null {
   return item.place;
 }
 
+/** The file in which the value is, or will be: a path with `./` starts at its folder. */
+export const fileOf = (item: Item, property: string): string => sourceOf(item, property)?.file ?? THEME_FILE;
+
 /** What an edit changes; null while this is not known. */
 export function editTarget(item: Item, property: string): Target | null {
   const source = sourceOf(item, property);

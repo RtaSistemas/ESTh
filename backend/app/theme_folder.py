@@ -27,6 +27,9 @@ BACKUP_FOLDER = ".esth-backup"
 NEW_FILE = ""       # `revision` of a file that is not on the disk yet
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc"}
+VIDEO_SUFFIXES = {".mp4", ".m4v", ".mkv", ".webm", ".avi", ".mov"}
+# The files that a property can use, by `asset` of the schema.
+ASSET_SUFFIXES = {"image": IMAGE_SUFFIXES, "font": FONT_SUFFIXES, "video": VIDEO_SUFFIXES}
 # A name that is a folder in Linux, macOS and Windows.
 _FOLDER_NAME = re.compile(r"""(?!\.|(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$))[^<>:"/\\|?*\x00-\x1f]{0,99}[^<>:"/\\|?*\x00-\x1f. ]""",
                           re.IGNORECASE)
@@ -45,7 +48,7 @@ class FileChangedError(FolderError):
 
 def list_folders(path: str | None) -> dict:
     """Subfolders of *path* (or of the themes of ES-DE, or of the home folder), for the folder chooser."""
-    folder = _folder(path) if path else _start()
+    folder = theme_path(path) if path else _start()
     try:
         names = sorted((entry.name for entry in os.scandir(folder)
                         if not entry.name.startswith(".") and _is_dir(entry)), key=str.casefold)
@@ -88,7 +91,7 @@ def _has_theme(folder: Path) -> bool:
         return False
 
 
-def _folder(path: str) -> Path:
+def theme_path(path: str) -> Path:
     try:
         folder = Path(path).expanduser()
         if not folder.is_absolute():
@@ -116,7 +119,7 @@ def _inside(folder: Path, relative: str) -> Path:
 
 
 def open_theme(path: str) -> dict:
-    folder = _folder(path)
+    folder = theme_path(path)
     content = _read(_theme_file(folder))
     model = parse_theme_xml(content)
     model["folder"] = str(folder)
@@ -132,7 +135,7 @@ def find_font(path: str, relative: str) -> Path:
 
 
 def _asset(path: str, relative: str, suffixes: set[str], what: str) -> Path:
-    file = _inside(_folder(path), relative)
+    file = _inside(theme_path(path), relative)
     if file.suffix.lower() not in suffixes or not file.is_file():
         raise FolderError(f"{what} does not exist: {relative}")
     return file
@@ -175,7 +178,7 @@ def compose_model(model: dict, chosen: dict[str, str]) -> dict:
 
 def written_files(model: dict) -> tuple[Path, bytes, dict]:
     """The folder, the theme.xml and the edited includes as they will be written, for `compose`."""
-    folder = _folder(model.get("folder") or "")
+    folder = theme_path(model.get("folder") or "")
     files = model.get("files") or {}
     others = {_relative(folder, name): (content, None if name == CAPABILITIES_FILE else
                                         place_ids(files[name]["source"], files[name], is_theme=False))
@@ -238,7 +241,7 @@ def _theme_file(folder: Path, name: str = THEME_FILE) -> Path:
 
 def read_text(model: dict, name: str) -> str | None:
     """The text of an XML file of the folder on the disk; None if it does not exist."""
-    target = _inside(_folder(model.get("folder") or ""), name)
+    target = _inside(theme_path(model.get("folder") or ""), name)
     if not target.exists():
         return None
     try:
@@ -252,7 +255,7 @@ def theme_sources(model: dict) -> dict[str, str]:
     The original text of each XML file of the folder that is part of a theme, also
     of those not used by the chosen options. What is already in the model comes from it.
     """
-    folder = _folder(model.get("folder") or "")
+    folder = theme_path(model.get("folder") or "")
     found = {}
     for path in sorted(folder.rglob("*.xml")):
         name = path.relative_to(folder)
@@ -302,7 +305,7 @@ def save_theme(model: dict, revisions: dict[str, str], force: bool = False) -> d
     in the model. If the disk has another version, nothing is written, unless
     *force* is set.
     """
-    folder = _folder(model.get("folder") or "")
+    folder = theme_path(model.get("folder") or "")
     results = {THEME_FILE: serialize_theme(model)}
     expected = {THEME_FILE: revisions.get(THEME_FILE, "")}
     for name, (original, content) in _edited_files(folder, model).items():
@@ -353,7 +356,7 @@ def save_theme(model: dict, revisions: dict[str, str], force: bool = False) -> d
 
 def create_theme(parent: str, name: str, layout: str) -> dict:
     """Makes the folder of a new theme in *parent*, and opens it. Never writes in a folder that exists."""
-    place, name = _folder(parent), name.strip()
+    place, name = theme_path(parent), name.strip()
     if not _FOLDER_NAME.fullmatch(name):
         raise FolderError("write a name that can be the name of a folder, without / \\ : * ? \" < > |")
     if _has_theme(place):

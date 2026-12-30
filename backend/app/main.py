@@ -28,8 +28,9 @@ from .change_element import ChangeError, move_element, rename_element
 from .compose import ComposeError
 from .new_variable import create_variable, use_variable
 from .parser import ThemeParseError, parse_theme_xml
-from .schema.es_de_elements import ELEMENTS, REFERENCE_RESOLUTION
+from .schema.es_de_elements import ELEMENTS, REFERENCE_RESOLUTION, PropType
 from .serializer import ThemeSerializeError, serialize_theme
+from .theme_assets import list_assets
 from .theme_folder import (
     FileChangedError,
     FolderError,
@@ -98,6 +99,7 @@ def get_schema():
                         "maxValue": p.max_value,
                         "validValues": p.valid_values,
                         "onlyWhen": p.only_when,
+                        "asset": p.asset if p.type == PropType.PATH else None,
                     }
                     for p in el.properties
                 ],
@@ -302,6 +304,14 @@ def save_folder(request: SaveRequest):
     except FileChangedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except (FolderError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/folder/assets")
+def get_assets(folder: str, kind: Literal["image", "font", "video"]):
+    try:
+        return list_assets(folder, kind)
+    except FolderError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 

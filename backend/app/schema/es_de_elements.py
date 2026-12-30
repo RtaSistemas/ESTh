@@ -61,6 +61,7 @@ class PropertyDef:
     max_value: float | None = None
     valid_values: tuple[str, ...] | None = None  # for a STRING with a closed set of values
     only_when: str | None = None  # note about a condition (example: "type == horizontalWheel")
+    asset: str = "image"        # for a PATH, the files that it takes: "image", "font" or "video"
 
 
 @dataclass(frozen=True)
@@ -115,7 +116,7 @@ SCOPE = _choice("scope", "shared", "shared", "view", "menu", "none")
 # Groups that repeat with the same names, ranges and defaults in THEMES.md.
 OPACITY = _fraction("opacity", 1.0)
 VISIBLE = PropertyDef("visible", PropType.BOOLEAN, default=True)
-FONT_PATH = PropertyDef("fontPath", PropType.PATH, default=None)
+FONT_PATH = PropertyDef("fontPath", PropType.PATH, default=None, asset="font")
 LETTER_CASE = _choice("letterCase", "none", "none", "uppercase", "lowercase", "capitalize")
 LINE_SPACING = _fraction("lineSpacing", 1.5, 0.5, 3.0)
 SATURATION = _fraction("saturation", 1.0)
@@ -381,12 +382,12 @@ VIDEO = ElementDef(
     instances_per_view="multiple",
     default_z_index=30,
     properties=_transform_props(size_min=0.0, size_max=2.0) + (
-        PropertyDef("path", PropType.PATH, default=None),
+        PropertyDef("path", PropType.PATH, default=None, asset="video"),
         PropertyDef("defaultImage", PropType.PATH, default=None),
         PropertyDef("audio", PropType.BOOLEAN, default=True),
         PropertyDef("imageCornerRadius", PropType.FLOAT, default=0.0, min_value=0.0, max_value=0.5),
         *_image_box_props(0.0, 2.0),
-        PropertyDef("default", PropType.PATH, default=None),
+        PropertyDef("default", PropType.PATH, default=None, asset="video"),
         PropertyDef("imageType", PropType.STRING, default=None),
         SATURATION,
         *ROTATION_PROPS,
@@ -527,7 +528,7 @@ HELPSYSTEM = ElementDef(
         PropertyDef("posDimmed", PropType.NORMALIZED_PAIR, default=None),
         PropertyDef("originDimmed", PropType.NORMALIZED_PAIR, default=None,
                     min_value=0.0, max_value=1.0),
-        PropertyDef("fontPath", PropType.PATH, default=None),
+        PropertyDef("fontPath", PropType.PATH, default=None, asset="font"),
         PropertyDef("fontSize", PropType.FLOAT, default=0.035, min_value=0.001, max_value=1.5),
         PropertyDef("entrySpacing", PropType.FLOAT, default=0.00833, min_value=0.0, max_value=0.04),
         PropertyDef("iconTextSpacing", PropType.FLOAT, default=0.00416, min_value=0.0, max_value=0.04),
@@ -561,7 +562,7 @@ CLOCK = ElementDef(
         PropertyDef("size", PropType.NORMALIZED_PAIR, default=None),
         PropertyDef("origin", PropType.NORMALIZED_PAIR, default=(0.0, 0.0),
                     min_value=0.0, max_value=1.0),
-        PropertyDef("fontPath", PropType.PATH, default=None),
+        PropertyDef("fontPath", PropType.PATH, default=None, asset="font"),
         PropertyDef("fontSize", PropType.FLOAT, default=0.035, min_value=0.001, max_value=1.5),
         PropertyDef("horizontalAlignment", PropType.STRING, default="left",
                     valid_values=("left", "center", "right")),

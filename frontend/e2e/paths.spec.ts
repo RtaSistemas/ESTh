@@ -1,0 +1,79 @@
+// Choosing a file of the theme, without typing a path.
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { BLUE, RED, type Editor, expect, png, test } from "./editor";
+
+async function openTheme(editor: Editor, files: Record<string, string | Buffer>) {
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(editor.folder, name)), { recursive: true });
+    writeFileSync(join(editor.folder, name), content);
+  }
+  const { page } = editor;
+  await page.getByRole("button", { name: "Open theme folder" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Folder path").fill(editor.folder);
+  await dialog.getByRole("button", { name: "Go", exact: true }).click();
+  await dialog.getByRole("button", { name: "Open this theme" }).click();
+  await expect(dialog).toBeHidden();
+}
+const image = '<image name="art"><pos>0 0</pos><size>1 1</size></image>';
+const choose = (editor: Editor) => editor.page.getByRole("button", { name: "Choose a file for path" }).click();
+
+test("one path for the images of all systems, in a file of another folder", async ({ editor }) => {
+  const { page } = editor;
+  await openTheme(editor, {
+    "theme.xml": "<theme><include>./parts/system.xml</include></theme>",
+    "parts/system.xml": `<theme><view name="system">${image}</view></theme>`,
+    "images/art/snes.png": png(RED),
+    "images/art/gb.png": png(BLUE),
+    "images/one.png": png(BLUE),
+  });
+  await editor.showView("system");
+  await editor.row("art").click();
+  await choose(editor);
+  const dialog = page.getByRole("dialog", { name: "Choose an image for path" });
+  await expect(dialog.getByText("2 systems have this file")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Use" })).toBeDisabled();
+
+  await dialog.getByLabel("Search the files").fill("one");
+  await expect(dialog.getByRole("radio")).toHaveCount(1);
+  await dialog.getByLabel("Search the files").fill("");
+  await dialog.getByText("images/art/${system.theme}.png").click();
+  await expect(dialog.locator("summary")).toContainText("systems do not have this file");
+  await dialog.getByRole("button", { name: "Use" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(editor.property("path")).toHaveValue("./../images/art/${system.theme}.png");
+  await editor.expectPixel(0.5, 0.5, RED);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".folder-status")).toContainText("Saved");
+  expect(readFileSync(join(editor.folder, "parts/system.xml"), "utf8")).toContain(
+    "<path>./../images/art/${system.theme}.png</path>"
+  );
+
+  // It opens with the current value, and one Undo gives the previous one back.
+  await choose(editor);
+  await expect(dialog.getByRole("radio", { checked: true })).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await editor.undo.click();
+  await expect(editor.property("path")).toHaveValue("");
+});
+
+test("a theme without images gets ready paths, which operate when the files arrive", async ({ editor }) => {
+  const { page } = editor;
+  await openTheme(editor, { "theme.xml": `<theme><view name="system">${image}</view></theme>` });
+  await editor.showView("system");
+  await editor.row("art").click();
+  await choose(editor);
+  const dialog = page.getByRole("dialog", { name: "Choose an image for path" });
+  await dialog.getByText("A background for each system").click();
+  await expect(dialog).toContainText("images/art/snes.jpg");
+  await dialog.getByRole("button", { name: "Use" }).click();
+  await expect(editor.property("path")).toHaveValue("./images/art/${system.theme}.jpg");
+
+  mkdirSync(join(editor.folder, "images/art"), { recursive: true });
+  writeFileSync(join(editor.folder, "images/art/snes.jpg"), png(BLUE));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await editor.expectPixel(0.5, 0.5, BLUE);
+});

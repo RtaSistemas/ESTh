@@ -11,6 +11,8 @@ export type PropType =
   | "FLOAT"
   | "STRING";
 
+export type AssetKind = "image" | "font" | "video";
+
 export interface PropertyDef {
   name: string;
   type: PropType;
@@ -19,6 +21,8 @@ export interface PropertyDef {
   maxValue: number | null;
   validValues: string[] | null;
   onlyWhen: string | null;
+  /** The files that a PATH takes. */
+  asset?: AssetKind | null;
 }
 
 export interface ElementDef {
