@@ -147,6 +147,9 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
         "files": current.sources(),
         "destinations": [{"file": THEME_FILE, "container": 0, "block": ""},
                          *(each for key, each in current.destinations.items() if key != (THEME_FILE, ""))],
+        "otherDestinations": current.other_destinations(),
+        "definitions": current.nodes,
+        "containers": current.containers(),
         "variables": current.definitions,
         "currentVariables": sorted(current.defined.values()),
         "warnings": notes + list(current.warnings),
@@ -230,6 +233,8 @@ class _Composer:
         self.warnings: dict[str, None] = {}     # sem repetição, em ordem
         self.found: dict[str, dict[tuple[str, str], dict]] = {view: {} for view in VIEWS}
         self.files: list[Path] = [folder / "theme.xml"]
+        # (view, tipo, nome) -> onde está cada definição, na ordem de leitura.
+        self.nodes: dict[tuple[str, str, str], list[tuple[dict, object]]] = {}
         # Os blocos que valem para estas opções, sem repetição, na ordem de leitura.
         self.destinations: dict[tuple[str, str], dict] = {}
         self.edited = edited
@@ -251,6 +256,20 @@ class _Composer:
         """O texto dos arquivos que podem ser gravados: é a base de uma edição neles."""
         return {path.relative_to(self.folder).as_posix(): document.source
                 for path, document in self.read.items() if document.source is not None}
+
+    def other_destinations(self) -> list[dict]:
+        """Os blocos dos arquivos lidos que não valem para estas opções, como os de outra variante."""
+        found = {}
+        for (name, position), node in self.containers().items():
+            key = (name, _path(node))
+            if node.tag != "theme" and key not in self.destinations:
+                found[key] = {"file": name, "container": position, "block": key[1]}
+        return list(found.values())
+
+    def containers(self) -> dict[tuple[str, int], object]:
+        documents = [(self.folder / THEME_FILE, self.documents[0]), *self.read.items()]
+        return {(file.relative_to(self.folder).as_posix(), position): node
+                for file, document in documents for node, position in document.containers.items()}
 
     def _warn(self, text: str) -> None:
         file = self.files[-1]
@@ -369,6 +388,7 @@ class _Composer:
                     element["places"].append(where)
             elif ref not in element["refs"]:
                 element["refs"].append(ref)
+            self.nodes.setdefault((view, node.tag, name), []).append((where, node))
             self._properties(element, element_def, node, where)
 
     def _properties(self, element: dict, element_def, node, place: dict) -> None:

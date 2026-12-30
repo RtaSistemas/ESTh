@@ -14,6 +14,8 @@ import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
 import { AddDialog } from "./components/AddDialog";
 import { Icon } from "./components/Icon";
+import { MoveDialog } from "./components/MoveDialog";
+import { RenameDialog } from "./components/RenameDialog";
 import { RemoveDialog } from "./components/RemoveDialog";
 import { ElementList } from "./components/ElementList";
 import { Menu } from "./components/Menu";
@@ -167,7 +169,7 @@ export default function App() {
   const [answers, setAnswers] = useState<Answers>({});
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
   const [tab, setTab] = useState<"element" | "variables">("element");
-  const [dialog, setDialog] = useState<"add" | "remove" | null>(null);
+  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | null>(null);
   const [lastDestination, setLastDestination] = useState<Destination | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -375,13 +377,18 @@ export default function App() {
   }
 
   /** Outro passo do Desfazer, com mudanças em *changed*; com *joins*, no lugar do último. */
-  function commit(changed: string[], change: (next: ThemeModel) => void, joins = false) {
+  function commit(
+    changed: string[],
+    change: (next: ThemeModel) => void,
+    joins = false,
+    sources: Record<string, string> = composed?.preview.files ?? {}
+  ) {
     // O texto original de cada arquivo entra em todos os passos do histórico.
     const files = new Set(changed);
     const prepare = (step: ThemeModel) =>
       [...files].reduce((prepared, name) => {
         const saved = revisionKey(model.folder!, name) in revisions;
-        return withFile(prepared, model.folder!, name, composed?.preview.files?.[name] ?? "", saved);
+        return withFile(prepared, model.folder!, name, sources[name] ?? "", saved);
       }, step);
     const past = history.slice(0, historyIndex + 1).map(prepare);
     const next = cloneModel(past[historyIndex]);
@@ -478,6 +485,59 @@ export default function App() {
     setSelected([isFull ? `${type} ${name}` : String(elements.length)]);
   }
 
+  /** Uma mudança que o backend fez no modelo, talvez em arquivos que não estão na tela. */
+  function commitModel(changed: ThemeModel) {
+    const files = changed.files ?? {};
+    const sources = Object.fromEntries(Object.entries(files).map(([name, { source }]) => [name, source ?? ""]));
+    commit(
+      Object.keys(files),
+      (next) => {
+        next.views = changed.views;
+        next.files = { ...next.files, ...files };
+      },
+      false,
+      sources
+    );
+    setDialog(null);
+  }
+
+  async function renameSelected(newName: string): Promise<string | null> {
+    const { type, name } = selectedItem!.edited;
+    try {
+      const response = await postJson("/element/rename", { model: outgoing(model, revisions), type, name, newName });
+      commitModel((await response.json()).model);
+      if (isFull) setSelected([`${type} ${newName}`]);
+      return null;
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
+  async function prepareMove(destination: Destination, copyIt: boolean) {
+    const { type, name } = selectedItem!.edited;
+    const { file, container } = destination;
+    const response = await postJson("/element/move", {
+      model: outgoing(model, revisions),
+      options,
+      view,
+      type,
+      name,
+      file,
+      container,
+      copyIt,
+    });
+    const result: { model: ThemeModel; name: string; active: boolean; changed: string[] } = await response.json();
+    return {
+      changed: result.changed,
+      apply: () => {
+        commitModel(result.model);
+        setSelected(result.active || copyIt ? [`${type} ${result.active ? result.name : name}`] : []);
+      },
+    };
+  }
+
+  // No modo do arquivo, `name="a, b"` é um item só, com dois nomes.
+  const canRename = !!selectedItem && !/[,\s]/.test(selectedItem.edited.name);
   const removable = selectedItems.filter(({ homes }) => homes.length > 0);
 
   function askToRemove() {
@@ -673,6 +733,7 @@ export default function App() {
     if (isTyping(event)) return;
     if (shortcut === "escape") return setSelected([]);
     if (!selectedItems.length) return;
+    if (shortcut === "f2" && canRename) return run(() => setDialog("rename"));
     if (shortcut === "delete" || shortcut === "backspace") return run(askToRemove);
     const direction = ARROWS[shortcut.replace("shift+", "")];
     if (direction) run(() => nudge(direction[0] * step, direction[1] * step));
@@ -864,6 +925,18 @@ export default function App() {
               onClose={() => setDialog(null)}
             />
           )}
+          {dialog === "rename" && selectedItem && (
+            <RenameDialog name={selectedItem.edited.name} onRename={renameSelected} onClose={() => setDialog(null)} />
+          )}
+          {dialog === "move" && selectedItem && composed && (
+            <MoveDialog
+              name={selectedItem.edited.name}
+              destinations={destinations}
+              others={composed.preview.otherDestinations ?? []}
+              onPrepare={prepareMove}
+              onClose={() => setDialog(null)}
+            />
+          )}
           {dialog === "remove" && composed && (
             <RemoveDialog
               items={removable}
@@ -908,6 +981,8 @@ export default function App() {
               element={selectedItem?.edited ?? null}
               elementDef={selectedElementDef}
               multiSelectedCount={selectedItems.length}
+              onRename={canRename ? () => setDialog("rename") : undefined}
+              onMove={isFull ? () => setDialog("move") : undefined}
               groupActions={
                 <div className="align-grid">
                   {ALIGNMENTS.map(({ mode, label, icon, title }) => (

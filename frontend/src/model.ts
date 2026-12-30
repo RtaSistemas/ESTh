@@ -20,8 +20,8 @@ function cloneFile({ source, ...rest }: FileEdits): FileEdits {
   return source === undefined ? copy : { ...copy, source };
 }
 
-const isEdited = ({ edits, variables = {}, removed = [], added = {} }: FileEdits) =>
-  [...Object.values(edits), variables, removed, added].some((values) => Object.keys(values).length > 0);
+const isEdited = ({ edits, variables = {}, names = {}, removed = [], added = {} }: FileEdits) =>
+  [...Object.values(edits), variables, names, removed, added].some((values) => Object.keys(values).length > 0);
 
 /** As propriedades que o modelo muda em um elemento de um arquivo. */
 export function fileProperties(model: ThemeModel, file: string, place: number | string): Record<string, unknown> {

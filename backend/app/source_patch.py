@@ -6,6 +6,7 @@ bytes de cada elemento e troca apenas esses trechos. Comentários, espaços,
 `<include>`, `<variant>` e tudo o que o editor não conhece ficam como estão.
 """
 
+import re
 from dataclasses import dataclass, field
 from xml.parsers import expat
 from xml.sax.saxutils import escape, quoteattr
@@ -14,6 +15,10 @@ from .xml_input import split_names
 
 Edit = tuple[int, int, bytes]          # início, fim, texto novo
 Changes = dict[str, str | None]        # propriedade -> texto novo; None = remover
+Child = tuple[str, str, dict[str, str]]  # propriedade, texto, atributos
+NAME = "@name"                         # a chave de Changes para o atributo `name`
+
+_ATTRIBUTE = re.compile(rb"""([^\s=<"']+)\s*=\s*("[^"]*"|'[^']*')""")
 
 
 @dataclass
@@ -155,6 +160,9 @@ class SourcePatcher:
     def _changes(self, node: Node, changes: Changes) -> list[Edit]:
         edits, added = [], []
         for prop, text in changes.items():
+            if prop == NAME:
+                edits.append(self._name(node, text or ""))
+                continue
             existing = [child for child in node.children if child.tag == prop]
             if text is None:
                 edits += [self._removal(child) for child in existing]
@@ -166,14 +174,20 @@ class SourcePatcher:
             edits.append(self._insertion(node, added))
         return edits
 
+    def _name(self, node: Node, name: str) -> Edit:
+        for match in _ATTRIBUTE.finditer(self._data, node.start, node.open_end):
+            if match[1] == b"name":
+                return (*match.span(2), quoteattr(name).encode())
+        raise ValueError(f"<{node.tag}> não tem o atributo name")
+
     # ── Elementos novos ──────────────────────────────────────────────────
 
     def remove(self, ref: int) -> None:
         self._edits.append(self._removal(self._nodes[ref]))
 
-    def add(self, added: dict[str, list[tuple[str, str, Changes]]], ref: int = 0) -> None:
+    def add(self, added: dict[str, list[tuple[str, str, list[Child]]]], ref: int = 0) -> None:
         """
-        *added*: view -> (tipo, nome, propriedades) dos elementos novos do bloco *ref*.
+        *added*: view -> (tipo, nome, filhos) dos elementos novos do bloco *ref*.
 
         Vão para o último bloco que é só dessa view, ou para um bloco novo. Os
         blocos novos entram juntos: duas edições no mesmo ponto se sobrepõem.
@@ -196,12 +210,12 @@ class SourcePatcher:
 
     # ── Texto e espaços ──────────────────────────────────────────────────
 
-    def _property(self, prop: str, text: str) -> bytes:
-        return f"<{prop}>{escape(text)}</{prop}>".encode()
+    def _property(self, prop: str, text: str, attributes: dict[str, str] | None = None) -> bytes:
+        inside = "".join(f" {name}={quoteattr(value)}" for name, value in (attributes or {}).items())
+        return f"<{prop}{inside}>{escape(text)}</{prop}>".encode()
 
-    def _element(self, tag: str, name: str, properties: Changes, indent: bytes) -> bytes:
-        lines = [indent + self._unit + self._property(prop, text)
-                 for prop, text in properties.items() if text is not None]
+    def _element(self, tag: str, name: str, children: list[Child], indent: bytes) -> bytes:
+        lines = [indent + self._unit + self._property(*child) for child in children]
         opening = f"<{tag} name={quoteattr(name)}>".encode()
         return self._newline.join([opening, *lines, indent + f"</{tag}>".encode()])
 

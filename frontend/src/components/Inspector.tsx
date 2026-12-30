@@ -11,6 +11,9 @@ interface InspectorProps {
   // vez de propriedades (editar várias de tipos possivelmente diferentes
   // ao mesmo tempo não é o escopo — use os botões de alinhar na toolbar).
   multiSelectedCount?: number;
+  onRename?: () => void;
+  /** Ausente quando só o theme.xml está na tela. */
+  onMove?: () => void;
   /** O que dá para fazer com o conjunto. */
   groupActions?: ReactNode;
   // Por que uma propriedade não pode ser editada; undefined quando pode.
@@ -33,6 +36,8 @@ export function Inspector({
   elementDef,
   multiSelectedCount,
   groupActions,
+  onRename,
+  onMove,
   lockReason,
   origin,
   resolved,
@@ -272,6 +277,21 @@ export function Inspector({
             {element.type}
           </span>
           <p className="inspector-name">{element.name}</p>
+          {onRename && (
+            <button className="btn btn-icon" aria-label="Mudar o nome" title="Mudar o nome (F2)" onClick={onRename}>
+              <Icon name="edit" />
+            </button>
+          )}
+          {onMove && (
+            <button
+              className="btn btn-icon"
+              aria-label="Mover ou copiar"
+              title="Mover ou copiar para outro lugar do tema"
+              onClick={onMove}
+            >
+              <Icon name="move" />
+            </button>
+          )}
         </div>
         {mainPlace && <p className="prop-origin" title={mainPlace}>
             {mainPlace}

@@ -20,7 +20,7 @@ from .capabilities import CapabilitiesParseError, parse_capabilities
 from .compose import THEME_FILE, compose
 from .parser import parse_theme_xml
 from .serializer import ThemeSerializeError, place_ids, serialize_file, serialize_theme
-from .xml_input import encode_source
+from .xml_input import XmlInputError, decode_source, encode_source, parse_root
 
 BACKUP_FOLDER = ".esth-backup"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
@@ -137,6 +137,13 @@ def preview_theme(model: dict, chosen: dict[str, str]) -> dict:
     (`index`) ou, nos outros lugares do tema, o arquivo e a posição nele
     (`place`, a chave das edições em `model["files"]`).
     """
+    result = compose_model(model, chosen)
+    del result["definitions"], result["containers"], result["indexOf"]
+    return result
+
+
+def compose_model(model: dict, chosen: dict[str, str]) -> dict:
+    """`preview_theme`, mais o que só change_element.py usa: os nós do XML e `indexOf`, por view."""
     folder = _folder(model.get("folder") or "")
     theme_xml = serialize_theme(model)
     files = model.get("files") or {}
@@ -147,9 +154,10 @@ def preview_theme(model: dict, chosen: dict[str, str]) -> dict:
     # As posições são as do texto original: é ele que uma próxima edição usa.
     result["files"] |= {_relative(folder, name): file["source"] for name, file in files.items()
                         if _relative(folder, name) in result["files"]}
+    result["indexOf"] = {}
     written = parse_theme_xml(theme_xml)
     for view, elements in result["views"].items():
-        index_of = _match(written["views"][view], model["views"].get(view, []))
+        index_of = result["indexOf"][view] = _match(written["views"][view], model["views"].get(view, []))
         for element in elements:
             element["indices"] = [index_of[ref] for ref in element.pop("refs")]
             for source in element["sources"].values():
@@ -189,6 +197,27 @@ def _theme_file(folder: Path, name: str = THEME_FILE) -> Path:
     if not target.is_file():
         raise FolderError(f"a pasta não tem um arquivo {name}: {folder}")
     return target
+
+
+def theme_sources(model: dict) -> dict[str, str]:
+    """
+    O texto original de cada XML da pasta que é parte de um tema, também dos
+    que não valem para as opções escolhidas. O que já está no modelo vem dele.
+    """
+    folder = _folder(model.get("folder") or "")
+    found = {}
+    for path in sorted(folder.rglob("*.xml")):
+        name = path.relative_to(folder)
+        if any(part.startswith(".") for part in name.parts) or not path.resolve().is_relative_to(folder):
+            continue
+        try:
+            content = _read(path)
+            if parse_root(content).tag == "theme":
+                found[path.resolve().relative_to(folder).as_posix()] = decode_source(content)
+        except XmlInputError:
+            continue                        # o preview já avisa
+    known = {name: file["source"] for name, file in (model.get("files") or {}).items() if "source" in file}
+    return {**found, **known, THEME_FILE: model.get("source") or found.get(THEME_FILE, "<theme/>")}
 
 
 def _color_schemes(folder: Path, model: dict) -> list[dict]:

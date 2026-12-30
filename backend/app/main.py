@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .capabilities import CapabilitiesParseError, parse_capabilities
+from .change_element import ChangeError, move_element, rename_element
 from .compose import ComposeError
 from .parser import ThemeParseError, parse_theme_xml
 from .schema.es_de_elements import ELEMENTS, REFERENCE_RESOLUTION
@@ -152,6 +153,41 @@ class SaveRequest(BaseModel):
     model: dict
     revisions: dict[str, str] = {}      # caminho no tema -> versão
     force: bool = False
+
+
+class RenameRequest(BaseModel):
+    model: dict
+    type: str
+    name: str
+    newName: str
+
+
+class MoveRequest(BaseModel):
+    model: dict
+    options: dict[str, str] = {}
+    view: str
+    type: str
+    name: str
+    file: str
+    container: int
+    copyIt: bool = False
+
+
+@app.post("/element/rename")
+def rename(request: RenameRequest):
+    try:
+        return rename_element(request.model, request.type, request.name, request.newName)
+    except (ChangeError, FolderError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/element/move")
+def move(request: MoveRequest):
+    try:
+        return move_element(request.model, request.options, request.view, request.type, request.name,
+                            (request.file, request.container), request.copyIt)
+    except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/folders")

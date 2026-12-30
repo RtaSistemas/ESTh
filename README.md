@@ -326,6 +326,17 @@ from a different place, the text is below that property. Put the pointer on the
 property to read more. Read
 [Where a change goes](#where-a-change-goes) before you edit these values.
 
+The two buttons near the name change the element itself:
+
+- **Mudar o nome** (Change the name) changes the name in all the theme. This
+  includes the variants and the files that you do not see now, because ES-DE uses
+  the type and the name to join the definitions of an element. The change can
+  edit many files. If two elements have the same `zIndex`, ES-DE draws them in the
+  sequence of their type and name, so a new name can change which one is in front.
+- **Mover ou copiar** (Move or copy) changes the place in the theme that contains
+  the element. It does not change its position on the screen. Read
+  [Move or copy an element](#move-or-copy-an-element).
+
 If you select two or more elements, the Inspector shows buttons to align them:
 
 | Button | Function |
@@ -338,6 +349,7 @@ If you select two or more elements, the Inspector shows buttons to align them:
 | Keys | Function |
 |---|---|
 | Arrow keys | Move the selected elements by 1 pixel of the ES-DE screen. With `Shift`, 10 pixels. |
+| `F2` | Changes the name of the selected element. |
 | `Delete` or `Backspace` | Removes the selected elements. |
 | `Esc` | Selects nothing. |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo. |
@@ -487,6 +499,25 @@ flowchart TD
 > element moves in all of them. Look at the text below the property, and use the
 > lists above to examine the result with other options.
 
+### Move or copy an element
+
+For example, a clock is only in the variant `list`, and you want it in all the
+variants. Select the clock, click **Mover ou copiar**, and select the primary
+part of the theme.
+
+- **Mover** (Move) collects all the definitions that the element has with the
+  options that you see, and writes one definition in the new place. Definitions
+  in other variants stay where they are.
+- **Copiar** (Copy) makes a second element with a new name, such as `clock2`. The
+  first one does not change.
+- The window also shows the variants and aspect ratios that you do not see now.
+  To see the element there, change the option above the canvas.
+
+ESTh keeps the variables, and it corrects the paths of images and fonts for the
+new file. It does not move comments that are in the element. If a property gets a
+different value in the new place, for example because a variable has a different
+value there, ESTh tells you before it makes the change.
+
 ### Values that are variables
 
 A theme can write `${mainColor}` in place of a color. The value of `mainColor` is
@@ -597,9 +628,8 @@ counters. A gray box shows where the image or the video of a game goes. The
 real image can have a different shape.
 
 **New files and blocks.** You can add an element to a file or a block that
-exists. You cannot make a new variant, a new aspect ratio or a new file, and you
-cannot move an element from one place to a different one. You also cannot change
-the name of an element or the custom icons of a theme.
+exists. You cannot make a new variant, a new aspect ratio or a new file. You also
+cannot change the custom icons of a theme.
 
 **Variables.** You can change the value of a variable. You cannot add, remove or
 rename a variable or a color scheme. The **Variáveis** tab shows only the
@@ -774,7 +804,7 @@ in `views`: the included files, and the blocks of `theme.xml`. For each file, it
 has the original text (`source`), the new values (`edits`), by the position of
 the element in the file, and the new variables (`variables`), by their position.
 It also has the positions of the elements that you removed (`removed`) and the new
-elements (`added`). All positions are those of the original text.
+elements (`added`), and the changed names (`names`). All positions are those of the original text.
 
 `warnings` contains one message for each item that the preview does not show.
 The panel below the canvas shows them. You can also call the API:
@@ -794,6 +824,8 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /folder/open` | JSON with `path` | The model, the `revision` of the file and the color schemes |
 | `POST /folder/save` | JSON with `model`, `revisions` (one for each file) and `force` | The new `revisions` and the paths of the backups |
 | `POST /folder/preview` | JSON with `model` and `options` | The full theme: the elements, the file of each property, and the available options |
+| `POST /element/rename` | JSON with `model`, `type`, `name` and `newName` | The changed model, and the number of changes in each file |
+| `POST /element/move` | JSON with `model`, `options`, `view`, `type`, `name`, `file`, `container` and `copyIt` | The changed model, the name of the element, and the properties that got a different value |
 | `GET /folder/image?folder=&path=` | The theme folder and the path in the theme | The image |
 | `GET /folder/font?folder=&path=` | The theme folder and the path in the theme | The font |
 | `POST /capabilities/parse` | `capabilities.xml` in the form field `file` | The list of color schemes |
@@ -813,6 +845,7 @@ backend/
 │   ├── parser.py                  theme.xml to internal model
 │   ├── serializer.py              internal model to theme.xml
 │   ├── source_patch.py            changes in the original text
+│   ├── change_element.py          name of an element, and its place in the theme
 │   ├── theme_folder.py            opens and saves the files of the theme
 │   ├── values.py                  reads, examines and writes values
 │   ├── xml_input.py               opens XML files safely
@@ -838,6 +871,9 @@ frontend/
 │   ├── components/Menu.tsx        Arquivo menu
 │   ├── components/Icon.tsx        symbols of the buttons and types
 │   ├── components/AddDialog.tsx   type and place of a new element
+│   ├── components/DestinationList.tsx     places of the theme, to select one
+│   ├── components/RenameDialog.tsx    new name of an element
+│   ├── components/MoveDialog.tsx  move or copy an element
 │   ├── components/RemoveDialog.tsx    places to remove an element from
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/FolderDialog.tsx    selection of the theme folder

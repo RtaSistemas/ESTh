@@ -59,6 +59,8 @@ export interface Preview {
   files?: Record<string, string>;
   /** Os blocos que valem para as opções escolhidas. */
   destinations?: Destination[];
+  /** Os outros blocos dos mesmos arquivos, como os de outra variante. */
+  otherDestinations?: Destination[];
   /** Todas as definições de variáveis lidas, e a que vale no fim para cada nome. */
   variables?: VariableDefinition[];
   currentVariables?: number[];

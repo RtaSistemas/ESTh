@@ -41,6 +41,9 @@ export interface ThemeElement {
   // Posição no arquivo importado; ausente em elemento criado no editor.
   // O backend usa para achar o trecho a alterar — nunca mudar nem copiar.
   ref?: number;
+  // Só em um elemento movido ou copiado: [propriedade, texto, atributos] como
+  // estavam no tema. O export usa o texto onde a propriedade não mudou.
+  base?: Array<[string, string, Record<string, string>]>;
 }
 
 export type ViewName = "system" | "gamelist";
@@ -53,6 +56,8 @@ export interface FileEdits {
   edits: Record<string, Record<string, unknown>>;
   // Posição da variável no arquivo -> texto.
   variables?: Record<string, string>;
+  // Posição do elemento -> nome novo.
+  names?: Record<string, string>;
   // Posições dos elementos removidos.
   removed?: number[];
   // Chave -> elemento novo. `container` é a posição do bloco no arquivo.

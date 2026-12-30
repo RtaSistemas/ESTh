@@ -341,3 +341,63 @@ test("remover diz os lugares e o que mais sai junto", async ({ editor }) => {
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).not.toContain("<image");
   expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).toBe(files["parts/more.xml"]);
 });
+
+test("muda o nome no tema inteiro, também na variante que não está na tela", async ({ editor }) => {
+  const folder = await open(editor);
+  const { page } = editor;
+  const dialog = page.getByRole("dialog");
+  const read = (name: string) => readFileSync(join(folder, name), "utf8");
+  const save = async () => {
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.locator(".save-state")).toHaveText("Salvo");
+  };
+  await editor.row("theirs").click();
+  await page.getByRole("button", { name: "Mudar o nome" }).click();
+  await dialog.getByLabel("Nome novo").fill("mine");
+  await dialog.getByRole("button", { name: "Mudar o nome" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("já tem um <image>");
+  await dialog.getByLabel("Nome novo").fill("photo");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".inspector-name")).toHaveText("photo");
+  await save();
+  expect(read("theme.xml")).toBe(THEME.replace("theirs", "photo"));
+  expect(read("parts/more.xml")).toBe(FILES["parts/more.xml"].replace("theirs", "photo"));
+
+  await editor.undo.click();
+  await save();
+  expect(read("theme.xml")).toBe(THEME);
+  expect(read("parts/more.xml")).toBe(FILES["parts/more.xml"]);
+});
+
+test("move para o theme.xml e copia para outra variante", async ({ editor }) => {
+  const folder = await open(editor);
+  const { page } = editor;
+  const dialog = page.getByRole("dialog");
+  await editor.row("theirs").click();
+  await page.getByRole("button", { name: "Mover ou copiar" }).click();
+  await expect(dialog.getByRole("button", { name: "Mover", exact: true })).toBeDisabled();
+  await dialog.getByRole("radio", { name: "Parte principal do tema" }).check();
+  await dialog.getByRole("button", { name: "Mover", exact: true }).click();
+  await expect(editor.row("theirs")).toContainText("theme.xml");
+  await editor.expectPixel(0.6, 0.6, BLUE); // o caminho da imagem foi ajustado
+  // Continua editável antes de salvar.
+  await editor.drag([0.6, 0.6], [0.6, 0.2]);
+  await editor.expectPixel(0.6, 0.2, BLUE);
+
+  await page.getByRole("button", { name: "Mover ou copiar" }).click();
+  await dialog.getByRole("radio", { name: 'variant "right"' }).check();
+  await expect(dialog.locator(".dialog-warning")).toContainText("não vale para as opções");
+  await dialog.getByRole("button", { name: "Copiar", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor.row("theirs2")).toHaveCount(0);
+  await page.getByLabel("Variante").selectOption("right");
+  await expect(editor.row("theirs2")).toContainText('variant "right"');
+
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.locator(".save-state")).toHaveText("Salvo");
+  expect(readFileSync(join(folder, "parts/more.xml"), "utf8")).not.toContain("<image");
+  const theme = readFileSync(join(folder, "theme.xml"), "utf8");
+  expect(theme).toContain("<path>./blue.png</path>");
+  expect(theme).toMatch(/<variant name="right">.*<image name="theirs2">.*<\/variant>/s);
+  expect(editor.dialogs).toEqual([]);
+});

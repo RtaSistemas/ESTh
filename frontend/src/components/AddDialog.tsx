@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isMain, type Destination } from "../items";
 import type { Schema, ViewName } from "../schema/types";
+import { DestinationList, destinationKey } from "./DestinationList";
 import { TypeIcon } from "./Icon";
 
 interface AddDialogProps {
@@ -16,14 +17,12 @@ interface AddDialogProps {
   onClose: () => void;
 }
 
-const keyOf = ({ file, container }: Destination) => `${container} ${file}`;
-
 /** Que elemento criar, e em que lugar do tema. */
 export function AddDialog({ schema, view, taken, destinations, start, onAdd, onClose }: AddDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
-  const [chosen, setChosen] = useState(start && keyOf(start));
-  const destination = destinations.find((each) => keyOf(each) === chosen) ?? destinations.find(isMain) ?? null;
+  const [chosen, setChosen] = useState(start && destinationKey(start));
+  const destination = destinations.find((each) => destinationKey(each) === chosen) ?? destinations.find(isMain) ?? null;
 
   return (
     <dialog ref={dialog} className="dialog add-dialog" aria-labelledby="add-title" onClose={onClose}>
@@ -31,22 +30,11 @@ export function AddDialog({ schema, view, taken, destinations, start, onAdd, onC
       {destinations.length > 1 && (
         <fieldset className="destinations">
           <legend>Onde gravar: o elemento só aparece quando o ES-DE usa o trecho</legend>
-          <div className="destination-list">
-            {destinations.map((each) => (
-              <label key={keyOf(each)} className="destination">
-                <input
-                  type="radio"
-                  name="destination"
-                  checked={each === destination}
-                  onChange={() => setChosen(keyOf(each))}
-                />
-                <span>
-                  <strong>{isMain(each) ? "Parte principal do tema" : each.block || each.file}</strong>
-                  <small>{isMain(each) ? "theme.xml, vale com todas as opções" : each.block && each.file}</small>
-                </span>
-              </label>
-            ))}
-          </div>
+          <DestinationList
+            destinations={destinations}
+            chosen={destination}
+            onChoose={(each) => setChosen(destinationKey(each))}
+          />
         </fieldset>
       )}
       <p className="type-title">Tipo</p>

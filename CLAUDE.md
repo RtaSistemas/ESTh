@@ -66,6 +66,7 @@ backend/app/
 ├── serializer.py               modelo interno -> theme.xml (confere antes de devolver)
 ├── source_patch.py              altera só o que foi editado no texto original
 ├── theme_folder.py              pasta do tema: abrir, imagens, gravar com cópia de segurança
+├── change_element.py            nome de um elemento (tema inteiro) e lugar dele (mover, copiar)
 ├── values.py                    ler/conferir/escrever valores (faixa e enum do schema)
 ├── xml_input.py                 única entrada de XML (recusa DOCTYPE, codificação sem perda)
 ├── geometry.py                  conversão normalizado (0..1) <-> pixel
@@ -93,6 +94,9 @@ frontend/src/
 ├── components/Menu.tsx         menu Arquivo
 ├── components/Icon.tsx         ícones SVG (nunca emoji ou letra no lugar de ícone)
 ├── components/AddDialog.tsx    tipo e destino de um elemento novo
+├── components/DestinationList.tsx  lista de lugares do tema
+├── components/RenameDialog.tsx nome novo
+├── components/MoveDialog.tsx   mover ou copiar para outro lugar do tema
 ├── components/RemoveDialog.tsx de que lugares remover, e o que sai junto
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
@@ -138,6 +142,13 @@ frontend/src/
   (`added`, com o bloco em `view_containers`) ou remover (`removed`): `place_ids`
   traduz as do resultado. Por isso o preview devolve o `source` original de um
   arquivo editado, e não o texto novo (senão a tela o bloqueia).
+- **Renomear vale para o tema inteiro** (todos os XML da pasta, `names` em
+  `files`): o ES-DE junta definições por tipo e nome, e trocar só as da tela
+  dividiria o elemento em outra variante.
+- **Elemento movido ou copiado leva `base`**, o texto original dos filhos, também
+  o que o schema não conhece. `properties` diz o que mudou depois
+  (`_new_children`, em serializer.py). Quem move compara o antes e o depois e
+  avisa o que mudou de valor.
 - **Um valor que é `${variavel}` nunca vira um valor fixo sem perguntar**: isso o
   desligaria dos esquemas de cores. A edição da variável vai para `files`, pela
   posição em `variable_nodes`.
@@ -222,7 +233,7 @@ frontend/src/
 ## Escopo atual (não incluído ainda)
 
 Ver README.md, seção "Limits", para a lista completa: criar
-variantes, blocos ou arquivos, mudar o nome de um elemento, criar variáveis ou esquemas de cores, `<language>`, `animation`, `gameselector` e
+variantes, blocos ou arquivos, criar variáveis ou esquemas de cores, `<language>`, `animation`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.
