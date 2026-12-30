@@ -40,7 +40,7 @@ def model(tmp_path):
              ".esth-backup/theme-1.xml": THEME, "i/f.svg": "<svg/>"}
     for name, content in files.items():
         (tmp_path / name).parent.mkdir(exist_ok=True)
-        (tmp_path / name).write_text(content)
+        (tmp_path / name).write_bytes(content.encode())      # no Windows, write_text troca as linhas
     return open_theme(str(tmp_path))["model"]
 
 
