@@ -328,6 +328,20 @@ def test_a_value_that_is_written_in_another_way_keeps_its_text(theme):
     assert find(result, "j")["sources"]["path"]["raw"] == "../pic.png"
 
 
+def test_each_value_says_which_definition_of_a_variable_it_used(theme):
+    result = theme({"theme.xml": "<variables><a>1</a><b>${a}</b></variables><include>./more.xml</include>"
+                    '<colorScheme name="light"><variables><a>2</a></variables></colorScheme>'
+                    + gamelist(text("t", text="${a}${b}${system.name}")),
+                    "more.xml": gamelist(text("m", text="${b}"))})
+
+    found = [(v["name"], v["value"], v["raw"], v["uses"], v["place"], v["block"]) for v in result["variables"]]
+    assert found == [("a", "1", "1", [], 0, ""), ("b", "1", "${a}", [0], 1, ""),
+                     ("a", "2", "2", [], 2, 'colorScheme "light"')]
+    assert result["currentVariables"] == [1, 2]
+    assert find(result, "t")["sources"]["text"]["uses"] == [2, 1]
+    assert find(result, "m")["sources"]["text"]["uses"] == [1]
+
+
 def test_the_preview_shows_edits_in_other_files(opened):
     source = preview(opened).json()["files"]["more.xml"]
     opened["files"] = {"more.xml": {"source": source, "edits": {"0": {"pos": [0.9, 0.9]}}},

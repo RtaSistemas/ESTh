@@ -4,7 +4,8 @@ Serializer: modelo interno -> theme.xml (ES-DE).
 - Tema importado (o modelo tem `source`): altera só o que foi editado no
   texto original (source_patch.py) e confere o resultado antes de devolver.
 - Tema criado no editor: gera o XML inteiro, indentado.
-- Outro arquivo do tema (`serialize_file`): só recebe valores de propriedades.
+- Outro arquivo do tema (`serialize_file`): só recebe valores de propriedades e de
+  variáveis.
 
 Um valor inválido impede a gravação e a mensagem diz qual é.
 """
@@ -17,7 +18,7 @@ from .parser import ThemeParseError, parse_theme_xml
 from .schema.es_de_elements import ELEMENTS
 from .source_patch import SourcePatcher
 from .values import InvalidValueError, format_value, is_empty, parse_value, value_problem
-from .xml_input import XmlInputError, child_elements, encode_source, parse_root, placed_elements
+from .xml_input import XmlInputError, child_elements, encode_source, parse_root, placed_elements, variable_nodes
 
 _BOM = "\ufeff"
 
@@ -28,6 +29,8 @@ class ThemeSerializeError(Exception):
 
 # Posição em `placed_elements` -> propriedade -> valor. Vem de JSON: a posição é texto.
 PlacedEdits = dict[str, dict[str, object]]
+# Posição em `variable_nodes` -> texto.
+VariableEdits = dict[str, str]
 
 
 def serialize_theme(model: dict) -> bytes:
@@ -50,8 +53,8 @@ def _check_structure(model: dict) -> None:
                 raise ThemeSerializeError(f"tipo de elemento desconhecido: {element.get('type')!r}")
 
 
-def serialize_file(source: str, edits: PlacedEdits) -> bytes:
-    """O conteúdo de um include com as propriedades de *edits* alteradas."""
+def serialize_file(source: str, edits: PlacedEdits, variables: VariableEdits | None = None) -> bytes:
+    """O conteúdo de um include com as propriedades de *edits* e as *variables* alteradas."""
     try:
         source_bytes = encode_source(source)
         root = parse_root(source_bytes)
@@ -60,14 +63,39 @@ def serialize_file(source: str, edits: PlacedEdits) -> bytes:
     if root.tag != "theme":
         raise ThemeSerializeError(f"a raiz é <{root.tag}>, e não <theme>")
     changes = _placed_changes(root, edits, is_theme=False)
-    if not changes:
+    new_variables = _variable_changes(root, variables)
+    if not changes and not new_variables:
         return source_bytes
     bom, patcher = _patcher(source)
+    _patch_places(patcher, changes, new_variables)
+    result = encode_source(bom + patcher.text())
+    _verify_placed(root, changes, new_variables, result, is_theme=False)
+    return result
+
+
+def _patch_places(patcher: SourcePatcher, changes: dict[int, dict[str, str | None]],
+                  variables: dict[int, str]) -> None:
     for ref, texts in changes.items():
         patcher.set(ref, texts)
-    result = encode_source(bom + patcher.text())
-    _verify_placed(root, changes, result, is_theme=False)
-    return result
+    for ref, text in variables.items():
+        patcher.set_text(ref, text)
+
+
+def _variable_changes(root, edits: VariableEdits | None) -> dict[int, str]:
+    """`ref` da variável -> texto novo, só das que mudam."""
+    if not edits:
+        return {}
+    nodes = {str(position): node for position, node in enumerate(variable_nodes(root))}
+    refs = {node: ref for ref, node in enumerate(root.iter("*"))}
+    changes = {}
+    for position, text in edits.items():
+        if (node := nodes.get(position)) is None or not isinstance(text, str):
+            raise ThemeSerializeError(f"a edição da variável {position} não corresponde ao arquivo")
+        if is_empty(text):
+            raise ThemeSerializeError(f"a variável {node.tag} não pode ficar sem valor")
+        if text.strip() != (node.text or "").strip():
+            changes[refs[node]] = text.strip()
+    return changes
 
 
 def _patcher(source: str) -> tuple[str, SourcePatcher]:
@@ -110,7 +138,8 @@ def _is_written(value, text: str | None, definition) -> bool:
         return False
 
 
-def _verify_placed(root, changes: dict[int, dict[str, str | None]], result: bytes, is_theme: bool) -> None:
+def _verify_placed(root, changes: dict[int, dict[str, str | None]], variables: dict[int, str],
+                   result: bytes, is_theme: bool) -> None:
     """Relê o resultado: os valores novos estão lá e nenhum outro mudou."""
     refs = {node: ref for ref, node in enumerate(root.iter("*"))}
 
@@ -120,11 +149,14 @@ def _verify_placed(root, changes: dict[int, dict[str, str | None]], result: byte
         return node.tag, node.get("name"), [child for child in children if child[0] not in edited], last
 
     try:
-        after = placed_elements(parse_root(result), is_theme)
+        new_root = parse_root(result)
     except XmlInputError as exc:
         raise ThemeSerializeError(f"a gravação foi cancelada: {exc}") from exc
-    before = placed_elements(root, is_theme)
-    same = len(before) == len(after)
+    expected_variables = [(node.tag, variables.get(refs[node], (node.text or "").strip()))
+                          for node in variable_nodes(root)]
+    found_variables = [(node.tag, (node.text or "").strip()) for node in variable_nodes(new_root)]
+    before, after = placed_elements(root, is_theme), placed_elements(new_root, is_theme)
+    same = len(before) == len(after) and expected_variables == found_variables
     for old, new in zip(before, after):
         edited = changes.get(refs[old], {})
         expected = content(old, edited)[:3]
@@ -207,25 +239,21 @@ def _patch_source(model: dict) -> bytes:
             states[view_name, ref] = _changes(original, element)
 
     root = parse_root(source_bytes)
-    placed = _placed_changes(root, _theme_edits(model), is_theme=True)
+    theme_file = (model.get("files") or {}).get("theme.xml") or {}
+    placed = _placed_changes(root, theme_file.get("edits") or {}, is_theme=True)
+    variables = _variable_changes(root, theme_file.get("variables"))
 
-    if not added and not placed and not any(state is None or state for state in states.values()):
+    if not added and not placed and not variables and not any(state is None or state for state in states.values()):
         return source_bytes
 
     bom, patcher = _patcher(model["source"])
     patcher.update(states)
     patcher.add(added)
-    for ref, texts in placed.items():
-        patcher.set(ref, texts)
+    _patch_places(patcher, placed, variables)
     result = encode_source(bom + patcher.text())
     _verify(model, result)
-    _verify_placed(root, placed, result, is_theme=True)
+    _verify_placed(root, placed, variables, result, is_theme=True)
     return result
-
-
-def _theme_edits(model: dict) -> PlacedEdits:
-    """Edições nos blocos do próprio theme.xml (`<variant>`, `<aspectRatio>`)."""
-    return ((model.get("files") or {}).get("theme.xml") or {}).get("edits") or {}
 
 
 def _changes(original: dict, element: dict) -> dict[str, str | None]:

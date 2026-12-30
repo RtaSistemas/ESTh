@@ -52,6 +52,11 @@ def placed_elements(root, is_theme: bool) -> list:
             and not (is_theme and view.getparent() is root)]
 
 
+def variable_nodes(root) -> list:
+    """As variáveis do arquivo, de todos os blocos. A posição identifica cada uma nas edições."""
+    return [node for block in root.iter("variables") for node in child_elements(block)]
+
+
 def _encoding_of(head: str) -> str:
     declared = _DECLARED_ENCODING.match(head.removeprefix(_BOM))
     return declared[1] if declared else "utf-8"

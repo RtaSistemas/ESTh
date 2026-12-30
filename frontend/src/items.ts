@@ -5,6 +5,7 @@
 import { THEME_FILE } from "./model";
 import { resolveVariable } from "./schema/types";
 import type { Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
+import { chainOf, fromText, locationOf, variablesOf, type VariableDefinition } from "./variables";
 import type { Drawable, SystemEntry } from "./render/elements";
 
 export interface Source {
@@ -17,10 +18,12 @@ export interface Source {
   block?: string;
   /** O que está escrito, quando não é igual ao valor final. */
   raw?: string;
+  /** As definições de variáveis que ele usa, em `Preview.variables`. */
+  uses?: number[];
 }
 
 /** Onde uma edição é gravada: no modelo, ou em um lugar de um arquivo. */
-export type Target = { index: number } | { file: string; place: number };
+export type Target = { index: number } | { file: string; place: number } | { file: string; variable: number };
 
 export interface ComposedElement extends Drawable {
   sources: Record<string, Source>;
@@ -40,6 +43,9 @@ export interface Preview {
   systemEntries: SystemEntry[];
   /** Texto dos includes que têm elementos. */
   files?: Record<string, string>;
+  /** Todas as definições de variáveis lidas, e a que vale no fim para cada nome. */
+  variables?: VariableDefinition[];
+  currentVariables?: number[];
   warnings: string[];
 }
 
@@ -97,13 +103,13 @@ export interface Origin {
 export function originOf(item: Item, property: string): Origin | undefined {
   const source = sourceOf(item, property);
   if (!source || source.index !== null || source.place == null) return undefined;
-  const { file, block, raw } = source;
-  const label = block ? `${file} › ${block}` : file;
+  const { raw } = source;
+  const label = locationOf(source);
   const detail = [
     `${item.sources[property] ? "Está" : "Vai ser gravado"} em ${label}.`,
     "A mudança vale para tudo o que usa este trecho, como outros sistemas ou variantes.",
   ];
-  if (raw?.includes("${")) detail.push(`No arquivo: ${raw}. Um valor novo troca a variável.`);
+  if (raw?.includes("${")) detail.push(`No arquivo: ${raw}.`);
   return { label, detail: detail.join(" ") };
 }
 
@@ -160,6 +166,7 @@ export function composedItems(
   // `name="a, b"` no arquivo são dois elementos: tirar um tiraria os dois.
   const uses = new Map<number, number>();
   for (const { indices } of preview.views[view]) for (const index of indices) uses.set(index, (uses.get(index) ?? 0) + 1);
+  const variables = variablesOf(preview, base, model);
   return preview.views[view].map((composed) => {
     const { sources: found, indices, places = [], shared, ...drawable } = composed;
     const sources = Object.fromEntries(Object.entries(found).map(([name, source]) => [name, place(source)]));
@@ -168,6 +175,16 @@ export function composedItems(
     for (const [name, source] of Object.entries(found)) {
       const isText = typeof composed.properties[name] === "string";
       if (source.index === null && source.raw !== undefined && isText) raw[name] = source.raw;
+    }
+    // Uma variável editada depois do preview muda todos os valores que a usam.
+    for (const definition of schema.elements[composed.type]?.properties ?? []) {
+      const { name } = definition;
+      const [variable] = sources[name] ? chainOf(sources[name], variables) : [];
+      if (!variable?.changed) continue;
+      const value = fromText(variable.value, definition);
+      if (value === undefined) continue;
+      properties[name] = value;
+      if (typeof value !== "string") raw[name] = value;
     }
     const show = (name: string, value: unknown) => {
       raw[name] = value;
@@ -192,9 +209,13 @@ export function composedItems(
           if (source && source.index !== index) continue;
           const changed = !same(value, base.views[view][index].properties[name]);
           if (!source && !changed) continue;
-          sources[name] = { file: THEME_FILE, index };
-          if (changed) show(name, value);
-          else raw[name] = value;
+          if (changed) {
+            sources[name] = { file: THEME_FILE, index };
+            show(name, value);
+          } else if (typeof value === "string") {
+            // Um número que é variável o parser não lê: fica o valor final.
+            raw[name] = value;
+          }
         }
       }
     }

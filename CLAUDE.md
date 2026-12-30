@@ -78,6 +78,7 @@ backend/app/
 frontend/src/
 ├── schema/types.ts             tipos espelhando o schema do backend (sincronia manual)
 ├── items.ts                     o que o canvas mostra e o que dá para editar (origem de cada valor)
+├── variables.ts                 variáveis: origem, cadeia (`${a}` -> `${b}`), usos
 ├── usePreview.ts                pede o tema completo ao backend a cada mudança
 ├── render/elements.ts           desenho e tamanho de cada tipo, com as contas do C++ do ES-DE
 ├── render/text.ts               linhas e posição do texto
@@ -89,6 +90,8 @@ frontend/src/
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
 ├── components/FolderDialog.tsx  escolha da pasta do tema
+├── components/VariablesPanel.tsx  aba com as variáveis das opções escolhidas
+├── components/VariableDialog.tsx  pergunta: mudar a variável ou só o valor
 ├── components/WarningsPanel.tsx avisos da importação
 ├── api.ts                       chamadas ao backend; erro vira mensagem
 ├── model.ts                     cloneModel (mantém `source`/`ref`), nomes sem repetição
@@ -123,6 +126,9 @@ frontend/src/
   e pela posição do elemento nele (`placed_elements`, em `xml_input.py`). Essa
   posição só vale para o `source` que está junto; se o texto do preview é outro,
   nada é editável até o próximo.
+- **Um valor que é `${variavel}` nunca vira um valor fixo sem perguntar**: isso o
+  desligaria dos esquemas de cores. A edição da variável vai para `files`, pela
+  posição em `variable_nodes`.
 - **Elemento novo não grava valores padrão**: `properties` começa vazio, e o
   desenho completa com o schema (`withDefaults`).
 - **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo
@@ -195,7 +201,7 @@ frontend/src/
 ## Escopo atual (não incluído ainda)
 
 Ver README.md, seção "Limits", para a lista completa: criar ou
-remover elementos em outros arquivos ou blocos, variáveis, `<language>`, `animation`, `gameselector` e
+remover elementos em outros arquivos ou blocos, criar variáveis ou esquemas de cores, `<language>`, `animation`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.

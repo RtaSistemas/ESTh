@@ -51,6 +51,8 @@ export interface FileEdits {
   source?: string;
   // Posição do elemento no arquivo (`place`) -> propriedade -> valor.
   edits: Record<string, Record<string, unknown>>;
+  // Posição da variável no arquivo -> texto.
+  variables?: Record<string, string>;
 }
 
 export interface ThemeModel {

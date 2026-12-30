@@ -186,3 +186,92 @@ test("um valor que o ES-DE não aceita é explicado, e o preview volta ao corrig
   await editor.property("opacity").fill("1");
   await expect(editor.page.locator(".preview-error")).toHaveCount(0);
 });
+
+test.describe("variáveis", () => {
+  const box = (name: string, x: number, color: string) =>
+    `<clock name="${name}"><pos>${x} 0</pos><size>0.2 0.2</size><backgroundColor>${color}</backgroundColor></clock>`;
+  const VARIABLES = {
+    "theme.xml": `<theme><include>./colors.xml</include>${gamelist(
+      box("a", 0, "${title}") + box("b", 0.3, "${title}") + box("c", 0.6, "${main}")
+    )}</theme>`,
+    "capabilities.xml": '<themeCapabilities><colorScheme name="dark"/><colorScheme name="light"/></themeCapabilities>',
+    "colors.xml":
+      '<theme><colorScheme name="dark"><variables><main>FF0000</main><title>${main}</title></variables></colorScheme>' +
+      '<colorScheme name="light"><variables><main>0000FF</main><title>${main}</title></variables></colorScheme></theme>',
+  };
+  const GREEN = [0, 255, 0, 255] as typeof RED;
+
+  const pick = (editor: Editor) => editor.property("backgroundColor").fill("#00ff00");
+  const save = async ({ page }: Editor) => {
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await expect(page.locator(".folder-status")).toContainText("Salvo");
+  };
+
+  test("a edição pergunta onde mudar: só aqui, na variável, ou na variável da variável", async ({ editor }) => {
+    const folder = await open(editor, VARIABLES);
+    const read = (name: "theme.xml" | "colors.xml") => readFileSync(join(folder, name), "utf8");
+    const { page } = editor;
+    const expectColors = async (...colors: Array<typeof RED>) => {
+      for (const [index, color] of colors.entries()) await editor.expectPixel(0.19 + 0.3 * index, 0.02, color);
+    };
+    const undo = page.getByRole("button", { name: "Desfazer" });
+    await expectColors(RED, RED, RED);
+    await editor.click(0.1, 0.1);
+    await expect(page.locator(".prop-variable")).toContainText("Variável title");
+
+    await pick(editor);
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expectColors(RED, RED, RED);
+
+    await pick(editor);
+    await page.getByRole("button", { name: "Mudar só aqui" }).click();
+    await expectColors(GREEN, RED, RED);
+    await undo.click();
+    await expectColors(RED, RED, RED);
+
+    await pick(editor);
+    await page.getByRole("button", { name: "Mudar title" }).click();
+    await expectColors(GREEN, GREEN, RED);
+    await undo.click();
+    await expectColors(RED, RED, RED);
+
+    // A escolha fica, até a pessoa pedir a pergunta de novo.
+    await expect(page.locator(".prop-variable")).toContainText("As mudanças vão para title");
+    await page.getByRole("button", { name: "Perguntar de novo" }).click();
+    await pick(editor);
+    await page.getByRole("button", { name: "Mudar main" }).click();
+    await expectColors(GREEN, GREEN, GREEN);
+    await save(editor);
+    expect(read("theme.xml")).toBe(VARIABLES["theme.xml"]);
+    expect(read("colors.xml")).toBe(VARIABLES["colors.xml"].replace("<main>FF0000<", "<main>00FF00<"));
+
+    // O outro esquema não mudou.
+    await page.getByLabel("Cores").selectOption("light");
+    await expectColors(BLUE, BLUE, BLUE);
+    expect(editor.dialogs).toEqual([]);
+  });
+
+  test("a aba Variáveis muda o esquema de cores escolhido", async ({ editor }) => {
+    const folder = await open(editor, VARIABLES);
+    const { page } = editor;
+    await editor.expectPixel(0.19, 0.02, RED);
+    await page.getByLabel("Cores").selectOption("light");
+    await editor.expectPixel(0.19, 0.02, BLUE);
+
+    await page.getByRole("tab", { name: "Variáveis" }).click();
+    await expect(page.getByRole("heading", { name: 'colors.xml › colorScheme "light"' })).toBeVisible();
+    await expect(page.locator(".variable-uses")).toHaveText(["3×", "2×"]);
+    await expect(page.getByLabel("Cor de title")).toBeDisabled();
+    await page.getByLabel("Procurar variável").fill("mai");
+    await page.getByLabel("main", { exact: true }).fill("00FF00");
+    await editor.expectPixel(0.19, 0.02, GREEN);
+    await editor.expectPixel(0.79, 0.02, GREEN);
+    await save(editor);
+    expect(readFileSync(join(folder, "colors.xml"), "utf8")).toBe(
+      VARIABLES["colors.xml"].replace("<main>0000FF<", "<main>00FF00<")
+    );
+
+    await editor.click(0.1, 0.1);
+    await expect(page.locator(".inspector-name")).toHaveText("a");
+  });
+});

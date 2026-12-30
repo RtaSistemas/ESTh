@@ -12,7 +12,8 @@ parseIncludes, parseVariants, parseElement):
 - elementos de mesmo tipo e nome na mesma view são um só; vale o último valor.
 
 Cada propriedade leva a origem (`sources`): o arquivo e a posição do elemento
-nele, para o editor saber onde gravar uma alteração.
+nele, para o editor saber onde gravar uma alteração. Cada definição de variável
+que foi usada também (`variables`), e a propriedade diz quais usou (`uses`).
 """
 
 import math
@@ -31,6 +32,7 @@ from .xml_input import (
     parse_root,
     placed_elements,
     split_names,
+    variable_nodes,
 )
 
 VIEWS = ("system", "gamelist")
@@ -39,6 +41,7 @@ DEFAULT_SYSTEM = "snes"
 _CAROUSEL_REACH = 5             # sistemas para cada lado do escolhido
 _CAROUSEL_SEARCH = 12           # até onde procurar um sistema que o tema desenha
 _MAX_DEPTH = 30
+_REFERENCE = re.compile(r"\$\{([^}]*)\}")
 _NUMBER = re.compile(r"\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)")
 
 # A ordem em que o ES-DE oferece os tamanhos; o primeiro é o usado sem escolha.
@@ -73,14 +76,15 @@ class _Document:
             raise XmlInputError(f"a raiz é <{self.root.tag}>, e não <theme>")
         try:
             self.source = decode_source(content)
-            placed = placed_elements(self.root, is_theme)
+            placed, variables = placed_elements(self.root, is_theme), variable_nodes(self.root)
         except XmlInputError:       # aparece no preview, mas não pode ser gravado
-            self.source, placed = None, []
-        self.places = {node: (position, _block(node)) for position, node in enumerate(placed)}
+            self.source, placed, variables = None, [], []
+        self.places = {node: (position, _block(node))
+                       for nodes in (placed, variables) for position, node in enumerate(nodes)}
 
 
 def _block(node) -> str:
-    """Os blocos em volta da `<view>`: `variant "list, grid"`."""
+    """Os blocos em volta da `<view>` ou de `<variables>`: `variant "list, grid"`."""
     around = [f'{parent.tag} "{", ".join(split_names(parent.get("name", "")))}"'
               for parent in node.getparent().iterancestors() if parent.tag != "theme"]
     return " › ".join(reversed(around))
@@ -132,6 +136,8 @@ def compose(folder: Path, theme_xml: bytes, chosen: dict[str, str],
         "views": {view: current.elements(view) for view in VIEWS},
         "systemEntries": entries,
         "files": current.sources(),
+        "variables": current.definitions,
+        "currentVariables": sorted(current.defined.values()),
         "warnings": notes + list(current.warnings),
     }
 
@@ -204,6 +210,9 @@ class _Composer:
             "system.fullName": full_name, "system.fullName.noCollections": full_name,
             "system.theme": system_theme, "system.theme.noCollections": system_theme,
         }
+        # As definições lidas, e qual delas vale agora para cada variável.
+        self.definitions: list[dict] = []
+        self.defined: dict[str, int] = {}
         # Não valem para um sistema comum: a propriedade que as usa é ignorada.
         self.absent = {f"system.{field}.{kind}" for field in ("name", "fullName", "theme")
                        for kind in ("autoCollections", "customCollections")}
@@ -274,8 +283,16 @@ class _Composer:
     def _variables(self, parent) -> None:
         for node in parent.findall("variables"):
             for child in child_elements(node):
-                if value := self._resolve(_text(child)):
+                raw = _text(child)
+                if value := self._resolve(raw):
+                    uses = self._uses(raw)
                     self.variables[child.tag] = value
+                    self.defined[child.tag] = len(self.definitions)
+                    place, block = self.documents[-1].places.get(child, (None, ""))
+                    self.definitions.append({
+                        "name": child.tag, "value": value, "raw": raw, "uses": uses,
+                        "file": self._file_name(), "place": place, "block": block,
+                    })
 
     def _includes(self, parent) -> None:
         for node in parent.findall("include"):
@@ -320,8 +337,7 @@ class _Composer:
         in_model = node in self.refs and node.getparent().getparent() is self.root
         ref = self.refs[node] if in_model else None
         place, block = self.documents[-1].places.get(node, (None, ""))
-        file = self.files[-1].relative_to(self.folder).as_posix()
-        where = {"file": file, "ref": ref, "place": place, "block": block}
+        where = {"file": self._file_name(), "ref": ref, "place": place, "block": block}
         for name in split_names(node.get("name", "")):
             element = self.found[view].setdefault((node.tag, name), {
                 "type": node.tag, "name": name, "properties": {}, "sources": {}, "refs": [], "places": [],
@@ -361,6 +377,8 @@ class _Composer:
             # Com variável, ou com um caminho a partir de outro arquivo, o valor
             # final não é o que está escrito, e é o escrito que se edita.
             written = {"raw": raw} if raw != text or definition.type == PropType.PATH else {}
+            if uses := self._uses(raw):
+                written["uses"] = uses
             element["sources"][child.tag] = {**place, **written}
 
     def _value(self, text: str, definition):
@@ -382,7 +400,14 @@ class _Composer:
     # ── Texto e caminhos ────────────────────────────────────────────────
 
     def _resolve(self, text: str) -> str:
-        return re.sub(r"\$\{([^}]*)\}", lambda match: self.variables.get(match[1], ""), text)
+        return _REFERENCE.sub(lambda match: self.variables.get(match[1], ""), text)
+
+    def _uses(self, raw: str) -> list[int]:
+        """As definições das variáveis do tema que *raw* usa, na ordem em que aparecem."""
+        return [self.defined[name] for name in _REFERENCE.findall(raw) if name in self.defined]
+
+    def _file_name(self) -> str:
+        return self.files[-1].relative_to(self.folder).as_posix()
 
     def _locate(self, relative: str) -> Path | None:
         """`./` vale a partir do arquivo que está sendo lido; nada fora do tema é lido."""

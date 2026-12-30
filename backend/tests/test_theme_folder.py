@@ -282,6 +282,45 @@ class TestOtherFiles:
         with pytest.raises(ThemeSerializeError, match="more.xml"):
             self._save(model)
 
+    def test_a_variable_changes_in_its_own_block(self, folder, model):
+        source = MORE.replace(b"\t<!-- o autor -->", b"\t<!-- o autor -->\r\n\t<variables><x>a</x><y/></variables>"
+                              b'<colorScheme name="d"><variables> <x> a </x></variables></colorScheme>')
+        (folder / "parts/more.xml").write_bytes(source)
+        file = model["files"]["parts/more.xml"]
+        file["source"] = source.decode()
+        file["variables"] = {"0": "a", "1": "b & c", "2": "a"}
+        file["edits"] = {"0": {"pos": [0.5, 0.5]}}
+        self._save(model)
+        assert (folder / "parts/more.xml").read_bytes() == source.replace(
+            b"<y/>", b"<y>b &amp; c</y>"
+        ).replace(b"<pos>0 0<", b"<pos>0.50000 0.50000<")
+
+    def test_a_damaged_variable_is_refused(self, folder, model, monkeypatch):
+        file = model["files"]["parts/more.xml"]
+        file["source"] = "<theme><variables><x>a</x><y>b</y></variables></theme>"
+        file["variables"] = {"0": "new"}
+        real = SourcePatcher.text
+        for damage in (("new", "other"), ("<y>b</y>", ""), ("<y>b", "<y>c")):
+            monkeypatch.setattr(SourcePatcher, "text", lambda self, damage=damage: real(self).replace(*damage))
+            with pytest.raises(ThemeSerializeError, match="cancelada"):
+                self._save(model)
+
+    def test_a_variable_of_the_theme_file(self, folder, model):
+        source = ORIGINAL.replace(b"<!-- c -->", b"<variables><x>FF0000</x></variables>")
+        (folder / "theme.xml").write_bytes(source)
+        model = open_theme(str(folder))["model"] | {"files": {"theme.xml": {"edits": {}, "variables": {"0": "0000FF"}}}}
+        save_theme(model, {"theme.xml": revision_of(source)})
+        assert (folder / "theme.xml").read_bytes() == source.replace(b"FF0000", b"0000FF")
+
+    @pytest.mark.parametrize("variables", [{"0": ""}, {"0": " "}, {"5": "a"}, {"-1": "a"}, {"0": 3}, {"0": "a\x00"}])
+    def test_a_variable_that_is_not_correct_writes_nothing(self, folder, model, variables):
+        file = model["files"]["parts/more.xml"]
+        file["source"] = "<theme><variables><x>a</x></variables></theme>"
+        file["variables"] = variables
+        with pytest.raises(ThemeSerializeError, match="more.xml"):
+            self._save(model)
+        assert (folder / "parts/more.xml").read_bytes() == MORE
+
     def test_an_unknown_property_is_explained(self, model):
         model["files"] = {"parts/more.xml": {"source": MORE.decode(), "edits": {"0": {"invented": "1"}}}}
         with pytest.raises(ThemeSerializeError, match="não tem a propriedade invented"):

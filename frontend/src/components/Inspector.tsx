@@ -1,3 +1,4 @@
+import { pickColor } from "../variables";
 import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
 
 interface InspectorProps {
@@ -11,13 +12,28 @@ interface InspectorProps {
   lockReason?: (propName: string) => string | undefined;
   // Onde a edição é gravada, quando não é no lugar principal do theme.xml.
   origin?: (propName: string) => { label: string; detail: string } | undefined;
+  // Os valores finais, para mostrar a cor de uma variável.
+  resolved?: Record<string, unknown>;
+  // A variável de que o valor vem, e a que as edições mudam, se já foi escolhida.
+  variable?: (propName: string) => { name: string; changes?: string } | undefined;
+  onForgetVariable?: (name: string) => void;
   onChange: (propName: string, value: unknown) => void;
 }
 
 // Painel dinâmico: não conhece "carousel" ou "text" — só sabe ler
 // PropertyDef do schema e escolher o input certo pelo `type`. Adicionar um
 // elemento novo ao schema Python não exige tocar neste arquivo.
-export function Inspector({ element, elementDef, multiSelectedCount, lockReason, origin, onChange }: InspectorProps) {
+export function Inspector({
+  element,
+  elementDef,
+  multiSelectedCount,
+  lockReason,
+  origin,
+  resolved,
+  variable,
+  onForgetVariable,
+  onChange,
+}: InspectorProps) {
   if (multiSelectedCount && multiSelectedCount > 1) {
     return (
       <div className="inspector">
@@ -129,7 +145,8 @@ export function Inspector({ element, elementDef, multiSelectedCount, lockReason,
     }
 
     if (propDef.type === "COLOR") {
-      const hex = typeof value === "string" ? value.slice(0, 6) : "FFFFFF";
+      const color = String(resolved?.[propDef.name] ?? value ?? "FFFFFFFF");
+      const hex = color.slice(0, 6);
       return (
         <div className="prop-row">
           <label className="prop-label">{propDef.name}</label>
@@ -137,7 +154,7 @@ export function Inspector({ element, elementDef, multiSelectedCount, lockReason,
             <input
               type="color"
               value={`#${hex}`}
-              onChange={(e) => onChange(propDef.name, e.target.value.slice(1).toUpperCase() + "FF")}
+              onChange={(e) => onChange(propDef.name, pickColor(e.target.value, color))}
             />
             <span className="color-field-hex">
               {String(value).includes("${") ? String(value) : `#${value ?? hex}`}
@@ -189,10 +206,24 @@ export function Inspector({ element, elementDef, multiSelectedCount, lockReason,
         {elementDef.properties.map((propDef) => {
           const reason = lockReason?.(propDef.name);
           const from = origin?.(propDef.name);
+          const link = variable?.(propDef.name);
           return (
             <fieldset key={propDef.name} className="prop-field" disabled={!!reason} title={reason ?? from?.detail}>
               {reason && <span className="prop-lock" aria-label={reason}>🔒</span>}
               {renderProperty(propDef)}
+              {link && (
+                <p className="prop-variable">
+                  Variável {link.name}
+                  {link.changes && (
+                    <>
+                      . As mudanças vão para {link.changes}.{" "}
+                      <button type="button" onClick={() => onForgetVariable?.(link.name)}>
+                        Perguntar de novo
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
               {from && <p className="prop-origin">{from.label}</p>}
             </fieldset>
           );

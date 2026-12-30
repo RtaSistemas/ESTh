@@ -143,6 +143,15 @@ class SourcePatcher:
         """Altera um elemento no lugar, com efeito em tudo o que usa aquele trecho."""
         self._edits += self._changes(self._nodes[ref], changes)
 
+    def set_text(self, ref: int, text: str) -> None:
+        """Troca o texto de uma variável."""
+        self._edits.append(self._text(self._nodes[ref], text))
+
+    def _text(self, node: Node, text: str) -> Edit:
+        if node.self_closing:
+            return (node.start, node.end, self._property(node.tag, text))
+        return (node.open_end, node.close, escape(text).encode())
+
     def _changes(self, node: Node, changes: Changes) -> list[Edit]:
         edits, added = [], []
         for prop, text in changes.items():
@@ -151,10 +160,8 @@ class SourcePatcher:
                 edits += [self._removal(child) for child in existing]
             elif not existing:
                 added.append(self._property(prop, text))
-            elif existing[-1].self_closing:   # a última definição é a que vale
-                edits.append((existing[-1].start, existing[-1].end, self._property(prop, text)))
-            else:
-                edits.append((existing[-1].open_end, existing[-1].close, escape(text).encode()))
+            else:   # a última definição é a que vale
+                edits.append(self._text(existing[-1], text))
         if added:
             edits.append(self._insertion(node, added))
         return edits

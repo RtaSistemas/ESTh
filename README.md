@@ -401,6 +401,7 @@ flowchart TD
     A[You change a property] --> B{Does a file<br/>of the theme set it?}
     B -->|"theme.xml, in a view"| C[ESTh changes<br/>that value]
     B -->|"theme.xml, in a variant<br/>or an aspect ratio"| D[ESTh changes that value.<br/>All that use the block change]
+    B -->|"It is a variable"| G[ESTh asks you<br/>what to change]
     B -->|A different file| E[ESTh changes that value.<br/>All that use the file change]
     B -->|No file| F[ESTh adds it to the element,<br/>in theme.xml if it is there]
 ```
@@ -411,8 +412,36 @@ flowchart TD
 > element moves in all of them. Look at the text below the property, and use the
 > lists above to examine the result with other options.
 
-If the file contains a variable, such as `${size}`, a new value replaces the
-variable at that place.
+### Values that are variables
+
+A theme can write `${mainColor}` in place of a color. The value of `mainColor` is
+in a different place, often one value for each color scheme. If you change such a
+property, ESTh asks you what to change:
+
+- **Mudar mainColor** (Change `mainColor`): changes the variable. All the
+  properties that use it change. If the variable is in the block of a color
+  scheme, the other schemes do not change. But one block can have the names of
+  many schemes, and then all of them change. ESTh shows the names. If the
+  variable uses a second variable, ESTh lets you select one of them.
+- **Mudar só aqui** (Change only here): writes a fixed value in place of the
+  variable. Then this property has the same value in all the color schemes.
+
+If you select a variable, ESTh does not ask again for it. To get the question
+again, click **Perguntar de novo** (Ask again) below the property.
+
+A text or a path is different. Its field shows the text of the file, with the
+variable, and you change that text. To change the variable, use the
+**Variáveis** tab.
+
+### The Variables tab
+
+Click **Variáveis** (Variables) at the top of the right panel. It shows each
+variable that the selected options use, by file and block, and the number of
+values in the preview that use it. Change the text, or click the color. To edit
+a different color scheme, select it in the **Cores** list first.
+
+If the value of a variable is a different variable, its color is locked. Change
+the color of that other variable.
 
 If you edit a file in a text editor and go back to ESTh, the preview reads the
 files again.
@@ -492,8 +521,12 @@ real image can have a different shape.
 
 **What you cannot do in other files and blocks.** You can change the properties
 of an element there. You cannot add or remove an element there. A new element
-always goes to the primary part of `theme.xml`. You also cannot change the
-variables, the color schemes or the custom icons of a theme.
+always goes to the primary part of `theme.xml`. You also cannot change the custom
+icons of a theme.
+
+**Variables.** You can change the value of a variable. You cannot add, remove or
+rename a variable or a color scheme. The **Variáveis** tab shows only the
+variables that the selected options use.
 
 **Export.** **Exportar theme.xml** gives you only that file. If you changed other
 files, use **Salvar**.
@@ -660,8 +693,8 @@ them. Do not change these two values: the export uses them to find the text.
 
 `files` is not in this example. It contains the edits of the values that are not
 in `views`: the included files, and the blocks of `theme.xml`. For each file, it
-has the original text (`source`) and the new values (`edits`), by the position
-of the element in the file.
+has the original text (`source`), the new values (`edits`), by the position of
+the element in the file, and the new variables (`variables`), by their position.
 
 `warnings` contains one message for each item that the preview does not show.
 The panel below the canvas shows them. You can also call the API:
@@ -715,11 +748,14 @@ frontend/
 ├── src/
 │   ├── App.tsx                    state and toolbar
 │   ├── items.ts                   elements to show, and what you can edit
+│   ├── variables.ts               variables: their values and their use
 │   ├── usePreview.ts              requests the full theme after each change
 │   ├── components/Canvas.tsx      canvas and mouse operations
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/FolderDialog.tsx    selection of the theme folder
 │   ├── components/PreviewOptionsBar.tsx   variant, colors, system
+│   ├── components/VariablesPanel.tsx  list of the variables
+│   ├── components/VariableDialog.tsx  question before a variable changes
 │   ├── components/WarningsPanel.tsx   messages of the import
 │   ├── render/elements.ts         drawing of each type of element
 │   ├── render/image.ts            size, tile, color and corners of images

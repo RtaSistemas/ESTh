@@ -5,13 +5,16 @@ import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { composedItems, editTarget, fileItems, lockReason, originOf, type Item, type PreviewOptions } from "./items";
+import { composedItems, editTarget, fileItems, lockReason, originOf, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
 import { elementSize, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
+import { VariableDialog } from "./components/VariableDialog";
+import { VariablesPanel } from "./components/VariablesPanel";
+import { countUses, linkedVariables, toText, variablesOf, type Variable } from "./variables";
 import type { ColorSchemeInfo, Schema, ThemeModel, ViewName } from "./schema/types";
 
 // Modelo de partida: um elemento de cada tipo suportado, com valores
@@ -75,6 +78,15 @@ const SEED_MODEL: ThemeModel = {
   variables: {},
 };
 
+interface Change {
+  id: string;
+  property: string;
+  value: unknown;
+}
+
+/** Nome de variável -> a variável que as edições mudam, ou null para mudar só o valor. */
+type Answers = Record<string, string | null>;
+
 export default function App() {
   const [schema, setSchema] = useState<Schema | null>(null);
 
@@ -127,6 +139,10 @@ export default function App() {
   const [assetMap, setAssetMap] = useState<Record<string, string>>({});
 
   const [revisions, setRevisions] = useState<Record<string, string>>(persisted?.revisions ?? {});
+  // Para as próximas edições não perguntarem de novo. Só guarda "em todos os lugares".
+  const [answers, setAnswers] = useState<Answers>({});
+  const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
+  const [tab, setTab] = useState<"element" | "variables">("element");
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [saving, setSaving] = useState(false);
   // O modelo que está igual ao disco: qualquer edição cria outro objeto.
@@ -212,7 +228,18 @@ export default function App() {
   // Variáveis globais do tema mescladas com as do esquema de cor escolhido,
   // que têm precedência. Só para o modo do arquivo: com o tema completo, o
   // backend já resolveu tudo.
-  const variables = { ...model.variables, ...variablesByScheme[selectedScheme] };
+  const definitions = useMemo(
+    () => (composed ? variablesOf(composed.preview, composed.base, model) : []),
+    [composed, model]
+  );
+  const uses = useMemo(() => (composed ? countUses(composed.preview) : []), [composed]);
+  const editedVariables = Object.fromEntries(
+    definitions.flatMap(({ file, block, place, name }) => {
+      const text = file === THEME_FILE && !block ? model.files?.[THEME_FILE]?.variables?.[place ?? -1] : undefined;
+      return text === undefined ? [] : [[name, text]];
+    })
+  );
+  const variables = { ...model.variables, ...editedVariables, ...variablesByScheme[selectedScheme] };
   const items = useMemo<Item[]>(() => {
     if (!schema) return [];
     if (!isFull) return fileItems(model, view, schema, variables);
@@ -245,19 +272,65 @@ export default function App() {
     : [];
 
   function handleSelect(id: string, additive: boolean) {
+    setTab("element");
     setSelected((prev) => {
       if (!additive) return [id];
       return prev.includes(id) ? prev.filter((other) => other !== id) : [...prev, id];
     });
   }
 
-  /** Um passo do Desfazer com todas as mudanças. */
-  function edit(changes: Array<{ id: string; property: string; value: unknown }>) {
-    const found = changes.flatMap(({ id, property, value }) => {
+  const linkedTo = (item: Item, property: string): Variable[] =>
+    isFull
+      ? linkedVariables(item, schema?.elements[item.element.type]?.properties.find(({ name }) => name === property), definitions)
+      : [];
+
+  /** As mudanças, cada uma no lugar onde o valor está; pergunta antes, se ele é uma variável. */
+  function edit(changes: Change[], answered: Answers = {}) {
+    const found: Array<{ target: Target; property: string; value: unknown }> = [];
+    for (const change of changes) {
+      const { id, property, value } = change;
       const item = items.find((candidate) => candidate.id === id);
       const target = item && editTarget(item, property);
-      return target ? [{ target, property, value }] : [];
-    });
+      if (!item || !target) continue;
+      const chain = linkedTo(item, property);
+      if (!chain.length) {
+        found.push({ target, property, value });
+        continue;
+      }
+      // Redimensionar manda também a posição, que pode não ter mudado; e o
+      // seletor de cor repete a cor antiga quando a pergunta aparece.
+      if (toText(value).toLowerCase() === toText(item.element.properties[property]).toLowerCase()) continue;
+      const answer = { ...answers, ...answered }[chain[0].name];
+      const variable = chain.find(({ name, place }) => name === answer && place !== null);
+      // Uma escolha antiga pode ser de uma variável que não decide mais o valor.
+      if (answer === undefined || (answer !== null && !variable)) {
+        setQuestion({ changes, change, answers: answered });
+        return;
+      }
+      found.push({
+        target: variable ? { file: variable.file, variable: variable.place! } : target,
+        property,
+        value: variable ? toText(value) : value,
+      });
+    }
+    apply(found);
+  }
+
+  function answerQuestion(name: string | null) {
+    const { changes, change, answers: before } = question!;
+    const [{ name: asked }] = linkedTo(items.find(({ id }) => id === change.id)!, change.property);
+    setQuestion(null);
+    if (name !== null) setAnswers((prev) => ({ ...prev, [asked]: name }));
+    edit(changes, { ...before, [asked]: name });
+  }
+
+  function changeVariable(index: number, text: string) {
+    const { file, place } = definitions[index];
+    if (place !== null) apply([{ target: { file, variable: place }, property: "", value: text }]);
+  }
+
+  /** Um passo do Desfazer com todas as mudanças. */
+  function apply(found: Array<{ target: Target; property: string; value: unknown }>) {
     if (!found.length) return;
 
     // O texto original de cada arquivo entra em todos os passos do histórico.
@@ -271,6 +344,7 @@ export default function App() {
     const next = cloneModel(past[historyIndex]);
     for (const { target, property, value } of found) {
       if ("index" in target) next.views[view][target.index].properties[property] = value;
+      else if ("variable" in target) (next.files![target.file].variables ??= {})[target.variable] = value as string;
       else (next.files![target.file].edits[target.place] ??= {})[property] = value;
     }
     setHistory([...past, next]);
@@ -387,6 +461,7 @@ export default function App() {
       const opened: { model: ThemeModel; revision: string; colorSchemes: ColorSchemeInfo[] } =
         await res.json();
       applyModelChange(() => opened.model);
+      setAnswers({});
       setSavedModel(opened.model);
       const folder = opened.model.folder!;
       setRevisions((prev) => ({
@@ -718,6 +793,20 @@ export default function App() {
         </div>
 
         <WarningsPanel warnings={isFull ? composed?.preview.warnings ?? [] : model.warnings ?? []} />
+        {question && (() => {
+          const item = items.find(({ id }) => id === question.change.id);
+          const chain = item ? linkedTo(item, question.change.property) : [];
+          return chain.length ? (
+            <VariableDialog
+              key={`${question.change.id} ${question.change.property}`}
+              property={question.change.property}
+              element={item!.element.name}
+              chain={chain.map((variable) => ({ variable, uses: uses[definitions.indexOf(variable)] }))}
+              onChoose={answerQuestion}
+              onCancel={() => setQuestion(null)}
+            />
+          ) : null;
+        })()}
         {choosingFolder && (
           <FolderDialog
             start={model.folder}
@@ -727,14 +816,43 @@ export default function App() {
         )}
       </div>
 
-      <Inspector
-        element={selectedItem?.edited ?? null}
-        elementDef={selectedElementDef}
-        multiSelectedCount={selectedItems.length}
-        lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
-        origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}
-        onChange={updateProperty}
-      />
+      <div className="sidebar">
+        {isFull && composed && (
+          <div className="sidebar-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === "element"} onClick={() => setTab("element")}>
+              Elemento
+            </button>
+            <button role="tab" aria-selected={tab === "variables"} onClick={() => setTab("variables")}>
+              Variáveis
+            </button>
+          </div>
+        )}
+        {isFull && composed && tab === "variables" ? (
+          <VariablesPanel
+            variables={(composed.preview.currentVariables ?? []).map((index) => ({
+              index,
+              variable: definitions[index],
+              uses: uses[index],
+            }))}
+            onChange={changeVariable}
+          />
+        ) : (
+          <Inspector
+            element={selectedItem?.edited ?? null}
+            elementDef={selectedElementDef}
+            multiSelectedCount={selectedItems.length}
+            lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
+            origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}
+            resolved={selectedItem?.element.properties}
+            variable={(property) => {
+              const [first] = selectedItem ? linkedTo(selectedItem, property) : [];
+              return first && { name: first.name, changes: answers[first.name] ?? undefined };
+            }}
+            onForgetVariable={(name) => setAnswers(({ [name]: _forgotten, ...rest }) => rest)}
+            onChange={updateProperty}
+          />
+        )}
+      </div>
     </div>
   );
 }

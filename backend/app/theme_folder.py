@@ -161,7 +161,8 @@ def _edited_files(folder: Path, model: dict) -> dict[str, tuple[bytes, bytes]]:
         if not isinstance(file, dict) or not isinstance(file.get("source"), str):
             raise ThemeSerializeError(f"{name}: falta o texto original do arquivo")
         try:
-            files[name] = encode_source(file["source"]), serialize_file(file["source"], file.get("edits") or {})
+            files[name] = encode_source(file["source"]), serialize_file(
+                file["source"], file.get("edits") or {}, file.get("variables"))
         except (ThemeSerializeError, UnicodeError, LookupError) as exc:
             raise ThemeSerializeError(f"{name}: {exc}") from exc
     return files

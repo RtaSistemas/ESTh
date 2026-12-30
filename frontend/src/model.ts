@@ -9,13 +9,19 @@ export function cloneModel({ source, files, ...rest }: ThemeModel): ThemeModel {
   if (source !== undefined) copy.source = source;
   if (files) {
     copy.files = Object.fromEntries(
-      Object.entries(files).map(([name, file]) => [name, { ...file, edits: structuredClone(file.edits) }])
+      Object.entries(files).map(([name, file]) => [name, cloneFile(file)])
     );
   }
   return copy;
 }
 
-const isEdited = (file: FileEdits) => Object.values(file.edits).some((values) => Object.keys(values).length > 0);
+function cloneFile({ source, ...rest }: FileEdits): FileEdits {
+  const copy: FileEdits = structuredClone(rest);
+  return source === undefined ? copy : { ...copy, source };
+}
+
+const isEdited = ({ edits, variables = {} }: FileEdits) =>
+  [...Object.values(edits), variables].some((values) => Object.keys(values).length > 0);
 
 /** Os arquivos, além do theme.xml, que têm edições. */
 export function editedFiles(model: ThemeModel): string[] {
