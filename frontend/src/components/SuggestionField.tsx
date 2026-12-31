@@ -53,8 +53,8 @@ export function SuggestionField({ name, value, suggestions, max, onChoose, child
                 <button
                   type="button"
                   className="btn btn-icon"
-                  aria-label={`Use ${option} if the others do not exist`}
-                  title="Also use this one, if a game does not have the others"
+                  aria-label={`Also use ${option}`}
+                  title="Add it after the others"
                   onClick={() => choose([...chosen, option].join(","))}
                 >
                   <Icon name="plus" size={12} />

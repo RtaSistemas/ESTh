@@ -325,32 +325,50 @@ function drawText(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Sce
   const { style, layout } = layoutOf(element, size ? scaled(size, scene.reference) : [0, 0], scene);
   const [left, right] = pair(props, "backgroundMargins") ?? [0, 0];
   const [refW] = scene.reference;
-  fillBox(ctx, -left * refW, 0, width + (left + right) * refW, height, props.backgroundColor,
-    num(props, "backgroundCornerRadius") * refW);
+  if (element.type === "clock") fillPadded(ctx, 0, width, height, props, scene);
+  else {
+    fillBox(ctx, -left * refW, 0, width + (left + right) * refW, height, props.backgroundColor,
+      num(props, "backgroundCornerRadius") * refW);
+  }
   drawLines(ctx, layout, { x: 0, y: 0, width, height }, style, css(parseColor(props.color)));
 }
 
-function fillBox(ctx: Ctx, x: number, y: number, width: number, height: number, color: unknown, radius = 0) {
-  const { rgb, alpha } = parseColor(color);
-  if (!color || !alpha) return;
-  ctx.fillStyle = css({ rgb, alpha });
+/** The second color of a rectangle, and its direction. */
+interface Gradient {
+  end: unknown;
+  vertical: boolean;
+}
+
+/** `backgroundColorEnd` and `backgroundGradientType`, for the prefix `background`. */
+const gradientOf = (props: Props, prefix: string): Gradient => ({
+  end: props[prefix ? `${prefix}ColorEnd` : "colorEnd"],
+  vertical: props[prefix ? `${prefix}GradientType` : "gradientType"] === "vertical",
+});
+
+function fillBox(
+  ctx: Ctx, x: number, y: number, width: number, height: number, color: unknown, radius = 0, gradient?: Gradient
+) {
+  const start = parseColor(color);
+  const end = gradient?.end ? parseColor(gradient.end) : start;
+  if (!color || !(start.alpha || end.alpha)) return;
+  if (gradient?.end) {
+    const fill = ctx.createLinearGradient(x, y, gradient.vertical ? x : x + width, gradient.vertical ? y + height : y);
+    fill.addColorStop(0, css(start));
+    fill.addColorStop(1, css(end));
+    ctx.fillStyle = fill;
+  } else ctx.fillStyle = css(start);
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, Math.min(radius, width / 2, height / 2));
   ctx.fill();
 }
 
-function fillGradient(ctx: Ctx, width: number, height: number, props: Props) {
-  const start = css(parseColor(props.color));
-  if (!props.colorEnd) {
-    fillBox(ctx, 0, 0, width, height, props.color);
-    return;
-  }
-  const vertical = props.gradientType === "vertical";
-  const gradient = ctx.createLinearGradient(0, 0, vertical ? 0 : width, vertical ? height : 0);
-  gradient.addColorStop(0, start);
-  gradient.addColorStop(1, css(parseColor(props.colorEnd)));
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
+/** The background of `helpsystem`, `clock` and `systemstatus`: the padding is outside the element. */
+function fillPadded(ctx: Ctx, x: number, width: number, height: number, props: Props, scene: Scene) {
+  const [refW, refH] = scene.reference;
+  const [left, right] = pair(props, "backgroundHorizontalPadding") ?? [0, 0];
+  const [top, bottom] = pair(props, "backgroundVerticalPadding") ?? [0, 0];
+  fillBox(ctx, x - left * refW, -top * refH, width + (left + right) * refW, height + (top + bottom) * refH,
+    props.backgroundColor, num(props, "backgroundCornerRadius") * refW, gradientOf(props, "background"));
 }
 
 // ── Carousel and grid items ──────────────────────────────────────────────
@@ -379,6 +397,21 @@ function entryAt(offset: number, props: Props, scene: Scene): Entry {
   return { name, image: "", media: media === "none" ? "" : media };
 }
 
+/** The selected item has its own colors; what it does not have comes from the others. */
+function itemColors(props: Props, selected: boolean): ImageStyle {
+  const saturation = num(props, "imageSaturation", 1);
+  const common = { color: props.imageColor, colorEnd: props.imageColorEnd, gradientType: props.imageGradientType };
+  if (!selected) return { ...common, saturation: num(props, "unfocusedItemSaturation", saturation) };
+  if (!props.imageSelectedColor && !props.imageSelectedColorEnd) return { ...common, saturation };
+  return {
+    color: props.imageSelectedColor || props.imageColor,
+    // A color of the selected item without a second one is a single color.
+    colorEnd: props.imageSelectedColorEnd || (props.imageSelectedColor ? undefined : props.imageColorEnd),
+    gradientType: props.imageSelectedGradientType,
+    saturation,
+  };
+}
+
 /** Draws an item with its center at 0,0. */
 function drawEntry(ctx: Ctx, entry: Entry, item: Pair, scale: number, selected: boolean, props: Props, scene: Scene) {
   const image = entry.image ? scene.image(entry.image) : null;
@@ -396,16 +429,18 @@ function drawEntry(ctx: Ctx, entry: Entry, item: Pair, scale: number, selected: 
       return;
     }
     drawImage(ctx, image, x, y, box[0], box[1], {
-      color: (selected && props.imageSelectedColor) || props.imageColor,
+      ...itemColors(props, selected),
       cornerRadius: radius,
-      crop: props.imageFit === "cover" ? [0.5, 0.5] : undefined,
-      saturation: selected ? 1 : num(props, "unfocusedItemSaturation", 1),
+      crop: props.imageFit === "cover" ? pair(props, "imageCropPos") ?? [0.5, 0.5] : undefined,
+      brightness: num(props, "imageBrightness"),
       dimming,
       nearest: props.imageInterpolation === "nearest",
     });
     return;
   }
-  fillBox(ctx, -width / 2, -height / 2, width, height, props.textBackgroundColor);
+  fillBox(ctx, -width / 2, -height / 2, width, height,
+    (selected && props.textSelectedBackgroundColor) || props.textBackgroundColor,
+    num(props, "textBackgroundCornerRadius") * scene.reference[0]);
   const style = styleOf(props, scene);
   style.size *= scale;
   style.align = (str(props, "itemHorizontalAlignment") || "center") as TextStyle["align"];
@@ -440,7 +475,7 @@ function drawCarousel(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
   const itemScale = num(props, "itemScale", 1.2);
 
   clipTo(ctx, 0, 0, width, height);
-  fillGradient(ctx, width, height, props);
+  fillBox(ctx, 0, 0, width, height, props.color, 0, gradientOf(props, ""));
 
   const count = Math.max(0.5, num(props, "maxItemCount", 3));
   const reach = Math.ceil(count / 2) + 2;
@@ -563,15 +598,20 @@ function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
       x += (item[0] * (scale - 1)) / 2;
       y += (item[1] * (scale - 1)) / 2;
     }
-    const layer = (image: string, color: unknown, prefix: string) => {
+    const layer = (image: string, color: unknown, prefix: "background" | "selector") => {
       const relative = num(props, `${prefix}RelativeScale`, 1) * scale;
       const [w, h] = [item[0] * relative, item[1] * relative];
       const radius = num(props, `${prefix}CornerRadius`) * scene.reference[0];
       const picture = image ? scene.image(image) : null;
       if (picture) {
-        drawImage(ctx, picture, -w / 2, -h / 2, w, h, { color: color || undefined, cornerRadius: radius });
+        drawImage(ctx, picture, -w / 2, -h / 2, w, h, {
+          color: color || undefined,
+          colorEnd: props[`${prefix}ColorEnd`],
+          gradientType: props[`${prefix}GradientType`],
+          cornerRadius: radius,
+        });
       } else if (color) {
-        fillBox(ctx, -w / 2, -h / 2, w, h, color, radius);
+        fillBox(ctx, -w / 2, -h / 2, w, h, color, radius, gradientOf(props, prefix));
       }
     };
     const selector = (when: string) => {
@@ -616,9 +656,11 @@ function drawTextlist(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
     const tile = props.selectorImageTile === true
       ? { size: sourceSize(selectorImage), right: false, bottom: true }
       : undefined;
-    drawImage(ctx, selectorImage, selectorX, selectorY, selectorWidth, selectorHeight, { color: props.selectorColor, tile });
+    drawImage(ctx, selectorImage, selectorX, selectorY, selectorWidth, selectorHeight, {
+      color: props.selectorColor, colorEnd: props.selectorColorEnd, gradientType: props.selectorGradientType, tile,
+    });
   } else {
-    fillBox(ctx, selectorX, selectorY, selectorWidth, selectorHeight, props.selectorColor);
+    fillBox(ctx, selectorX, selectorY, selectorWidth, selectorHeight, props.selectorColor, 0, gradientOf(props, "selector"));
   }
 
   const background = scaled(pair(props, "selectedBackgroundMargins") ?? [0, 0], [refW, refW]);
@@ -727,7 +769,12 @@ function drawBadges(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: S
     const x = column * (cell[0] + margin[0]) + (align === "right" ? free : align === "center" ? free / 2 : 0);
     const y = row * (cell[1] + margin[1]);
     const image = images[index];
-    if (image) drawImage(ctx, image, x, y, ...sizes[index], { color: props.badgeIconColor, nearest: isNearest(props) });
+    if (image) drawImage(ctx, image, x, y, ...sizes[index], {
+      color: props.badgeIconColor,
+      colorEnd: props.badgeIconColorEnd,
+      gradientType: props.badgeIconGradientType,
+      nearest: isNearest(props),
+    });
     else drawMedia(ctx, x, y, sizes[index], badge, sizes[index][0] * 0.15);
   });
 }
@@ -773,10 +820,11 @@ function helpLayout(element: Drawable, scene: Scene) {
   return { style, entries, gap, spacing, size: [Math.max(1, total), height] as Pair };
 }
 
-function drawHelp(ctx: Ctx, element: Drawable, [, height]: Pair, scene: Scene) {
+function drawHelp(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
   const props = element.properties;
   const { style, entries, gap, spacing } = helpLayout(element, scene);
   let x = spacing * (pair(props, "origin")?.[0] ?? 0);
+  if (entries.length) fillPadded(ctx, x, width - spacing, height, props, scene);
   for (const { entry, text, image, iconWidth, textWidth } of entries) {
     const textFirst = props.entryLayout === "textFirst";
     const iconX = textFirst ? x + textWidth + gap : x;
@@ -829,8 +877,9 @@ function statusLayout(element: Drawable, scene: Scene) {
   return { entries, spacing, size: [Math.max(1, total), height] as Pair };
 }
 
-function drawStatus(ctx: Ctx, element: Drawable, [, height]: Pair, scene: Scene) {
+function drawStatus(ctx: Ctx, element: Drawable, [total, height]: Pair, scene: Scene) {
   const { entries, spacing } = statusLayout(element, scene);
+  if (entries.length) fillPadded(ctx, 0, total, height, element.properties, scene);
   const color = css(parseColor(element.properties.color));
   let x = 0;
   for (const { entry, image, width } of entries) {

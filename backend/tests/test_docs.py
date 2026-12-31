@@ -104,7 +104,7 @@ def test_the_links_of_the_user_guide_exist():
 
 
 @pytest.mark.parametrize("name", [
-    "New theme", "Create theme", "List", "Carousel", "Grid", "Variables", "Open theme folder", "Save", "Remove this value",
+    "New theme", "Create theme", "List", "Carousel", "Grid", "Variables", "Open theme folder", "Save", "Remove the value",
     "System", "Change only here",
 ])
 def test_the_user_guide_uses_the_names_of_the_screen(name):

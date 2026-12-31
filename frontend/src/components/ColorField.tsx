@@ -8,11 +8,13 @@ interface ColorFieldProps {
   /** The final color. */
   color: string;
   atEnd: boolean;
+  /** The selected elements have different colors. */
+  isMixed?: boolean;
   onChange: (color: string) => void;
 }
 
 /** A color: from the chooser, as a code, and its opacity. */
-export function ColorField({ name, written, color, atEnd, onChange }: ColorFieldProps) {
+export function ColorField({ name, written, color, atEnd, isMixed = false, onChange }: ColorFieldProps) {
   return (
     <div className="color-field">
       <DraftInput
@@ -27,12 +29,13 @@ export function ColorField({ name, written, color, atEnd, onChange }: ColorField
         aria-label={`Code of ${name}`}
         title="RRGGBB or RRGGBBAA"
         spellCheck={false}
-        value={written}
+        value={isMixed ? "" : written}
+        placeholder={isMixed ? "Mixed" : undefined}
         accepts={(text) => isColor(text.trim().replace("#", ""))}
         atEnd={atEnd}
         onCommit={(text) => onChange(text.trim().replace("#", ""))}
       />
-      <DraftInput
+      {!isMixed && <DraftInput
         className="color-opacity"
         type="number"
         min={0}
@@ -42,8 +45,8 @@ export function ColorField({ name, written, color, atEnd, onChange }: ColorField
         value={String(opacityOf(color))}
         atEnd={atEnd}
         onCommit={(text) => onChange(withOpacity(color, Number(text)))}
-      />
-      <span className="color-unit">%</span>
+      />}
+      {!isMixed && <span className="color-unit">%</span>}
     </div>
   );
 }

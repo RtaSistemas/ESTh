@@ -83,3 +83,21 @@ export function resizeBox(box: PixelBox, handle: Handle, point: { x: number; y: 
   );
   return { x, y, width: size[0], height: size[1] };
 }
+
+/** How the panel shows a part of the screen. The theme always has the part, from 0 to 1. */
+export type Unit = "px" | "%";
+
+/** The pixels of 1, on each axis, for a property with this `unit` of the schema. */
+export function pixelsOf(unit: string, [width, height]: [number, number]): [number, number] {
+  if (unit === "screen") return [width, height];
+  const length = unit === "width" ? width : unit === "height" ? height : Math.min(width, height);
+  return [length, length];
+}
+
+/** From the part of the screen to the number in the field. */
+export function toUnit(value: number, pixels: number, unit: Unit): number {
+  const [factor, round] = unit === "px" ? [pixels, 10] : [100, 100];
+  return Math.round(value * factor * round) / round;
+}
+
+export const fromUnit = (shown: number, pixels: number, unit: Unit): number => shown / (unit === "px" ? pixels : 100);

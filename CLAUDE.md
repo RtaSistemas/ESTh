@@ -70,6 +70,7 @@ theme.xml ⇄ backend (parser.py / serializer.py) ⇄ modelo interno (JSON) ⇄ 
 ```
 backend/app/
 ├── schema/es_de_elements.py   ÚNICA fonte da verdade do schema de elementos ES-DE
+├── schema/property_help.py     explicação de cada propriedade, e quando ela tem efeito
 ├── parser.py                  theme.xml -> modelo interno (JSON)
 ├── serializer.py               modelo interno -> theme.xml (confere antes de devolver)
 ├── source_patch.py              altera só o que foi editado no texto original
@@ -129,6 +130,8 @@ frontend/src/
 ├── components/ContextMenu.tsx  menu do botão direito
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
+├── group.ts                     vários elementos no painel como se fossem um
+├── components/PropertyHelp.tsx  o "?": explicação, texto do arquivo, variável, remover valor
 ├── components/ArrangePanel.tsx  botões de alinhar e distribuir
 ├── components/ColorField.tsx    cor, código e opacidade
 ├── components/AnchorPicker.tsx  os nove pontos do `origin`
@@ -241,6 +244,14 @@ frontend/src/
   `UNSIGNED_INTEGER`, `FLOAT`, `STRING`). Novas propriedades/elementos
   entram editando só o schema Python; se o Inspector precisar de lógica
   especial por tag, o design quebrou.
+- **Propriedade nova no schema** leva texto em `property_help.py` (`HELP`), `unit` se é uma parte da
+  tela e, se o desenho não a usa, entra em `NOT_IN_PREVIEW` (`test_schema.py` confere). `common`
+  diz o que o painel mostra primeiro; o resto fica em "More properties", e um campo nunca muda
+  de seção enquanto o elemento está selecionado.
+- **px e % são só do painel**: o modelo recebe sempre de 0 a 1 (`toUnit`/`fromUnit`, em geometry.ts).
+  O número que o usuário não mudou nunca é convertido e regravado.
+- **Edição de vários elementos** passa pelo mesmo `edit`: um passo do Desfazer e uma pergunta de
+  variável. Num par, o eixo que não foi alterado vai como `null` e cada elemento mantém o seu.
 - **Precisão geométrica**: todo `pos`/`size`/`origin` é convertido para
   pixels ancorado em `REFERENCE_RESOLUTION` (hoje 1920×1080) antes de ir
   pro canvas, e reconvertido para normalizado antes de voltar ao

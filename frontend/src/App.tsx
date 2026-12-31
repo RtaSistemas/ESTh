@@ -6,7 +6,8 @@ import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderAnimationUrl, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
 import { align, around, covers, distribute, outline, type Move, type Side } from "./arrange";
-import { boxTopLeftToPos, resolveElementBox, type PixelBox } from "./geometry";
+import { boxTopLeftToPos, resolveElementBox, type PixelBox, type Unit } from "./geometry";
+import { countTypes, groupOf } from "./group";
 import { alsoRemoved, composedItems, copyDestinations, editTarget, fileItems, fileOf, isLater, lockReason, isMain, layerOf, markKey, originOf, ratioOf, stepOf, type Destination, type EditorMarks, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject, type Panel } from "./persistence";
@@ -171,6 +172,7 @@ export default function App() {
   const [guides, setGuides] = useState(true);
   const [marks, setMarks] = useState<EditorMarks>(persisted?.marks ?? {});
   const [closed, setClosed] = useState<Panel[]>(persisted?.closed ?? []);
+  const [unit, setUnit] = useState<Unit>(persisted?.unit ?? "px");
   // The menu of a right-click: what is under the mouse, from front to back; empty for the menu of the list.
   const [menu, setMenu] = useState<{ ids: string[]; at: { x: number; y: number } } | null>(null);
   // Goes to the canvas without a new drawing of the page.
@@ -257,7 +259,7 @@ export default function App() {
   // that it does not write on each key when you type a number in the Inspector).
   useEffect(() => {
     const save = () =>
-      setIsKept(savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, saved: isSaved }));
+      setIsKept(savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, unit, saved: isSaved }));
     const timeout = setTimeout(save, 400);
     // A reload or a closed page before the pause does not lose the last edit.
     window.addEventListener("pagehide", save);
@@ -265,7 +267,7 @@ export default function App() {
       clearTimeout(timeout);
       window.removeEventListener("pagehide", save);
     };
-  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, isSaved]);
+  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, unit, isSaved]);
 
   function startAgain() {
     const ok = window.confirm(
@@ -356,6 +358,9 @@ export default function App() {
   const selectedItems = items.filter(({ id }) => selected.includes(id));
   const selectedItem = selectedItems.length === 1 ? selectedItems[0] : null;
   const selectedElementDef = selectedItem && schema ? schema.elements[selectedItem.element.type] : null;
+
+  const group = selectedItems.length > 1 && schema ? groupOf(selectedItems, schema) : null;
+  const panelDef = selectedElementDef ?? group?.elementDef ?? null;
 
   const layer = selectedItem && schema ? layerOf(selectedItem, items, schema) : undefined;
 
@@ -544,17 +549,23 @@ export default function App() {
       }, [change]);
   }
 
+  /** A change in the panel, in each selected element that it is new for. */
   function updateProperty(property: string, value: unknown) {
-    if (!selectedItem) return;
-    const definition = selectedElementDef?.properties.find(({ name }) => name === property);
+    const definition = panelDef?.properties.find(({ name }) => name === property);
     // An option of a list is a complete choice; a text or number is typed little by little.
     const isChoice = definition?.type === "BOOLEAN" || !!definition?.validValues;
-    // Without the value, another definition of the theme can give the origin: nothing is known here.
-    const changes =
-      property === "origin" && Array.isArray(value)
-        ? originChanges(selectedItem, value as [number, number])
-        : [{ id: selectedItem.id, property, value }];
-    edit(changes, isChoice ? undefined : `${selectedItem.id} ${property}`);
+    const changes = selectedItems.flatMap((item) => {
+      if (value === null) return item.edited.properties[property] == null ? [] : [{ id: item.id, property, value }];
+      // An axis without a value is one that the user did not change.
+      const own = item.element.properties[property] as [number, number] | undefined;
+      const full = Array.isArray(value) ? value.map((part, axis) => part ?? own?.[axis] ?? 0) : value;
+      if (group && item.edited.properties[property] != null && toText(full) === toText(item.edited.properties[property])) return [];
+      // Without the value, another definition of the theme can give the origin: nothing is known here.
+      return property === "origin" ? originChanges(item, full as [number, number]) : [{ id: item.id, property, value: full }];
+    });
+    // Elements with one definition each bring the other: one change for each value.
+    const single = [...new Map(changes.map((change) => [`${change.id} ${change.property}`, change])).values()];
+    edit(single, isChoice ? undefined : `${selected.join()} ${property}`);
   }
 
   function placeElements(placements: Placement[]) {
@@ -1566,10 +1577,10 @@ export default function App() {
             />
           ) : (
             <Inspector
-              key={selectedItem?.id}
-              element={selectedItem?.edited ?? null}
-              elementDef={selectedElementDef}
-              multiSelectedCount={selectedItems.length}
+              key={selectedItems.map(({ id }) => id).join()}
+              element={selectedItem?.edited ?? group?.element ?? null}
+              elementDef={panelDef}
+              group={group ? { count: selectedItems.length, types: countTypes(selectedItems), mixed: group.mixed } : undefined}
               onRename={canRename ? () => setDialog("rename") : undefined}
               onMove={isFull ? () => setDialog("move") : undefined}
               tools={
@@ -1613,15 +1624,24 @@ export default function App() {
                   </p>
                 ) : undefined
               }
-              lockReason={selectedItem && isFull ? (property) => lockReason(selectedItem, property) : undefined}
+              lockReason={
+                isFull
+                  ? (property) => {
+                      const reasons = selectedItems.map((item) => lockReason(item, property));
+                      return reasons.every(Boolean) ? reasons[0] : undefined;
+                    }
+                  : undefined
+              }
               origin={selectedItem && isFull ? (property) => originOf(selectedItem, property) : undefined}
-              resolved={selectedItem?.element.properties}
+              resolved={selectedItems[0]?.element.properties}
               variable={(property) => {
-                const [first] = selectedItem ? linkedTo(selectedItem, property) : [];
-                return first && { name: first.name, changes: answers[first.name] ?? undefined };
+                // In a group, the name of the variable shows only when it is the same in all of them.
+                const found = selectedItems.map((item) => linkedTo(item, property)[0]);
+                const first = found[0];
+                return first && found.every((each) => each?.name === first.name) && { name: first.name, changes: answers[first.name] ?? undefined } || undefined;
               }}
               onForgetVariable={(name) => setAnswers(({ [name]: _forgotten, ...rest }) => rest)}
-              onUseVariable={isFull ? setLinking : undefined}
+              onUseVariable={isFull && selectedItem ? setLinking : undefined}
               layer={
                 layer && {
                   canRaise: layer.front !== null,
@@ -1629,7 +1649,12 @@ export default function App() {
                   onMove: moveLayer,
                 }
               }
-              onChoosePath={model.folder ? setChoosingPath : undefined}
+              onChoosePath={model.folder && selectedItem ? setChoosingPath : undefined}
+              written={(property) => {
+                const raw = selectedItem?.sources[property]?.raw;
+                return raw?.includes("${") ? raw : undefined;
+              }}
+              units={{ unit, reference: scene.reference, onChoose: setUnit }}
               onChange={updateProperty}
             />
           )}

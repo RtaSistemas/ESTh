@@ -42,11 +42,11 @@ test("the tutorial of the README operates as it is written", async ({ editor }) 
 
   await editor.drag([0.7, 0.25], [0.75, 0.25]); // step 3
   await expect(page.locator(".inspector-name")).toHaveText("game-image");
-  await expect(editor.property("pos").first()).not.toHaveValue("0.74");
+  await expect(editor.property("pos").first()).not.toHaveValue("1420.8");
 
   await editor.addElement("text"); // step 5
-  await editor.property("pos").nth(0).fill("0.5");
-  await editor.property("pos").nth(1).fill("0.9");
+  await editor.property("pos").nth(0).fill("960");
+  await editor.property("pos").nth(1).fill("972");
   await editor.property("text").fill("Hello");
   await editor.undo.click(); // step 6
   await expect(editor.property("text")).toHaveValue("New text");
@@ -136,10 +136,12 @@ test("Remove the value takes the property out of the file, also when it is a var
   await create(editor, "less", "List");
   // In ES-DE, size has priority over maxSize: a new image can use maxSize only without size.
   await editor.addElement("image");
-  await editor.property("maxSize").nth(0).fill("0.2");
-  await editor.property("maxSize").nth(1).fill("0.1");
+  await editor.property("maxSize").nth(0).fill("384");
+  await editor.property("maxSize").nth(1).fill("108");
+  await editor.about("size");
   await page.getByRole("button", { name: "Remove the value of size", exact: true }).click();
   await editor.row("game-name").click();
+  await editor.about("color");
   await page.getByRole("button", { name: "Remove the value of color", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await editor.undo.click();

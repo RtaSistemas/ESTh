@@ -11,7 +11,8 @@ export type PropType =
   | "FLOAT"
   | "STRING";
 
-export type AssetKind = "image" | "font" | "video" | "animation";
+/** `folder` is a folder with files, and not one file. */
+export type AssetKind = "image" | "font" | "video" | "animation" | "folder";
 
 /** A known value of a text property. */
 export interface Suggestion {
@@ -31,7 +32,14 @@ export interface PropertyDef {
   suggestions?: Suggestion[];
   /** ES-DE ignores the values after these. */
   maxSuggestions?: number | null;
+  /** The property has an effect only in this condition. */
   onlyWhen: string | null;
+  /** What it does, in one or two sentences. */
+  help?: string;
+  /** The side of the screen that the number is a part of: "screen" is the two, for a pair. */
+  unit?: "screen" | "width" | "height" | "shorter" | null;
+  /** False when ES-DE uses it but the preview does not draw it. */
+  inPreview?: boolean;
   /** The files that a PATH takes. */
   asset?: AssetKind | null;
 }
@@ -43,6 +51,8 @@ export interface ElementDef {
   defaultZIndex: number;
   /** What a new element needs to show something. */
   newValues?: Record<string, unknown>;
+  /** What people change most: the panel shows it first. */
+  common?: string[];
   properties: PropertyDef[];
 }
 

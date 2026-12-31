@@ -95,6 +95,7 @@ def get_schema():
                 "instancesPerView": el.instances_per_view,
                 "defaultZIndex": el.default_z_index,
                 "newValues": dict(el.new_values),
+                "common": el.common,
                 "properties": [
                     {
                         "name": p.name,
@@ -107,6 +108,9 @@ def get_schema():
                         "maxSuggestions": p.max_suggestions,
                         "onlyWhen": p.only_when,
                         "asset": p.asset if p.type == PropType.PATH else None,
+                        "help": p.help,
+                        "unit": p.unit,
+                        "inPreview": p.in_preview,
                     }
                     for p in el.properties
                 ],

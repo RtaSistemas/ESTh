@@ -8,6 +8,7 @@
 // the placeholder until the folder is imported again, the same as for any path
 // that is not resolved.
 
+import type { Unit } from "./geometry";
 import type { EditorMarks, PreviewOptions } from "./items";
 import type { ColorSchemeInfo, ThemeModel, ViewName } from "./schema/types";
 
@@ -30,6 +31,8 @@ export interface PersistedProject {
   marks?: EditorMarks;
   // The panels that are closed.
   closed?: Panel[];
+  // How the panel shows the sizes.
+  unit?: Unit;
   // The model is the same as what was opened or written last.
   saved?: boolean;
 }

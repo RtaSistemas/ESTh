@@ -22,7 +22,8 @@ test("without an edit, the exported file is the same as the imported one", async
 test("an invalid value shows the cause and downloads nothing", async ({ editor }) => {
   await editor.importTheme(THEME);
   await editor.addElement("image");
-  await editor.property("cornerRadius").fill("9");
+  await editor.moreProperties();
+  await editor.property("cornerRadius").fill("9999");
   let downloads = 0;
   editor.page.on("download", () => downloads++);
 
@@ -88,7 +89,7 @@ test("a theme without a folder gets its images, colors and variables one by one"
   await expect.poll(yellow).toBeGreaterThan(50);
 
   await editor.addElement("rating");
-  for (const [name, values] of [["pos", ["0.6", "0.6"]], ["size", ["0.2", "0.06"]]] as const) {
+  for (const [name, values] of [["pos", ["1152", "648"]], ["size", ["384", "64.8"]]] as const) {
     await editor.property(name).nth(0).fill(values[0]);
     await editor.property(name).nth(1).fill(values[1]);
   }

@@ -4,10 +4,14 @@ THEMES.md (gitlab.com/es-de/emulationstation-de) and that are documented
 no CLAUDE.md.
 """
 
+import re
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.schema.es_de_elements import ELEMENTS
+from app.schema.property_help import HELP
 from app.values import value_problem
 
 PRIMARY_TAGS = {"carousel", "grid", "textlist"}
@@ -181,3 +185,52 @@ def test_a_new_text_has_something_to_show():
     assert schema["text"]["newValues"] == {"text": "New text"}
     for tag, element in schema.items():
         assert set(element["newValues"]) <= {each["name"] for each in element["properties"]}, tag
+
+
+PROPERTIES = [(tag, prop) for tag, element in ELEMENTS.items() for prop in element.properties]
+
+
+def test_the_panel_has_an_explanation_for_each_property():
+    used = {f"{tag}.{prop.name}" if f"{tag}.{prop.name}" in HELP else prop.name for tag, prop in PROPERTIES}
+    assert used == set(HELP)
+    for tag, prop in PROPERTIES:
+        assert 10 < len(prop.help) < 190 and prop.help.endswith("."), (tag, prop.name)
+        assert prop.only_when is None or not prop.only_when.endswith("."), (tag, prop.name)
+
+
+def test_the_properties_that_the_preview_does_not_draw_are_marked():
+    # A name in the code of the drawing, or what the drawing makes from a part of a name.
+    folder = Path(__file__).parents[2] / "frontend/src"
+    code = "".join(path.read_text("utf-8") for path in
+                   [*(folder / "render").glob("*.ts"), folder / "components/Canvas.tsx", folder / "items.ts"])
+    drawn = set(re.findall(r'"(\w+)"', code)) | set(re.findall(r"\b(?:props|properties)\??\.(\w+)", code))
+    for prefix, end in (("imageSelected", "ColorEnd GradientType"), ("image", "ColorEnd GradientType"),
+                        ("background", "ColorEnd GradientType RelativeScale CornerRadius"),
+                        ("selector", "ColorEnd GradientType RelativeScale CornerRadius")):
+        drawn |= {prefix + each for each in end.split()}
+    # The same name is drawn in another element.
+    drawn -= {"scaleFactor"}
+    wrong = {f"{tag}.{prop.name}" for tag, prop in PROPERTIES if prop.in_preview != (prop.name in drawn)}
+    assert wrong - {"animation.scaleFactor", "video.iterationCount", "video.imageCropPos"} == set()
+
+
+def test_the_panel_knows_what_to_show_first_and_the_size_in_pixels():
+    schema = TestClient(app, base_url="http://localhost:8000").get("/schema").json()["elements"]
+    for tag, element in schema.items():
+        names = {prop["name"] for prop in element["properties"]}
+        assert set(element["common"]) <= names and 5 <= len(element["common"]) <= 15, tag
+    units = {prop["name"]: prop["unit"] for element in schema.values() for prop in element["properties"]}
+    assert [units[name] for name in ("pos", "cornerRadius", "backgroundVerticalPadding", "fontSize", "origin", "itemScale")] == [
+        "screen", "width", "height", "shorter", None, None]
+    for element in schema.values():
+        for prop in element["properties"]:
+            assert prop["unit"] != "screen" or prop["type"] == "NORMALIZED_PAIR", prop["name"]
+
+
+def test_the_elements_on_top_can_have_a_larger_background():
+    for tag in ("helpsystem", "clock", "systemstatus"):
+        props = {p.name: p for p in ELEMENTS[tag].properties}
+        for name in ("backgroundHorizontalPadding", "backgroundVerticalPadding"):
+            assert (props[name].default, props[name].min_value, props[name].max_value) == ((0.0, 0.0), 0.0, 1.0)
+        assert props["backgroundCornerRadius"].max_value == 0.5
+        assert props["backgroundColor"].default == "00000000"

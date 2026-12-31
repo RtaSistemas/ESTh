@@ -54,6 +54,7 @@ test("a new text shows, and its background with only a color", async ({ editor }
   await editor.importTheme(theme(box("a", "FF0000", "<pos>0 0</pos><size>0.1 0.1</size>")));
   await editor.addElement("text");
   await expect(editor.property("text")).toHaveValue("New text");
+  await editor.moreProperties();
   await editor.page.getByLabel("Color of backgroundColor").fill("#0000ff");
   await editor.expectPixel(0.64, 0.42, BLUE);
   await editor.page.getByLabel("Code of backgroundColor").fill("FF000000");
@@ -137,7 +138,7 @@ test.describe("in a full theme", () => {
     const folder = await editor.openFolder(FILES);
     await editor.row("a").click();
     await editor.row("b").click({ modifiers: ["Shift"] });
-    await expect(editor.page.getByText("The position changes only on the 16:9 screen.")).toBeVisible();
+    await expect(editor.page.getByText("Only on the 16:9 screen")).toBeVisible();
     await button(editor, "Top").click();
     await save(editor);
     expect(read(folder)).toBe(FILES["theme.xml"].replace("<pos>0.6 0.7</pos>", "<pos>0.60000 0.60000</pos>"));

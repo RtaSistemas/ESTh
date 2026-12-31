@@ -116,8 +116,8 @@ without a logo shows its name as text.
 2. In the list on the left, select `background`.
 3. On the right, click the folder button of `path`. Select `images/art/${system.theme}.jpg` and click **Use**.
    ES-DE replaces `${system.theme}` with the name of each system.
-4. The image is dark because `background` has a dark color, and ES-DE mixes the two. Put the
-   pointer on `color` and click the cross, **Remove this value**.
+4. The image is dark because `background` has a dark color, and ES-DE mixes the two. Click
+   the **?** near `color`, then **Remove the value**.
 5. Use the **System** list above the preview to see other systems.
 
 ![The window to select a path](images/path.png)
@@ -138,10 +138,10 @@ Use images that you made or that you have permission to use, mainly if you will 
 | Resize | Drag a white square at a corner. |
 | Set an exact position | Write the numbers in `pos` and `size`, on the right. |
 
-The numbers go from `0` to `1`: they are parts of the screen. `0.5 0.5` is the center, on all screens.
+The numbers are pixels of a screen of 1920 × 1080. Click **%** to see parts of the screen: `50 50` is the center, on all screens.
 
 If an element does not appear, it can be behind a different one. Select it in the list on the left and click
-**To front**, below `zIndex`. **To back** puts it behind the others.
+**To front**, near `zIndex`. **To back** puts it behind the others.
 
 An image that is larger than its file has hard edges in ES-DE. The preview shows them too. Click
 **Make it smooth** on the right, or use a larger file.

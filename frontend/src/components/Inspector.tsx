@@ -1,18 +1,20 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { fromUnit, pixelsOf, toUnit, type Unit } from "../geometry";
+import type { Group } from "../group";
 import { isColor } from "../variables";
 import { AnchorPicker } from "./AnchorPicker";
 import { ColorField } from "./ColorField";
 import { DraftInput } from "./DraftInput";
 import { Icon, TypeIcon } from "./Icon";
+import { PropertyHelp } from "./PropertyHelp";
 import { SuggestionField } from "./SuggestionField";
 import type { ElementDef, PropertyDef, ThemeElement } from "../schema/types";
 
 interface InspectorProps {
   element: ThemeElement | null;
   elementDef: ElementDef | null;
-  // Size of the set selected on the canvas. > 1 shows a summary and not the
-  // properties: use the tools to edit more than one element.
-  multiSelectedCount?: number;
+  /** Several elements: `element` has what they have in common, and a change goes to all of them. */
+  group?: { count: number; types: string; mixed: Group["mixed"] };
   onRename?: () => void;
   /** Absent when only theme.xml is on the screen. */
   onMove?: () => void;
@@ -35,6 +37,11 @@ interface InspectorProps {
   onChoosePath?: (propName: string) => void;
   /** To put the element in front of or behind the others: all of them, or the next one. */
   layer?: { canRaise: boolean; canLower: boolean; onMove: (to: "front" | "up" | "down" | "back") => void };
+  /** The text of the value in the file, when it is not the same as the value: a variable. */
+  written?: (propName: string) => string | undefined;
+  /** How to show a part of the screen. Without it, the fields have the numbers of the file. */
+  units?: { unit: Unit; reference: [number, number]; onChoose: (unit: Unit) => void };
+  /** In a group, an axis that is null keeps the value of each element. */
   onChange: (propName: string, value: unknown) => void;
 }
 
@@ -44,7 +51,7 @@ interface InspectorProps {
 export function Inspector({
   element,
   elementDef,
-  multiSelectedCount,
+  group,
   tools,
   onRename,
   onMove,
@@ -57,21 +64,27 @@ export function Inspector({
   onUseVariable,
   onChoosePath,
   layer,
+  written,
+  units,
   onChange,
 }: InspectorProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(closedSections);
-
-  if (multiSelectedCount && multiSelectedCount > 1) {
-    return (
-      <div className="inspector">
-        <div className="inspector-header">
-          <h2>{multiSelectedCount} elements selected</h2>
-          <p className="inspector-hint">Drag to move all of them together, or use these tools.</p>
-          {tools}
-        </div>
-      </div>
-    );
-  }
+  // What the panel shows first: the usual properties, and those that the element has now. The set
+  // does not change with the edits, because a field must not go to another place while the user types.
+  const [first] = useState(() =>
+    element && elementDef?.common
+      ? new Set([
+          ...elementDef.common,
+          ...elementDef.properties
+            .filter(({ name, default: standard }) => {
+              const value = element.properties[name];
+              // Without `origin`, the model of theme.xml also has the defaults.
+              return value != null && value !== "" && (!!origin || textOf(value) !== textOf(standard));
+            })
+            .map(({ name }) => name),
+        ])
+      : null
+  );
 
   if (!element || !elementDef) {
     return (
@@ -85,164 +98,177 @@ export function Inspector({
   }
 
   const { properties } = element;
+  const isSet = (name: string) => properties[name] != null;
+  const mixedOf = (name: string) => group?.mixed[name];
 
-  function renderProperty(propDef: PropertyDef) {
+  function renderNumber(
+    propDef: PropertyDef,
+    value: number | null | undefined,
+    onCommit: (value: number) => void,
+    axis?: 0 | 1
+  ) {
     const link = variable?.(propDef.name);
-    // The question "where to change?" comes only when the user stops typing.
+    const isMixed = !!mixedOf(propDef.name)?.[axis ?? 0];
+    const unit = units && propDef.unit ? units.unit : undefined;
+    const pixels = unit ? pixelsOf(propDef.unit!, units!.reference)[axis ?? 0] : 1;
+    // With this limit, a negative number is not a size: -1 is "the same as the other axis".
+    const isCode = (number: number) => propDef.minValue === -1 && number < 0;
+    const shown = (number: number) => (unit && !isCode(number) ? toUnit(number, pixels, unit) : number);
+    // Without a value, the 0 0 in the fields is not a mistake of the user.
+    const hasMin = propDef.minValue !== null && (axis === undefined || value != null);
+    return (
+      <div className="axis-field" key={axis}>
+        {axis !== undefined && <span className="axis-tag">{(SIDES[propDef.unit ?? ""] ?? "XY")[axis]}</span>}
+        <DraftInput
+          type="number"
+          step={unit === "px" || propDef.type === "UNSIGNED_INTEGER" ? 1 : unit ? 0.1 : axis === undefined ? 0.01 : 0.001}
+          min={hasMin ? shown(propDef.minValue!) : undefined}
+          max={propDef.maxValue === null ? undefined : shown(propDef.maxValue)}
+          value={isMixed ? "" : value == null ? (axis === undefined ? "" : "0") : String(shown(value))}
+          placeholder={isMixed ? "Mixed" : propDef.name === "zIndex" ? String(elementDef!.defaultZIndex) : undefined}
+          // The question "where to change?" comes only when the user stops typing.
+          atEnd={!!link && !link.changes}
+          onCommit={(text) => onCommit(unit && !isCode(Number(text)) ? fromUnit(Number(text), pixels, unit) : Number(text))}
+        />
+        {unit && <span className="axis-unit">{unit}</span>}
+      </div>
+    );
+  }
+
+  function renderInput(propDef: PropertyDef): ReactNode {
+    const { name } = propDef;
+    const link = variable?.(name);
     const atEnd = !!link && !link.changes;
-    const value = properties[propDef.name] ?? propDef.default;
+    const value = properties[name] ?? propDef.default;
+    const isMixed = !!mixedOf(name);
 
     if (propDef.type === "NORMALIZED_PAIR") {
-      const [x, y] = (value as [number, number]) ?? [0, 0];
-      // Without a value, the 0 0 in the fields is not a mistake of the user.
-      const min = value == null ? undefined : propDef.minValue ?? undefined;
+      const pair = (value as [number, number] | null) ?? null;
+      const mixed = mixedOf(name) ?? [false, false];
+      const change = (axis: 0 | 1) => (next: number) =>
+        onChange(name, [0, 1].map((each) => (each === axis ? next : mixed[each] ? null : pair?.[each] ?? 0)));
+      const fields = ([0, 1] as const).map((axis) => renderNumber(propDef, pair?.[axis], change(axis), axis));
+      if (name !== "origin") return <div className="prop-pair">{fields}</div>;
       return (
-        <div className="prop-row">
-          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
-          <div className="prop-pair">
-            <div className="axis-field">
-              <span className="axis-tag">X</span>
-              <DraftInput
-                type="number"
-                step={0.001}
-                min={min}
-                max={propDef.maxValue ?? undefined}
-                value={String(x)}
-                atEnd={atEnd}
-                onCommit={(text) => onChange(propDef.name, [Number(text), y])}
-              />
-            </div>
-            <div className="axis-field">
-              <span className="axis-tag">Y</span>
-              <DraftInput
-                type="number"
-                step={0.001}
-                min={min}
-                max={propDef.maxValue ?? undefined}
-                value={String(y)}
-                atEnd={atEnd}
-                onCommit={(text) => onChange(propDef.name, [x, Number(text)])}
-              />
-            </div>
-          </div>
+        <div className="prop-origin-row">
+          <AnchorPicker value={mixed.includes(true) ? null : pair ?? [0, 0]} onChange={(next) => onChange(name, next)} />
+          <div className="prop-pair is-column">{fields}</div>
         </div>
       );
     }
 
     if (propDef.type === "FLOAT" || propDef.type === "UNSIGNED_INTEGER") {
+      const field = renderNumber(propDef, value as number | null, (next) => onChange(name, next));
+      if (name !== "zIndex" || !layer) return field;
       return (
-        <div className="prop-row">
-          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
-          <DraftInput
-            className="number-input"
-            type="number"
-            step={propDef.type === "FLOAT" ? 0.01 : 1}
-            min={propDef.minValue ?? undefined}
-            max={propDef.maxValue ?? undefined}
-            value={String(value ?? "")}
-            placeholder={propDef.name === "zIndex" ? `${elementDef!.defaultZIndex} (default)` : undefined}
-            atEnd={atEnd}
-            onCommit={(text) => onChange(propDef.name, Number(text))}
-          />
+        <div className="layer-row">
+          {field}
+          {LAYERS.map(({ to, label, title, icon }) => (
+            <button
+              key={to}
+              type="button"
+              className="btn btn-icon"
+              aria-label={label}
+              title={`${label}: ${title}`}
+              disabled={to === "front" || to === "up" ? !layer.canRaise : !layer.canLower}
+              onClick={() => layer.onMove(to)}
+            >
+              <Icon name={icon} size={14} />
+            </button>
+          ))}
         </div>
       );
     }
 
     if (propDef.type === "BOOLEAN") {
       return (
-        <div className="prop-row">
-          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
+        <div className="switch-row">
           <label className="switch">
             <input
               type="checkbox"
-              checked={Boolean(value)}
-              onChange={(e) => onChange(propDef.name, e.target.checked)}
+              aria-label={name}
+              checked={!isMixed && Boolean(value)}
+              onChange={(e) => onChange(name, e.target.checked)}
             />
             <span className="switch-track" />
             <span className="switch-thumb" />
           </label>
+          {isMixed && <span>Mixed</span>}
         </div>
       );
     }
 
     if (propDef.type === "STRING" && propDef.validValues) {
       return (
-        <div className="prop-row">
-          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
-          <select
-            className="select-input"
-            value={(value as string) ?? ""}
-            onChange={(e) => onChange(propDef.name, e.target.value)}
-          >
-            {value == null && <option value="">automatic</option>}
-            {propDef.validValues.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </div>
+        <select
+          className="select-input"
+          value={isMixed ? "" : (value as string) ?? ""}
+          onChange={(e) => onChange(name, e.target.value)}
+        >
+          {isMixed ? <option value="" disabled>Mixed</option> : value == null && <option value="">automatic</option>}
+          {propDef.validValues.map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+        </select>
       );
     }
 
     if (propDef.type === "COLOR") {
-      const final = String(resolved?.[propDef.name] ?? value);
-      const color = isColor(final) ? final : "FFFFFFFF";
+      const final = String(resolved?.[name] ?? value);
       return (
-        <div className="prop-row">
-          <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
-          <ColorField
-            name={propDef.name}
-            written={String(value ?? "")}
-            color={color}
-            atEnd={atEnd}
-            onChange={(next) => onChange(propDef.name, next)}
-          />
-        </div>
+        <ColorField
+          name={name}
+          written={String(value ?? "")}
+          color={isColor(final) ? final : "FFFFFFFF"}
+          atEnd={atEnd}
+          isMixed={isMixed}
+          onChange={(next) => onChange(name, next)}
+        />
       );
     }
 
     // PATH, free STRING and other types: simple text input
+    const text = isMixed ? "" : (value as string) ?? "";
     const input = (
       <DraftInput
         className="text-input"
         type="text"
-        value={(value as string) ?? ""}
+        value={text}
+        placeholder={isMixed ? "Mixed" : undefined}
         allowEmpty
-        onCommit={(text) => onChange(propDef.name, text)}
+        onCommit={(next) => onChange(name, next)}
       />
     );
-    return (
-      <div className="prop-row">
-        <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
-        {propDef.type === "PATH" && onChoosePath ? (
-          <div className="path-field">
-            {input}
-            <button
-              type="button"
-              className="btn btn-icon"
-              aria-label={`Choose a file for ${propDef.name}`}
-              title="Choose from the files of the theme"
-              onClick={() => onChoosePath(propDef.name)}
-            >
-              <Icon name="folder" size={14} />
-            </button>
-          </div>
-        ) : propDef.suggestions?.length ? (
-          <SuggestionField
-            key={`${element!.type} ${element!.name}`}
-            name={propDef.name}
-            value={(value as string) ?? ""}
-            suggestions={propDef.suggestions}
-            max={propDef.maxSuggestions}
-            onChoose={(chosen) => onChange(propDef.name, chosen)}
+    if (propDef.type === "PATH" && propDef.asset !== "folder" && onChoosePath) {
+      return (
+        <div className="path-field">
+          {input}
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label={`Choose a file for ${name}`}
+            title="Choose from the files of the theme"
+            onClick={() => onChoosePath(name)}
           >
-            {input}
-          </SuggestionField>
-        ) : (
-          input
-        )}
-      </div>
+            <Icon name="folder" size={14} />
+          </button>
+        </div>
+      );
+    }
+    if (!propDef.suggestions?.length) return input;
+    return (
+      <SuggestionField
+        key={`${element!.type} ${element!.name}`}
+        name={name}
+        value={text}
+        suggestions={propDef.suggestions}
+        max={propDef.maxSuggestions}
+        onChoose={(chosen) => onChange(name, chosen)}
+      >
+        {input}
+      </SuggestionField>
     );
   }
 
@@ -260,126 +286,129 @@ export function Inspector({
   }
 
   function renderField(propDef: PropertyDef) {
-    const reason = lockReason?.(propDef.name);
-    const from = origin?.(propDef.name);
-    const link = variable?.(propDef.name);
-    const isSet = propDef.name in properties && properties[propDef.name] != null;
+    const { name } = propDef;
+    const reason = lockReason?.(name);
+    const from = origin?.(name);
+    const link = variable?.(name);
+    const showsPlace = isSet(name) && !!origin && (from?.label ?? "theme.xml") !== mainPlace;
+    const text = mixedOf(name) ? "different values" : written?.(name) ?? textOf(properties[name]);
     return (
-      <fieldset
-        key={propDef.name}
-        className={`prop-field${isSet ? "" : " is-default"}`}
-        disabled={!!reason}
-        title={reason ?? from?.detail}
-      >
-        {reason && (
-          <span className="prop-lock" role="img" aria-label={reason}>
-            <Icon name="lock" size={12} />
-          </span>
-        )}
-        {renderProperty(propDef)}
-        {propDef.name === "origin" && (
-          <AnchorPicker
-            value={(properties.origin ?? propDef.default ?? [0, 0]) as [number, number]}
-            onChange={(next) => onChange("origin", next)}
-          />
-        )}
-        {propDef.name === "zIndex" && layer && (
-          <div className="layer-buttons">
-            <button type="button" className="btn" disabled={!layer.canRaise} title="In front of all the others" onClick={() => layer.onMove("front")}>
-              To front
-            </button>
-            <button type="button" className="btn" disabled={!layer.canRaise} title="In front of the next one (Ctrl+])" onClick={() => layer.onMove("up")}>
-              One up
-            </button>
-            <button type="button" className="btn" disabled={!layer.canLower} title="Behind the next one (Ctrl+[)" onClick={() => layer.onMove("down")}>
-              One down
-            </button>
-            <button type="button" className="btn" disabled={!layer.canLower} title="Behind all the others" onClick={() => layer.onMove("back")}>
-              To back
-            </button>
-          </div>
-        )}
-        {isSet && !reason && (
-          <button
-            type="button"
-            className="prop-link prop-clear"
-            aria-label={`Remove the value of ${propDef.name}`}
-            title="Remove this value"
-            onClick={() => onChange(propDef.name, null)}
-          >
-            <Icon name="close" size={12} />
-          </button>
-        )}
-        {onUseVariable && !reason && (
-          <button
-            type="button"
-            className="prop-link"
-            aria-label={`Use a variable in ${propDef.name}`}
-            title="Use a variable"
-            onClick={() => onUseVariable(propDef.name)}
-          >
-            <Icon name="link" size={12} />
-          </button>
-        )}
-        {link && (
-          <p className="prop-variable">
-            <Icon name="link" size={12} />
-            <span>
-              Variable {link.name}
-              {link.changes && (
-                <>
-                  . The changes go to {link.changes}.{" "}
-                  <button type="button" onClick={() => onForgetVariable?.(link.name)}>
-                    Ask again
-                  </button>
-                </>
+      <div key={name} className="prop-item">
+        <PropertyHelp
+          propDef={propDef}
+          written={isSet(name) ? text : undefined}
+          onRemove={isSet(name) && !reason ? () => onChange(name, null) : undefined}
+          onUseVariable={onUseVariable && !reason ? () => onUseVariable(name) : undefined}
+        />
+        <fieldset
+          className={`prop-field${isSet(name) ? "" : " is-default"}`}
+          disabled={!!reason}
+          title={reason ?? from?.detail}
+        >
+          <div className="prop-row">
+            <label className="prop-label" title={name}>
+              {breakable(name)}
+              {reason && (
+                <span className="prop-lock" role="img" aria-label={reason}>
+                  <Icon name="lock" size={12} />
+                </span>
               )}
-            </span>
-          </p>
-        )}
-        {isSet && origin && (from?.label ?? "theme.xml") !== mainPlace && (
-          <p className="prop-origin" title={from?.label}>
-            {from?.label ?? "theme.xml"}
-          </p>
-        )}
-      </fieldset>
+            </label>
+            {renderInput(propDef)}
+          </div>
+          {(link || showsPlace) && (
+            <div className="prop-notes">
+              {link && (
+                <p className="prop-variable">
+                  <Icon name="link" size={12} />
+                  <span>
+                    Variable {link.name}
+                    {link.changes && (
+                      <>
+                        . The changes go to {link.changes}.{" "}
+                        <button type="button" onClick={() => onForgetVariable?.(link.name)}>
+                          Ask again
+                        </button>
+                      </>
+                    )}
+                  </span>
+                </p>
+              )}
+              {showsPlace && (
+                <p className="prop-origin" title={from?.label}>
+                  {from?.label ?? "theme.xml"}
+                </p>
+              )}
+            </div>
+          )}
+        </fieldset>
+      </div>
     );
   }
+
+  const inOrder = SECTIONS.flatMap(({ title }) => elementDef.properties.filter((propDef) => sectionOf(propDef) === title));
+  const isFirst = ({ name }: PropertyDef) => first === null || first.has(name);
+  const place = inOrder.filter((propDef) => isFirst(propDef) && sectionOf(propDef) === PLACE);
+  const look = inOrder.filter((propDef) => isFirst(propDef) && sectionOf(propDef) !== PLACE);
+  const more = inOrder.filter((propDef) => !isFirst(propDef));
+
+  const section = (title: string, content: ReactNode, extra?: ReactNode, count?: number) => (
+    <section className="prop-section">
+      <div className="section-title">
+        <button className="section-toggle" aria-expanded={!closed.has(title)} onClick={() => toggle(title)}>
+          {title}{" "}
+          {count !== undefined && <span className="count">{count}</span>}
+          <Icon name="chevron" size={14} />
+        </button>
+        {extra}
+      </div>
+      {!closed.has(title) && <div className="inspector-body">{content}</div>}
+    </section>
+  );
 
   return (
     <div className="inspector">
       <div className="inspector-header">
-        <div className="inspector-title">
-          {/* The color comes from the group in the schema (primary/secondary), not from the tag name. */}
-          <span
-            className="type-badge"
-            style={
-              {
-                "--type-badge-color":
-                  elementDef.group === "primary" ? "var(--badge-primary-group)" : "var(--badge-secondary-group)",
-              } as React.CSSProperties
-            }
-          >
-            <TypeIcon type={element.type} size={14} />
-            {element.type}
-          </span>
-          <p className="inspector-name">{element.name}</p>
-          {onRename && (
-            <button className="btn btn-icon" aria-label="Rename" title="Rename (F2)" onClick={onRename}>
-              <Icon name="edit" />
-            </button>
-          )}
-          {onMove && (
-            <button
-              className="btn btn-icon"
-              aria-label="Move or copy"
-              title="Move or copy to another place in the theme"
-              onClick={onMove}
+        {group ? (
+          <>
+            <h2>{group.count} elements selected</h2>
+            <p className="inspector-hint">
+              {group.types}. A change here applies to {group.count === 2 ? "both" : "all"} of them.
+            </p>
+          </>
+        ) : (
+          <div className="inspector-title">
+            {/* The color comes from the group in the schema (primary/secondary), not from the tag name. */}
+            <span
+              className="type-badge"
+              style={
+                {
+                  "--type-badge-color":
+                    elementDef.group === "primary" ? "var(--badge-primary-group)" : "var(--badge-secondary-group)",
+                } as React.CSSProperties
+              }
             >
-              <Icon name="move" />
-            </button>
-          )}
-        </div>
+              <TypeIcon type={element.type} size={14} />
+              {element.type}
+            </span>
+            <p className="inspector-name">{element.name}</p>
+            {onRename && (
+              <button className="btn btn-icon" aria-label="Rename" title="Rename (F2)" onClick={onRename}>
+                <Icon name="edit" />
+              </button>
+            )}
+            {onMove && (
+              <button
+                className="btn btn-icon"
+                aria-label="Move or copy"
+                title="Move or copy to another place in the theme"
+                onClick={onMove}
+              >
+                <Icon name="move" />
+              </button>
+            )}
+          </div>
+        )}
         {mainPlace && <p className="prop-origin" title={mainPlace}>
             {mainPlace}
           </p>}
@@ -387,37 +416,69 @@ export function Inspector({
         {tools}
       </div>
 
-      {SECTIONS.map(({ title }) => {
-        const shown = elementDef.properties.filter((propDef) => sectionOf(propDef) === title);
-        return (
-          shown.length > 0 && (
-            <section key={title} className="prop-section">
-              <button className="section-toggle" aria-expanded={!closed.has(title)} onClick={() => toggle(title)}>
-                {title}
-                <Icon name="chevron" size={14} />
-              </button>
-              {!closed.has(title) && <div className="inspector-body">{shown.map(renderField)}</div>}
-            </section>
-          )
-        );
-      })}
+      {place.length > 0 && section(PLACE, place.map(renderField), units && (
+        <div className="segmented unit-choice" role="group" aria-label="Show sizes in">
+          {(["px", "%"] as const).map((unit) => (
+            <button
+              key={unit}
+              type="button"
+              aria-pressed={units.unit === unit}
+              title={unit === "px" ? `Pixels of a screen of ${units.reference.join(" × ")}` : "Parts of the screen, from 0 to 100"}
+              onClick={() => units.onChoose(unit)}
+            >
+              {unit}
+            </button>
+          ))}
+        </div>
+      ))}
+      {look.length > 0 && section("Content and look", look.map(renderField))}
+      {more.length > 0 && section(
+        MORE,
+        more.map((propDef, index) => (
+          <Fragment key={propDef.name}>
+            {(!index || sectionOf(more[index - 1]) !== sectionOf(propDef)) && <h3>{sectionOf(propDef)}</h3>}
+            {renderField(propDef)}
+          </Fragment>
+        )),
+        undefined,
+        more.length
+      )}
     </div>
   );
 }
 
+const PLACE = "Position and size";
+const MORE = "More properties";
+
+/** The two numbers of a pair that is on one side of the screen only: left and right, or top and bottom. */
+const SIDES: Record<string, string> = { width: "LR", height: "TB" };
+
+const LAYERS = [
+  { to: "front", label: "To front", title: "in front of all the others", icon: "toFront" },
+  { to: "up", label: "One up", title: "in front of the next one (Ctrl+])", icon: "oneUp" },
+  { to: "down", label: "One down", title: "behind the next one (Ctrl+[)", icon: "oneDown" },
+  { to: "back", label: "To back", title: "behind all the others", icon: "toBack" },
+] as const;
+
+/** The value as the file has it. */
+const textOf = (value: unknown) =>
+  (Array.isArray(value) ? value : [value])
+    .map((part) => (typeof part === "number" ? String(Math.round(part * 1e5) / 1e5) : String(part)))
+    .join(" ");
+
 // Only to arrange the panel: the value type and the property name count, never the
 // element type. What does not fit goes to the last section.
 const SECTIONS: Array<{ title: string; has: (propDef: PropertyDef) => boolean }> = [
-  { title: "Position and size", has: ({ name }) => /^(pos|size|origin|rotation.*|zIndex|(max|min|crop)Size)$/.test(name) },
-  { title: "Colors", has: ({ name, type }) => type === "COLOR" || /opacity|gradient|saturation|brightness/i.test(name) },
-  { title: "Image", has: ({ name, type }) => (type === "PATH" && !name.startsWith("font")) || /image|tile|corner|flip|interpolation/i.test(name) },
-  { title: "Text", has: ({ name }) => /font|text|letter|line|align|format|metadata|systemdata/i.test(name) },
+  { title: PLACE, has: ({ name }) => /^(pos|size|origin|rotation.*|zIndex|(max|min|crop)Size)$/.test(name) },
+  { title: "Text", has: ({ name, type }) => type !== "COLOR" && /font|^text|letter|line|(horizontal|vertical)Align|format|metadata|systemdata|container/i.test(name) },
+  { title: "Image", has: ({ name, type }) => type === "PATH" || (type !== "COLOR" && /image|tile|corner|flip|interpolation/i.test(name) && !/gradient|saturation|brightness/i.test(name)) },
+  { title: "Colors", has: ({ name, type }) => type === "COLOR" || /opacity|gradient|saturation|brightness|dimming/i.test(name) },
   { title: "Other", has: () => true },
 ];
 const sectionOf = (propDef: PropertyDef) => SECTIONS.find(({ has }) => has(propDef))!.title;
 
 /** The closed sections, the same for all elements while the page is open. */
-let closedSections: ReadonlySet<string> = new Set();
+let closedSections: ReadonlySet<string> = new Set([MORE]);
 
 function mostCommon(values: string[]): string | undefined {
   const counts = new Map<string, number>();

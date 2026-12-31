@@ -140,7 +140,7 @@ test("a new element goes into the full theme and can be removed", async ({ edito
   await editor.addElement("image");
   await expect(editor.page.locator(".inspector-name")).toHaveText("image1");
   await editor.property("path").fill("./blue.png");
-  await editor.property("size").first().fill("0.2");
+  await editor.property("size").first().fill("384");
   await editor.expectPixel(0.36, 0.45, BLUE);
 
   await editor.page.getByRole("button", { name: "Remove selected" }).click();
@@ -251,6 +251,7 @@ test.describe("variables", () => {
     const link = () => page.getByRole("button", { name: "Use a variable in backgroundColor", exact: true });
     await editor.expectPixel(0.19, 0.02, RED);
     await editor.click(0.1, 0.1);
+    await editor.about("backgroundColor");
     await link().click();
     await dialog.getByRole("button", { name: "New", exact: true }).click();
     await expect(dialog.getByRole("textbox", { name: "Value" })).toHaveValue(/^FF0000/);
@@ -265,6 +266,7 @@ test.describe("variables", () => {
 
     // Another element uses the same variable, and the tab changes it only in the light scheme.
     await editor.click(0.4, 0.1);
+    await editor.about("backgroundColor");
     await link().click();
     await dialog.getByRole("radio", { name: "accent" }).check();
     await dialog.getByRole("button", { name: "Use", exact: true }).click();

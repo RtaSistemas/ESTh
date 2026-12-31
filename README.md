@@ -187,7 +187,7 @@ my-theme/
 
 **5. Add an element.** At the top of the list of elements, click the **+** button
 (**Add element**). A window shows the types. Click `text`. In the
-Inspector, set `pos` to `0.5` and `0.9`. Write `Hello` in the property `text`, in place of `New text`.
+Inspector, set `pos` to `960` and `972` pixels. The file keeps them as parts of the screen, `0.5` and `0.9`. Write `Hello` in the property `text`, in place of `New text`.
 
 **6. Correct an error.** At the top, click the left arrow (**Undo**) or
 the right arrow (**Redo**).
@@ -351,10 +351,28 @@ ES-DE. Drag the element to give it a position.
 
 ### Inspector
 
-The Inspector shows all the properties of one selected element, in groups. Click
+The Inspector shows the properties of the selected element. First come the usual ones and
+those that have a value. **More properties** contains all the others: click it to open it. Click
 the title of a group to close it. A change has an immediate effect on the canvas
 when the preview supports that property. A gray value is the default of ES-DE:
 the theme does not set it.
+
+**What does a property do?** Click the **?** near its name. A window explains the property, tells
+you when it has an effect, and shows the text that is in the file. It also has the buttons
+**Use a variable** and **Remove the value**.
+
+**Pixels or percent.** The buttons **px** and **%** select how the Inspector shows positions and sizes. The pixels are
+those of the screen shape that you see, for example 1920 × 1080. The file does not change: it always has
+parts of the screen, from `0` to `1`. Properties that are not parts of the screen, such as `opacity`, stay as they are.
+
+**More than one element.** Select elements with `Shift` and a click. The Inspector shows the properties
+that all of them have, and a change goes to all of them. It is one Undo step.
+
+- **Mixed** means that the elements have different values. If you write a value, all of them get it.
+- `pos` and `size` have two numbers. If you change only one, each element keeps its other number.
+- `path` does not show if the files that contain the elements are in different folders, because the
+  same path would be a different file.
+- Properties that contain a variable work as with one element. ESTh asks one time for all of them.
 
 The text below the name of the element shows the file and the block that contain
 most of its values, for example `theme.xml › variant "list"`. If a value comes
@@ -378,9 +396,9 @@ The two buttons near the name change the element itself:
 
 Some properties have a button that helps you:
 
-- **To front** and **To back**, below `zIndex`, put the element in front of all the others, or behind them.
+- The arrows near `zIndex` change what is in front. **To front** and **To back** put the element in front of all the others, or behind them.
   **One up** and **One down** move it past the next element only.
-- The nine points below `origin` select the point of the element that is at `pos`. The element stays in
+- The nine points of `origin` select the point of the element that is at `pos`. The element stays in
   its place, because `pos` changes too. This is also true if you write the numbers. If you
   want `pos` with a special value, change `origin` first.
 - A color has three parts: the color chooser, the code (`RRGGBB` or `RRGGBBAA`) and the opacity from 0 to 100.
@@ -402,7 +420,7 @@ At the top, the Inspector has buttons to align the selected elements:
 | **Across** / **Down** | Makes the spaces between three or more elements equal. The first and the last one stay. |
 
 An element with `rotation` aligns by the area that it fills. Many themes have a different position for each screen
-shape. Then the buttons change only the shape that you see, and a line below them tells you which one.
+shape. Then the buttons change only the shape that you see, and a text near them tells you which one.
 Select another shape in the **Screen** list above the preview, and align again.
 
 If a tool cannot change an element, a yellow message above the preview tells you which one and why. If
@@ -638,8 +656,8 @@ variable, and you change that text. To change the variable, use the
 Some properties have an effect only when a different one has no value. For
 example, ES-DE uses `maxSize` of an image only if the image has no `size`.
 
-1. Point to the property.
-2. Click the button with the cross, **Remove this value**.
+1. Click the **?** near the name of the property.
+2. Click **Remove the value**.
 
 The property goes out of the file, and ES-DE uses its default value. **Undo**
 brings it back.
@@ -650,8 +668,8 @@ If many elements have the same color, a variable lets you change all of them at
 the same time. You can also give the variable a different value in each color
 scheme.
 
-1. Select an element and point to the property, for example `color`.
-2. Click the button with the chain, **Use a variable**.
+1. Select an element and click the **?** near the property, for example `color`.
+2. Click **Use a variable**.
 3. Click **From the theme** to select a variable that exists. Or click
    **New**, write a name, and click **Create and use**.
 
@@ -802,9 +820,9 @@ Import the variables again for each color scheme that you want to see.
 | `clock` | both | no limit | The time 14:32, in the format of the theme |
 | `systemstatus` | both | no limit | Wi-Fi and battery |
 
-ESTh supports the properties for position and the most common properties for
-appearance. It does not support all the properties of ES-DE. For the full
-list, refer to the
+The Inspector has all the properties of these elements, except the attributes that give an icon to one badge,
+controller or button, and those of `gameselector`. ESTh keeps them in the file. The preview does not show the effect of all the properties: the **?** of a
+property tells you. For the full description, refer to the
 [ES-DE theme documentation](https://gitlab.com/es-de/emulationstation-de/-/blob/master/THEMES.md).
 
 ## Where ESTh keeps your work
@@ -1080,7 +1098,9 @@ backend/
 │   ├── systems.py                 names of the game systems of ES-DE
 │   ├── variables.py               variables of a color scheme
 │   ├── geometry.py                fractions to pixels, and back
-│   └── schema/es_de_elements.py   definition of the elements
+│   └── schema/
+│       ├── es_de_elements.py       definition of the elements
+│       └── property_help.py        explanation of each property
 ├── esth.py                        ESTh as one program
 ├── package.py                     puts the executable and the licenses in one download
 └── tests/
@@ -1116,6 +1136,7 @@ frontend/
 │   ├── components/RemoveDialog.tsx    places to remove an element from
 │   ├── components/Inspector.tsx   property panel
 │   ├── components/ArrangePanel.tsx  buttons to align elements
+│   ├── components/PropertyHelp.tsx  explanation of a property
 │   ├── components/ColorField.tsx  color, code and opacity
 │   ├── components/AnchorPicker.tsx  the nine points of `origin`
 │   ├── components/FolderDialog.tsx    selection of the theme folder
@@ -1135,7 +1156,8 @@ frontend/
 │   ├── api.ts                     requests to the backend, and errors
 │   ├── model.ts                   copies of the model, element names
 │   ├── schema/types.ts            types and variable replacement
-│   ├── geometry.ts                same calculations as geometry.py
+│   ├── geometry.ts                same calculations as geometry.py, and pixels or percent
+│   ├── group.ts                   some elements in the Inspector as if they were one
 │   ├── persistence.ts             project in localStorage
 │   ├── assetStorage.ts            images in IndexedDB
 │   └── styles.css

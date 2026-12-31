@@ -3,7 +3,8 @@ const ROWS = ["top", "center", "bottom"];
 const COLUMNS = ["left", "center", "right"];
 
 interface AnchorPickerProps {
-  value: [number, number];
+  /** Null when the selected elements have different points. */
+  value: [number, number] | null;
   onChange: (value: [number, number]) => void;
 }
 
@@ -19,7 +20,7 @@ export function AnchorPicker({ value, onChange }: AnchorPickerProps) {
               key={name}
               type="button"
               aria-label={`Origin at the ${name}`}
-              aria-pressed={value[0] === x && value[1] === y}
+              aria-pressed={value?.[0] === x && value[1] === y}
               title={`${name}: the element stays in its place`}
               onClick={() => onChange([x, y])}
             />

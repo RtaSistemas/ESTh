@@ -59,23 +59,23 @@ test("to type a number, or to move with the arrow keys, is one Undo step", async
   await editor.click(0.3, 0.3);
   const x = editor.property("pos").first();
   await x.press("ControlOrMeta+a");
-  await x.pressSequentially("0.123");
-  await expect(x).toHaveValue("0.123");
+  await x.pressSequentially("236.2");
+  await expect(x).toHaveValue("236.2");
   await editor.page.keyboard.press("ControlOrMeta+z");
-  await expect(x).toHaveValue("0.2");
+  await expect(x).toHaveValue("384");
   await editor.page.keyboard.press("ControlOrMeta+Shift+z");
-  await expect(x).toHaveValue("0.123");
+  await expect(x).toHaveValue("236.2");
 
   // An empty field is not zero.
   await x.fill("");
   await x.blur();
-  await expect(x).toHaveValue("0.123");
+  await expect(x).toHaveValue("236.2");
 
   for (let step = 0; step < 4; step++) await editor.page.keyboard.press("ArrowLeft");
   await editor.undo.click();
-  await expect(x).toHaveValue("0.123");
+  await expect(x).toHaveValue("236.2");
   await editor.undo.click();
-  await expect(x).toHaveValue("0.2");
+  await expect(x).toHaveValue("384");
 });
 
 test("Delete removes, but not while the user types", async ({ editor }) => {
@@ -167,7 +167,7 @@ test("Ctrl+S ends the field, saves, and the status follows the disk", async ({ e
   const { page } = editor;
   const status = page.locator(".folder-status");
   await editor.row("a").click();
-  await editor.property("pos").first().fill("0.5");
+  await editor.property("pos").first().fill("960");
   await expect(status).toContainText("Not saved");
   // The status is still correct after a reload.
   await page.reload();
@@ -217,13 +217,13 @@ test("a number that is a variable asks only when the user stops typing", async (
   await editor.row("t").click();
   const size = editor.property("fontSize");
   await size.press("ControlOrMeta+a");
-  await size.pressSequentially("0.055");
+  await size.pressSequentially("59.4");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(size).toHaveValue("0.055");
+  await expect(size).toHaveValue("59.4");
   // Ctrl+S ends the field: the question comes before the save.
   await size.press("ControlOrMeta+s");
   await page.getByRole("button", { name: "Change x" }).click();
-  await expect(size).toHaveValue("0.055");
+  await expect(size).toHaveValue("59.4");
   expect(readFileSync(join(folder, "theme.xml"), "utf8")).toContain("<x>0.02</x>");
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.locator(".folder-status")).toContainText("Saved");

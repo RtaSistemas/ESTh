@@ -145,6 +145,16 @@ export class Editor {
       .locator("input");
   }
 
+  /** Opens the list with the properties that are not among the usual ones. */
+  moreProperties() {
+    return this.page.getByRole("button", { name: /^More properties/ }).click();
+  }
+
+  /** Opens the explanation of a property: the commands for its value are there. */
+  about(name: string) {
+    return this.page.getByRole("button", { name: `About ${name}`, exact: true }).click();
+  }
+
   /** Color drawn at a point of the canvas (without the page background). */
   pixel(x: number, y: number): Promise<Rgba> {
     return this.canvas.evaluate(

@@ -53,7 +53,7 @@ describe("Inspector: the layer of the element", () => {
   it("shows the default of zIndex, and moves to the front or the back", () => {
     const onLayer = vi.fn();
     render(<Inspector element={{ ...ELEMENT, properties: {} }} elementDef={def([zIndex])} layer={{ canRaise: true, canLower: false, onMove: onLayer }} onChange={vi.fn()} />);
-    expect(screen.getByPlaceholderText("30 (default)")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("30")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "To front" }));
     expect(onLayer).toHaveBeenCalledWith("front");
     expect(screen.getByRole("button", { name: "To back" })).toBeDisabled();
@@ -92,14 +92,14 @@ describe("Inspector: a property with suggestions", () => {
 
   it("adds a second choice, for a game without the first one", () => {
     const onChange = show("cover");
-    expect(screen.queryByRole("button", { name: "Use none if the others do not exist" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Use fanart if the others do not exist" }));
+    expect(screen.queryByRole("button", { name: "Also use none" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Also use fanart" }));
     expect(onChange).toHaveBeenCalledWith("imageType", "cover,fanart");
   });
 
   it.each([["cover, fanart"], ["none"], [undefined], ["${media}"]])("does not offer one more with %s", (value) => {
     show(value);
-    expect(screen.queryByRole("button", { name: /if the others/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Also use/ })).not.toBeInTheDocument();
   });
 });
 
@@ -109,17 +109,124 @@ describe("Inspector: states without an element", () => {
     expect(screen.getByText(/Select an element on the canvas/)).toBeInTheDocument();
   });
 
-  it("shows the count when multiSelectedCount > 1, even with element/elementDef", () => {
-    render(
-      <Inspector element={ELEMENT} elementDef={ELEMENT_DEF} multiSelectedCount={3} onChange={vi.fn()} />
-    );
-    expect(screen.getByText(/3 elements selected/)).toBeInTheDocument();
-    expect(screen.queryByText("image")).not.toBeInTheDocument();
+  it("one element shows its type", () => {
+    render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
+    expect(screen.getByText("image")).toBeInTheDocument();
+  });
+});
+
+describe("Inspector: several elements", () => {
+  const show = (mixed: Record<string, [boolean, boolean]>, onChange = vi.fn()) => {
+    render(<Inspector element={{ ...ELEMENT, type: "", name: "" }} elementDef={ELEMENT_DEF} group={{ count: 3, types: "2 text, 1 image", mixed }} onChange={onChange} />);
+    return onChange;
+  };
+  const field = (name: string) => screen.getByText(name).closest(".prop-row")!;
+
+  it("says what a change does, and shows the values that are the same", () => {
+    show({});
+    expect(screen.getByText("3 elements selected")).toBeInTheDocument();
+    expect(screen.getByText("2 text, 1 image. A change here applies to all of them.")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Mixed")).not.toBeInTheDocument();
+    expect(field("path").querySelector("input")).toHaveValue("./core/frame.png");
   });
 
-  it("edits normally when multiSelectedCount is 1 or 0", () => {
-    render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} multiSelectedCount={1} onChange={vi.fn()} />);
-    expect(screen.getByText("image")).toBeInTheDocument();
+  it("a different value is Mixed in each type of field", () => {
+    const all = Object.fromEntries(ELEMENT_DEF.properties.map(({ name }) => [name, [true, true] as [boolean, boolean]]));
+    show(all);
+    expect(screen.getAllByPlaceholderText("Mixed")).toHaveLength(5); // pos (2), zIndex, color, path
+    expect(field("tile").textContent).toContain("Mixed");
+    expect(field("horizontalAlignment").querySelector("select")!.selectedOptions[0].text).toBe("Mixed");
+    expect(screen.queryByLabelText("Opacity of color")).not.toBeInTheDocument();
+  });
+
+  it("the axis that is different stays as it is in each element", () => {
+    const onChange = show({ pos: [true, false] });
+    const [x, y] = field("pos").querySelectorAll("input");
+    expect([x.value, y.value]).toEqual(["", "0.25"]);
+    fireEvent.change(y, { target: { value: "0.5" } });
+    expect(onChange).toHaveBeenLastCalledWith("pos", [null, 0.5]);
+    fireEvent.change(x, { target: { value: "0.1" } });
+    expect(onChange).toHaveBeenLastCalledWith("pos", [0.1, 0.25]);
+  });
+});
+
+describe("Inspector: what shows first", () => {
+  const common = { ...ELEMENT_DEF, common: ["pos", "path"] };
+  const element = { ...ELEMENT, properties: { pos: [0.5, 0.25], zIndex: 10 } };
+
+  it("the usual properties and those with a value; the others are one click away", () => {
+    const { rerender } = render(<Inspector element={element} elementDef={common} onChange={vi.fn()} />);
+    expect(["pos", "zIndex", "path"].every((name) => screen.queryByText(name))).toBe(true);
+    expect(screen.queryByText("tile")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More properties 3" }));
+    expect(screen.getByText("tile")).toBeInTheDocument();
+    // A field stays in its place after its first value: the user can be in the middle of it.
+    rerender(<Inspector element={{ ...element, properties: { ...element.properties, tile: true } }} elementDef={common} onChange={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "More properties 3" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More properties 3" }));
+  });
+});
+
+describe("Inspector: pixels or percent", () => {
+  const units = (unit: "px" | "%") => ({ unit, reference: [1920, 1080] as [number, number], onChoose: vi.fn() });
+  const def = (name: string, unit: "screen" | "height" | "shorter" | null, type: "NORMALIZED_PAIR" | "FLOAT" = "FLOAT") =>
+    ({ ...ELEMENT_DEF.properties[0], name, type, unit, default: null, minValue: 0, maxValue: 1 });
+  const elementDef = { ...ELEMENT_DEF, properties: [def("pos", "screen", "NORMALIZED_PAIR"), def("fontSize", "shorter"), def("opacity", null)] };
+  const element = { ...ELEMENT, properties: { pos: [0.5, 0.25], fontSize: 0.045, opacity: 0.8 } };
+  const values = () => screen.getAllByRole("spinbutton").map((input) => (input as HTMLInputElement).value);
+
+  it("shows the size in the chosen unit, and gives the part of the screen to the theme", () => {
+    const onChange = vi.fn();
+    render(<Inspector element={element} elementDef={elementDef} units={units("px")} onChange={onChange} />);
+    expect(values()).toEqual(["960", "270", "48.6", "0.8"]);
+    const [x, , size] = screen.getAllByRole("spinbutton");
+    expect((x as HTMLInputElement).max).toBe("1920");
+    fireEvent.change(x, { target: { value: "192" } });
+    expect(onChange).toHaveBeenLastCalledWith("pos", [0.1, 0.25]);
+    fireEvent.change(size, { target: { value: "54" } });
+    expect(onChange).toHaveBeenLastCalledWith("fontSize", 0.05);
+  });
+
+  it("-1 is not a size, and a pair on one side has the letters of its sides", () => {
+    const onChange = vi.fn();
+    const properties = [{ ...def("itemSpacing", "screen", "NORMALIZED_PAIR"), minValue: -1 }, { ...def("backgroundMargins", "width" as never, "NORMALIZED_PAIR") }];
+    render(<Inspector element={{ ...ELEMENT, properties: { itemSpacing: [0.1, -1], backgroundMargins: [0.1, 0.2] } }} elementDef={{ ...ELEMENT_DEF, properties }} units={units("px")} onChange={onChange} />);
+    expect(values()).toEqual(["192", "-1", "192", "384"]);
+    expect([...document.querySelectorAll(".axis-tag")].map((tag) => tag.textContent)).toEqual(["X", "Y", "L", "R"]);
+    fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "-1" } });
+    expect(onChange).toHaveBeenLastCalledWith("itemSpacing", [-1, -1]);
+  });
+
+  it("percent is 100 for all the screen", () => {
+    const choice = units("%");
+    render(<Inspector element={element} elementDef={elementDef} units={choice} onChange={vi.fn()} />);
+    expect(values()).toEqual(["50", "25", "4.5", "0.8"]);
+    fireEvent.click(screen.getByRole("button", { name: "px" }));
+    expect(choice.onChoose).toHaveBeenCalledWith("px");
+  });
+});
+
+describe("Inspector: the explanation of a property", () => {
+  const path = { ...ELEMENT_DEF.properties[5], help: "The image to show.", onlyWhen: "imageType has no value", inPreview: false };
+  const open = (properties: Record<string, unknown>, props = {}) => {
+    render(<Inspector element={{ ...ELEMENT, properties }} elementDef={{ ...ELEMENT_DEF, properties: [path] }} onChange={vi.fn()} {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "About path" }));
+    return screen.getByRole("group", { name: "Help for path" });
+  };
+
+  it("tells what it does, when, and what is in the file; Esc closes it", () => {
+    const card = open({ path: "./a.png" }, { written: () => "./${name}.png" });
+    expect(card.textContent).toContain("The image to show.");
+    expect(card.textContent).toContain("only when imageType has no value.");
+    expect(card.textContent).toContain("the preview does not show it");
+    expect(card.textContent).toContain("<path>./${name}.png</path>");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "Help for path" })).not.toBeInTheDocument();
+  });
+
+  it("without a value, there is nothing to remove", () => {
+    expect(open({}).textContent).toContain("Not in the file");
+    expect(screen.queryByRole("button", { name: "Remove the value of path" })).not.toBeInTheDocument();
   });
 });
 
@@ -239,13 +346,16 @@ describe("Inspector: remove a value", () => {
     const onChange = vi.fn();
     const element = { ...ELEMENT, properties: { pos: [0.5, 0.25], color: "112233FF" } };
     render(<Inspector element={element} elementDef={ELEMENT_DEF} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "About zIndex" }));
     expect(screen.queryByRole("button", { name: "Remove the value of zIndex" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "About color" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove the value of color" }));
     expect(onChange).toHaveBeenCalledWith("color", null);
   });
 
   it("a locked property has no button", () => {
     render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={vi.fn()} lockReason={() => "Locked"} />);
+    fireEvent.click(screen.getByRole("button", { name: "About color" }));
     expect(screen.queryByRole("button", { name: /Remove the value/ })).not.toBeInTheDocument();
   });
 });

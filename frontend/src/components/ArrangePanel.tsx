@@ -24,6 +24,11 @@ export function ArrangePanel({ count, ratios, onAlign, onDistribute }: ArrangePa
   const [byScreen, setByScreen] = useState(false);
   const isOne = count === 1;
   const toScreen = isOne || byScreen;
+  const note = ratios && (
+    <p className="arrange-note" title="The other screen formats have a position of their own">
+      Only on the {ratios} screen
+    </p>
+  );
   return (
     <div className="arrange">
       <div className="arrange-title">
@@ -38,6 +43,7 @@ export function ArrangePanel({ count, ratios, onAlign, onDistribute }: ArrangePa
             </button>
           </div>
         )}
+        {isOne && note}
       </div>
       <div className={isOne ? "arrange-row" : "arrange-grid"}>
         {SIDES.map(({ side, label, icon, title }) => (
@@ -62,7 +68,7 @@ export function ArrangePanel({ count, ratios, onAlign, onDistribute }: ArrangePa
           </div>
         </>
       )}
-      {ratios && <p className="arrange-note">The position changes only on the {ratios} screen.</p>}
+      {!isOne && note}
     </div>
   );
 }
