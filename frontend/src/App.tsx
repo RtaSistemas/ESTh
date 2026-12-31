@@ -5,19 +5,20 @@ import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderAnimationUrl, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { align, around, distribute, outline, type Move, type Side } from "./arrange";
+import { align, around, covers, distribute, outline, type Move, type Side } from "./arrange";
 import { boxTopLeftToPos, resolveElementBox, type PixelBox } from "./geometry";
-import { alsoRemoved, composedItems, copyDestinations, editTarget, fileItems, fileOf, isLater, lockReason, isMain, layerOf, originOf, ratioOf, stepOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
+import { alsoRemoved, composedItems, copyDestinations, editTarget, fileItems, fileOf, isLater, lockReason, isMain, layerOf, markKey, originOf, ratioOf, stepOf, type Destination, type EditorMarks, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
-import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
+import { clearPersistedProject, loadPersistedProject, savePersistedProject, type Panel } from "./persistence";
 import { useAssets } from "./render/assets";
 import { elementSize, hasHardEdges, isHidden, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
+import { ContextMenu } from "./components/ContextMenu";
 import { CreateDialog, type Creation } from "./components/CreateDialog";
 import { ArrangePanel } from "./components/ArrangePanel";
 import { AddDialog } from "./components/AddDialog";
-import { Icon } from "./components/Icon";
+import { Icon, TypeIcon } from "./components/Icon";
 import { NewThemeDialog, type NewTheme } from "./components/NewThemeDialog";
 import { MoveDialog } from "./components/MoveDialog";
 import { RenameDialog } from "./components/RenameDialog";
@@ -167,6 +168,13 @@ export default function App() {
   const [fullTheme, setFullTheme] = useState(persisted?.fullTheme ?? true);
   const [options, setOptions] = useState<Partial<PreviewOptions>>(persisted?.options ?? {});
   const [grid, setGrid] = useState<number | null>(null);
+  const [guides, setGuides] = useState(true);
+  const [marks, setMarks] = useState<EditorMarks>(persisted?.marks ?? {});
+  const [closed, setClosed] = useState<Panel[]>(persisted?.closed ?? []);
+  // The menu of a right-click: what is under the mouse, from front to back; empty for the menu of the list.
+  const [menu, setMenu] = useState<{ ids: string[]; at: { x: number; y: number } } | null>(null);
+  // Goes to the canvas without a new drawing of the page.
+  const hover = useRef<(id: string | null) => void>(() => {});
 
   const [colorSchemes, setColorSchemes] = useState<ColorSchemeInfo[]>(persisted?.colorSchemes ?? []);
   const [selectedScheme, setSelectedScheme] = useState<string>(persisted?.selectedScheme ?? "");
@@ -249,7 +257,7 @@ export default function App() {
   // that it does not write on each key when you type a number in the Inspector).
   useEffect(() => {
     const save = () =>
-      setIsKept(savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, saved: isSaved }));
+      setIsKept(savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, saved: isSaved }));
     const timeout = setTimeout(save, 400);
     // A reload or a closed page before the pause does not lose the last edit.
     window.addEventListener("pagehide", save);
@@ -257,13 +265,14 @@ export default function App() {
       clearTimeout(timeout);
       window.removeEventListener("pagehide", save);
     };
-  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, isSaved]);
+  }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, isSaved]);
 
   function startAgain() {
     const ok = window.confirm(
       "This discards the current theme (and the undo history) and starts again. Continue?"
     );
     if (!ok) return;
+    setMarks({});
     clearPersistedProject();
     clearAssetFiles();
     setHistory({ steps: [SEED_MODEL], index: 0 });
@@ -576,6 +585,58 @@ export default function App() {
     return outline(box, Number(rotation ?? 0), rotationOrigin);
   };
 
+  // Only in the editor. What fills the screen is locked until the user unlocks it, but not a list
+  // of the systems or of the games: it is what the theme shows.
+  const locked = new Set<string>();
+  const concealed = new Set<string>();
+  for (const item of items) {
+    const mark = marks[markKey(model.folder, view, item.element)];
+    const isPlaced = !!item.element.properties.pos || !scene.placeholders;
+    const isList = schema?.elements[item.element.type]?.instancesPerView === "single";
+    if (mark?.locked ?? (isPlaced && !isList && covers(boxOf(item), scene.reference))) locked.add(item.id);
+    if (mark?.hidden) concealed.add(item.id);
+  }
+  // The canvas and its marks depend on what is in the sets, not on the objects.
+  const lockedIds = useMemo(() => locked, [[...locked].join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const concealedIds = useMemo(() => concealed, [[...concealed].join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function mark(ids: string[], change: EditorMarks[string]) {
+    const chosen = items.filter(({ id }) => ids.includes(id));
+    setMarks((prev) => ({
+      ...prev,
+      ...Object.fromEntries(
+        chosen.map(({ element }) => {
+          const key = markKey(model.folder, view, element);
+          return [key, { ...prev[key], ...change }];
+        })
+      ),
+    }));
+  }
+
+  const areLocked = selectedItems.length > 0 && selectedItems.every(({ id }) => locked.has(id));
+  const areConcealed = selectedItems.length > 0 && selectedItems.every(({ id }) => concealed.has(id));
+
+  function selectArea(ids: string[], additive: boolean) {
+    if (ids.length) setTab("element");
+    setSelected((prev) => (additive ? [...new Set([...prev, ...ids])] : ids));
+  }
+
+  /** The menu acts on the selection: if it is not under the mouse, the element in front is selected. */
+  function openMenu(ids: string[], at: { x: number; y: number }, isList = false) {
+    if (!ids.some((id) => selected.includes(id))) {
+      const front = isList ? ids[0] : ids.find((id) => !locked.has(id));
+      selectArea(front ? [front] : [], false);
+    }
+    setMenu({ ids: isList ? [] : ids, at });
+  }
+
+  function togglePanels(panels: Panel[]) {
+    setClosed((prev) => {
+      const others = prev.filter((panel) => !panels.includes(panel));
+      return panels.every((panel) => prev.includes(panel)) ? others : [...others, ...panels];
+    });
+  }
+
   /** Moves the selected elements, each one by its own distance in ES-DE pixels. */
   function arrange(movesOf: (boxes: PixelBox[]) => Move[]) {
     const moves = movesOf(selectedItems.map(boxOf));
@@ -612,6 +673,12 @@ export default function App() {
   });
 
   const duplicate = () => void paste(copyOf(selectedItems, 1));
+  const copy = () => setCopied(copyOf(selectedItems, 1));
+  function pasteCopied() {
+    if (!copied) return;
+    setCopied({ ...copied, times: copied.times + 1 });
+    void paste(copied);
+  }
 
   /** Puts a copy of each element in the current view, in one Undo step. */
   async function paste(copied: Copied) {
@@ -773,6 +840,8 @@ export default function App() {
     try {
       const response = await postJson("/element/rename", { model: outgoing(model, revisions), view, type, name, newName });
       commitModel((await response.json()).model);
+      const known = marks[markKey(model.folder, view, { type, name })];
+      if (known) setMarks((prev) => ({ ...prev, [markKey(model.folder, view, { type, name: newName })]: known }));
       if (isFull) setSelected([`${type} ${newName}`]);
       return null;
     } catch (cause) {
@@ -1061,16 +1130,20 @@ export default function App() {
     if (shortcut === "ctrl+shift+z" || shortcut === "ctrl+y") return run(redo);
     if (isTyping(event)) return;
     if (shortcut === "escape") return setSelected([]);
-    if (shortcut === "ctrl+v" && copied) {
-      return run(() => {
-        setCopied({ ...copied, times: copied.times + 1 });
-        void paste(copied);
-      });
+    if (shortcut === "ctrl+\\") return run(() => togglePanels(["left", "right"]));
+    if (shortcut === "ctrl+a") {
+      return run(() =>
+        selectArea(
+          items.flatMap(({ id, element }) => (locked.has(id) || concealed.has(id) || (isFull && isHidden(element)) ? [] : [id])),
+          false
+        )
+      );
     }
+    if (shortcut === "ctrl+v" && copied) return run(pasteCopied);
     if (!selectedItems.length) return;
     if (shortcut === "ctrl+d") return run(duplicate);
     // A text that is selected on the page goes to the clipboard of the computer.
-    if (shortcut === "ctrl+c" && !window.getSelection()?.toString()) return run(() => setCopied(copyOf(selectedItems, 1)));
+    if (shortcut === "ctrl+c" && !window.getSelection()?.toString()) return run(copy);
     if (shortcut === "ctrl+]" || shortcut === "ctrl+[") return run(() => moveLayer(shortcut === "ctrl+]" ? "up" : "down"));
     if (shortcut === "f2" && canRename) return run(() => setDialog("rename"));
     if (shortcut === "delete" || shortcut === "backspace") return run(askToRemove);
@@ -1121,6 +1194,23 @@ export default function App() {
         <span className="toolbar-spacer" />
 
         <div className="toolbar-group">
+          {(["left", "right"] as const).map((panel) => {
+            const isClosed = closed.includes(panel);
+            const name = panel === "left" ? "list of elements" : "properties";
+            return (
+              <button
+                key={panel}
+                className={`btn btn-icon${isClosed ? " btn-accent" : ""}`}
+                aria-label={`Panel of the ${name}`}
+                aria-pressed={!isClosed}
+                title={`${isClosed ? "Show" : "Hide"} the ${name} (Ctrl+\\: the two panels)`}
+                onClick={() => togglePanels([panel])}
+              >
+                <Icon name={panel === "left" ? "panelLeft" : "panelRight"} />
+              </button>
+            );
+          })}
+          <span className="toolbar-divider" />
           <Menu label="File">
             <button className="btn" onClick={() => setNamingTheme(true)} title="Make the folder of a new theme">
               New theme
@@ -1204,12 +1294,18 @@ export default function App() {
         </div>
       </header>
 
-      <div className="app-body">
+      <div className={["app-body", ...closed.map((panel) => `no-${panel}`)].join(" ")}>
         <ElementList
           items={items}
           schema={schema}
           selected={selected}
           onSelect={handleSelect}
+          locked={locked}
+          concealed={concealed}
+          onLock={(id) => mark([id], { locked: !locked.has(id) })}
+          onConceal={(id) => mark([id], { hidden: !concealed.has(id) })}
+          onHover={(id) => hover.current(id)}
+          onMenu={(id, at) => openMenu([id], at, true)}
           onAdd={() => setDialog("add")}
           onDuplicate={duplicate}
           onRemove={askToRemove}
@@ -1266,6 +1362,8 @@ export default function App() {
             reference={scene.reference}
             grid={grid}
             onGridChange={setGrid}
+            guides={guides}
+            onGuidesChange={setGuides}
             onPlay={hasAnimations ? () => setPlayingSince(playingSince === null ? performance.now() : null) : undefined}
             isPlaying={playingSince !== null}
           >
@@ -1281,10 +1379,15 @@ export default function App() {
                   scene={scene}
                   selected={selected}
                   onSelect={handleSelect}
-                  onDeselect={() => setSelected([])}
+                  onSelectArea={selectArea}
+                  locked={lockedIds}
+                  concealed={concealedIds}
+                  onMenu={openMenu}
+                  hover={hover}
                   onPlace={placeElements}
                   scale={scale}
                   grid={grid}
+                  guides={guides}
                   isPlaying={hasAnimations && playingSince !== null}
                 />
               )
@@ -1292,6 +1395,44 @@ export default function App() {
           </Viewport>
 
           <WarningsPanel warnings={isFull ? composed?.preview.warnings ?? [] : model.warnings ?? []} />
+          {menu && (
+            <ContextMenu at={menu.at} onClose={() => setMenu(null)}>
+              {menu.ids.length > 0 && <p>Under the mouse</p>}
+              {menu.ids.flatMap((id) => items.find((item) => item.id === id) ?? []).map(({ id, element }) => (
+                <button key={id} role="menuitemradio" aria-checked={selected.includes(id)} onClick={() => handleSelect(id, false)}>
+                  <TypeIcon type={element.type} size={15} />
+                  <span>{element.name}</span>
+                  {locked.has(id) && <Icon name="lock" size={13} />}
+                </button>
+              ))}
+              {menu.ids.length > 0 && <hr />}
+              {([
+                ["Duplicate", "Ctrl+D", removable.length > 0, duplicate],
+                ["Copy", "Ctrl+C", selectedItems.length > 0, copy],
+                ["Paste", "Ctrl+V", !!copied, pasteCopied],
+                null,
+                ["To front", "", !!layer && layer.front !== null, () => moveLayer("front")],
+                ["One up", "Ctrl+]", !!layer && layer.front !== null, () => moveLayer("up")],
+                ["One down", "Ctrl+[", !!layer && layer.back !== null, () => moveLayer("down")],
+                ["To back", "", !!layer && layer.back !== null, () => moveLayer("back")],
+                null,
+                [areLocked ? "Unlock in the editor" : "Lock in the editor", "", selectedItems.length > 0, () => mark(selected, { locked: !areLocked })],
+                [areConcealed ? "Show in the editor" : "Hide in the editor", "", selectedItems.length > 0, () => mark(selected, { hidden: !areConcealed })],
+                null,
+                ["Rename", "F2", canRename, () => setDialog("rename")],
+                ["Remove", "Delete", removable.length > 0, askToRemove],
+              ] satisfies Array<[string, string, boolean, () => void] | null>).map((action, index) => {
+                if (!action) return <hr key={index} />;
+                const [name, keys, isPossible, run] = action;
+                return (
+                  <button key={index} role="menuitem" disabled={!isPossible} onClick={run}>
+                    <span>{name}</span>
+                    {keys && <kbd>{keys}</kbd>}
+                  </button>
+                );
+              })}
+            </ContextMenu>
+          )}
           {question && (() => {
             const item = items.find(({ id }) => id === question.change.id);
             const chain = item ? linkedTo(item, question.change.property) : [];
@@ -1432,12 +1573,23 @@ export default function App() {
               onRename={canRename ? () => setDialog("rename") : undefined}
               onMove={isFull ? () => setDialog("move") : undefined}
               tools={
-                <ArrangePanel
-                  count={selectedItems.length}
-                  ratios={ratios}
-                  onAlign={alignSelected}
-                  onDistribute={(axis) => arrange((boxes) => distribute(boxes, axis))}
-                />
+                <>
+                  {areLocked && (
+                    <p className="inspector-lock">
+                      <Icon name="lock" size={14} />
+                      <span>Locked in the editor: the mouse does not move {selectedItem ? "it" : "them"}.</span>
+                      <button className="btn" onClick={() => mark(selected, { locked: false })}>
+                        Unlock
+                      </button>
+                    </p>
+                  )}
+                  <ArrangePanel
+                    count={selectedItems.length}
+                    ratios={ratios}
+                    onAlign={alignSelected}
+                    onDistribute={(axis) => arrange((boxes) => distribute(boxes, axis))}
+                  />
+                </>
               }
               notice={
                 selectedItem && hasHardEdges(selectedItem.element, scene) ? (

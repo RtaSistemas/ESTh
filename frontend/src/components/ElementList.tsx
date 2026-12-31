@@ -9,6 +9,13 @@ interface ElementListProps {
   schema: Schema | null;
   selected: string[];
   onSelect: (id: string, additive: boolean) => void;
+  /** Only in the editor: the mouse does not take a locked one, and the canvas does not show a concealed one. */
+  locked: Set<string>;
+  concealed: Set<string>;
+  onLock: (id: string) => void;
+  onConceal: (id: string) => void;
+  onHover: (id: string | null) => void;
+  onMenu: (id: string, at: { x: number; y: number }) => void;
   onAdd: () => void;
   onDuplicate: () => void;
   onRemove: () => void;
@@ -18,14 +25,30 @@ interface ElementListProps {
 }
 
 /** All that the screen has, from front to back. */
-export function ElementList({ items, schema, selected, onSelect, onAdd, onDuplicate, onRemove, canRemove, isOnePlace }: ElementListProps) {
+export function ElementList({ 
+  items,
+  schema,
+  selected,
+  onSelect,
+  locked,
+  concealed,
+  onLock,
+  onConceal,
+  onHover,
+  onMenu,
+  onAdd,
+  onDuplicate,
+  onRemove,
+  canRemove,
+  isOnePlace,
+}: ElementListProps) {
   const [filter, setFilter] = useState("");
   const list = useRef<HTMLUListElement>(null);
 
   // Who selects on the canvas sees the line in the list.
   const last = selected[selected.length - 1];
   useEffect(() => {
-    list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest" });
+    list.current?.querySelector('.element-row[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest" });
   }, [last]);
 
   const wanted = filter.trim().toLowerCase();
@@ -85,10 +108,22 @@ export function ElementList({ items, schema, selected, onSelect, onAdd, onDuplic
         {shown.map(({ id, element, locations }) => {
           const inMenu = element.properties.scope === "menu" && element.properties.visible !== false;
           const hidden = isHidden(element) ? (inMenu ? "menu only" : "hidden") : null;
+          const [isLocked, isConcealed] = [locked.has(id), concealed.has(id)];
           return (
-            <li key={id}>
+            <li
+              key={id}
+              className={isLocked || isConcealed ? "is-marked" : undefined}
+              onMouseEnter={() => onHover(id)}
+              onMouseLeave={() => onHover(null)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                // The menu key of the keyboard has no mouse position.
+                const { left, bottom } = e.currentTarget.getBoundingClientRect();
+                onMenu(id, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : { x: left, y: bottom });
+              }}
+            >
               <button
-                className={`element-row${hidden ? " is-hidden" : ""}`}
+                className={`element-row${hidden || isConcealed ? " is-hidden" : ""}`}
                 aria-pressed={selected.includes(id)}
                 title={[element.type, ...locations].join("\n")}
                 onClick={(e) => onSelect(id, e.shiftKey || e.ctrlKey || e.metaKey)}
@@ -108,6 +143,29 @@ export function ElementList({ items, schema, selected, onSelect, onAdd, onDuplic
                   </span>
                 )}
               </button>
+              <span className="element-marks">
+                {/* The theme already hides it: the eye would change nothing. */}
+                {!hidden && (
+                  <button
+                    className="btn btn-icon"
+                    aria-label={`${isConcealed ? "Show" : "Hide"} ${element.name}`}
+                    title={isConcealed ? "Show on the canvas" : "Hide on the canvas. The theme does not change."}
+                    aria-pressed={isConcealed}
+                    onClick={() => onConceal(id)}
+                  >
+                    <Icon name={isConcealed ? "hidden" : "eye"} size={14} />
+                  </button>
+                )}
+                <button
+                  className="btn btn-icon"
+                  aria-label={`${isLocked ? "Unlock" : "Lock"} ${element.name}`}
+                  title={isLocked ? "Unlock: the mouse can move it on the canvas" : "Lock: the mouse does not select or move it on the canvas"}
+                  aria-pressed={isLocked}
+                  onClick={() => onLock(id)}
+                >
+                  <Icon name={isLocked ? "lock" : "unlock"} size={14} />
+                </button>
+              </span>
             </li>
           );
         })}

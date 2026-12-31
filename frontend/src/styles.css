@@ -1723,3 +1723,116 @@ label.images-attention {
 .images-target {
   margin-bottom: 12px;
 }
+
+/* ── Marks of the editor, menu of a right-click, closed panels ─────────── */
+
+.elements-list li {
+  position: relative;
+}
+.element-marks {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  bottom: 1px;
+  display: flex;
+  align-items: center;
+}
+.element-marks .btn {
+  width: 24px;
+  height: 24px;
+  color: var(--text-muted);
+}
+/* Kept for the keyboard: they only do not show. */
+.element-marks .btn:not([aria-pressed="true"], :focus-visible) {
+  opacity: 0;
+}
+.elements-list li:hover .element-marks .btn {
+  opacity: 1;
+}
+.elements-list li:is(:hover, :focus-within, .is-marked) .element-row {
+  padding-right: 56px;
+}
+/* The second canvas has only marks: the mouse belongs to the elements. */
+.canvas-frame canvas + canvas {
+  pointer-events: none;
+}
+.context-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 220px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  outline: none;
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-float);
+}
+.context-menu p {
+  padding: 4px 10px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.context-menu hr {
+  height: 1px;
+  margin: 5px 4px;
+  border: 0;
+  background: var(--border-strong);
+}
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.context-menu button:is(:hover, :focus-visible):enabled {
+  outline: none;
+  background: var(--bg-hover);
+}
+.context-menu button[aria-checked="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.context-menu button:disabled {
+  color: var(--text-muted);
+  opacity: 0.55;
+  cursor: default;
+}
+.context-menu span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.context-menu .icon {
+  color: var(--text-secondary);
+}
+.context-menu kbd {
+  color: var(--text-muted);
+  font: 11px var(--font-ui);
+}
+.inspector-lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.inspector-lock span {
+  flex: 1;
+}
+.no-left .elements,
+.no-right .sidebar {
+  display: none;
+}

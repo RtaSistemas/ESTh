@@ -59,3 +59,49 @@ export function distribute(boxes: PixelBox[], axis: 0 | 1): Move[] {
   }
   return moves;
 }
+
+/** The box fills the whole screen, or more. One pixel of tolerance: themes write 0.9999. */
+export const covers = ({ x, y, width, height }: PixelBox, [screenW, screenH]: [number, number]) =>
+  x <= 1 && y <= 1 && x + width >= screenW - 1 && y + height >= screenH - 1;
+
+export const touches = (a: PixelBox, b: PixelBox) =>
+  a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
+
+/** The point is in the box, which can be turned. */
+export function contains(
+  box: PixelBox,
+  point: { x: number; y: number },
+  rotation = 0,
+  rotationOrigin: [number, number] = [0.5, 0.5]
+): boolean {
+  // Turns the point back around the same pivot, in place of the box.
+  const pivot = { x: box.x + rotationOrigin[0] * box.width, y: box.y + rotationOrigin[1] * box.height };
+  const angle = (-rotation * Math.PI) / 180;
+  const [dx, dy] = [point.x - pivot.x, point.y - pivot.y];
+  const at = {
+    x: pivot.x + dx * Math.cos(angle) - dy * Math.sin(angle),
+    y: pivot.y + dx * Math.sin(angle) + dy * Math.cos(angle),
+  };
+  return touches(box, { ...at, width: 0, height: 0 });
+}
+
+/** The positions to which a side or a center can snap: on the x axis, and on the y axis. */
+export type Lines = [number[], number[]];
+
+/** The sides and the center of each box. */
+export const linesOf = (boxes: PixelBox[]): Lines => [
+  boxes.flatMap(({ x, width }) => [x, x + width / 2, x + width]),
+  boxes.flatMap(({ y, height }) => [y, y + height / 2, y + height]),
+];
+
+/** The line that one of the *points* is nearest to, and the distance to it; null if all are farther than *reach*. */
+export function nearestLine(points: number[], lines: number[], reach: number): { line: number; distance: number } | null {
+  let found: { line: number; distance: number } | null = null;
+  for (const point of points) {
+    for (const line of lines) {
+      const distance = line - point;
+      if (Math.abs(distance) <= reach && (!found || Math.abs(distance) < Math.abs(found.distance))) found = { line, distance };
+    }
+  }
+  return found;
+}

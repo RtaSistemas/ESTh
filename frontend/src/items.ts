@@ -121,6 +121,16 @@ export interface Item {
   homes: Home[];
 }
 
+/**
+ * What the user locked or hid, only in the editor: never in the theme. Without a choice,
+ * an element that fills the screen is locked, because it is behind all the others.
+ */
+export type EditorMarks = Record<string, { locked?: boolean; hidden?: boolean }>;
+
+/** The name of the element in the marks: the same in the two modes, and other for each theme. */
+export const markKey = (folder: string | undefined, view: ViewName, { type, name }: { type: string; name: string }) =>
+  [folder ?? "", view, type, name].join("|");
+
 const zIndexIn = (schema: Schema) => ({ element }: Item) =>
   (element.properties.zIndex as number) ?? schema.elements[element.type]?.defaultZIndex ?? 0;
 

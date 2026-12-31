@@ -125,6 +125,8 @@ frontend/src/
 ├── components/NewVariableForm.tsx  nome, valor e alcance de uma variável nova
 ├── components/RemoveDialog.tsx de que lugares remover, e o que sai junto
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
+├── components/CanvasMarks.tsx  linhas-guia, área e destaque, numa camada própria
+├── components/ContextMenu.tsx  menu do botão direito
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
 ├── components/ArrangePanel.tsx  botões de alinhar e distribuir
@@ -222,6 +224,10 @@ frontend/src/
   de tela sairiam do lugar. Todos os elementos com a mesma definição são compensados.
 - **Uma ferramenta diz o que não mudou** (`notice`) e em que proporção de tela mexeu
   (`aspectRatio` de cada origem, também em arquivo incluído por um bloco).
+- **Bloquear e ocultar são só do editor** (`EditorMarks`, em items.ts): nunca vão para o modelo nem para
+  o XML. O que cobre a tela inteira começa bloqueado (`covers`), menos lista, carrossel e grade.
+- **O que segue o mouse fica em `CanvasMarks`**, com camada e estado próprios: um estado no `Canvas` ou no
+  `App` redesenharia o tema inteiro a cada movimento.
 - **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo
   de um tema na pasta de outro.
 - **O backend recusa pedido de outro site** (Origin e Host, em `main.py`).

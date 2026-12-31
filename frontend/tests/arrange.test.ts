@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { align, around, distribute, outline, type Side } from "../src/arrange";
+import { align, around, contains, covers, distribute, linesOf, nearestLine, outline, type Side } from "../src/arrange";
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 const A = box(100, 50, 200, 40);
@@ -42,5 +42,30 @@ describe("outline", () => {
     expect([turned.x, turned.y, turned.width, turned.height].map(Math.round)).toEqual([150, 50, 100, 200]);
     const corner = outline(box(100, 100, 200, 100), 90, [0, 0]);
     expect([corner.x, corner.y, corner.width, corner.height].map(Math.round)).toEqual([0, 100, 100, 200]);
+  });
+});
+
+describe("what is under the mouse, and the guides", () => {
+  const box = { x: 100, y: 100, width: 200, height: 20 };
+
+  it("follows the rotation of the box", () => {
+    expect(contains(box, { x: 290, y: 110 })).toBe(true);
+    // A quarter of a turn around the center: the box is 20 wide and 200 high.
+    expect(contains(box, { x: 290, y: 110 }, 90)).toBe(false);
+    expect(contains(box, { x: 200, y: 200 }, 90)).toBe(true);
+  });
+
+  it("knows what fills the screen, also with a value such as 0.9999", () => {
+    expect(covers({ x: 0, y: 0, width: 1919.8, height: 1080 }, [1920, 1080])).toBe(true);
+    expect(covers({ x: -50, y: -50, width: 2100, height: 1200 }, [1920, 1080])).toBe(true);
+    expect(covers({ x: 0, y: 0, width: 1920, height: 1000 }, [1920, 1080])).toBe(false);
+  });
+
+  it("snaps to the nearest side or center in reach", () => {
+    const [across, down] = linesOf([box]);
+    expect(across).toEqual([100, 200, 300]);
+    expect(down).toEqual([100, 110, 120]);
+    expect(nearestLine([196, 240, 299], across, 6)).toEqual({ line: 300, distance: 1 });
+    expect(nearestLine([150], across, 6)).toBeNull();
   });
 });

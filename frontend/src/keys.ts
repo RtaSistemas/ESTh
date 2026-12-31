@@ -5,8 +5,8 @@ const FIELD = "input:not([type=checkbox], [type=color], [type=file]), select, te
 /** The key belongs to a text, number or list field. */
 export const isTyping = ({ target }: Event) => target instanceof Element && target.matches(FIELD);
 
-/** An open question gets all the keys. */
-export const isAsking = () => document.querySelector("dialog[open]") !== null;
+/** An open question, or the menu of a right-click, gets all the keys. */
+export const isAsking = () => document.querySelector("dialog[open], [role=menu]") !== null;
 
 /** The name of the shortcut: "ctrl+shift+z". On macOS, Cmd counts as Ctrl. */
 export function shortcutOf({ ctrlKey, metaKey, shiftKey, altKey, key }: KeyboardEvent): string {

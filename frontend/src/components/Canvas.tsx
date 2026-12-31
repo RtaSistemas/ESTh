@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import type Konva from "konva";
 import { Stage, Layer, Rect, Text as KonvaText, Label, Tag, Group, Shape } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
-import { around } from "../arrange";
+import { around, contains, linesOf, nearestLine, outline, touches, type Lines } from "../arrange";
 import { boxToPosAndSize, boxTopLeftToPos, resizeBox, resolveElementBox } from "../geometry";
 import type { Handle, PixelBox } from "../geometry";
 import { drawOrder, editTarget, type Item } from "../items";
 import { isHidden, drawElement, elementSize, type Scene } from "../render/elements";
 import type { Schema } from "../schema/types";
+import { CanvasMarks, type MarksHandle } from "./CanvasMarks";
 
 /** New position of an element and, if its size changed, the size property. */
 export interface Placement {
@@ -24,13 +25,24 @@ interface CanvasProps {
   // additive = shift pressed (adds to/removes from the set); without shift, this
   // element replaces the whole selection.
   onSelect: (id: string, additive: boolean) => void;
-  onDeselect: () => void;
+  /** The elements in an area; additive = they join the selection. */
+  onSelectArea: (ids: string[], additive: boolean) => void;
+  /** The mouse does not select or move these. */
+  locked: Set<string>;
+  /** The canvas does not show these, except the outline of a selected one. */
+  concealed: Set<string>;
+  /** A right-click: what is at the point, from front to back. */
+  onMenu: (ids: string[], at: { x: number; y: number }) => void;
+  /** Receives the function that shows an element of the list on the canvas. */
+  hover: MutableRefObject<(id: string | null) => void>;
   // One Undo step, for one element or for a group.
   onPlace: (placements: Placement[]) => void;
   /** Page pixels for each ES-DE pixel. */
   scale: number;
   /** Distance between the grid lines, as a fraction of the screen; null without a grid. */
   grid: number | null;
+  /** What the user drags snaps to the other elements and to the screen. */
+  guides: boolean;
   /** Draws again at each screen refresh. */
   isPlaying: boolean;
 }
@@ -78,6 +90,11 @@ const HANDLES: Array<{ name: string; handle: Handle; cursor: string }> = [
   { name: "sw", handle: [0, 1], cursor: "nesw-resize" },
   { name: "se", handle: [1, 1], cursor: "nwse-resize" },
 ];
+/** An element nearer than this to a line snaps to it. In page pixels. */
+const SNAP_REACH = 6;
+/** A shorter move of the mouse is a click. In page pixels. */
+const MIN_AREA = 3;
+
 /** A shorter side has no handle in the middle: the corners would be under it. In page pixels. */
 const MIN_SIDE = 40;
 
@@ -170,10 +187,15 @@ export function Canvas({
   scene,
   selected,
   onSelect,
-  onDeselect,
+  onSelectArea,
+  locked,
+  concealed,
+  onMenu,
+  hover,
   onPlace,
   scale: displayScale,
   grid,
+  guides,
   isPlaying,
 }: CanvasProps) {
   const { reference } = scene;
@@ -181,6 +203,13 @@ export function Canvas({
   const [resizeState, setResizeState] = useState<ResizeState | null>(null);
 
   const layer = useRef<Konva.Layer>(null);
+  const marks = useRef<MarksHandle>(null);
+  const nodes = useRef(new Map<string, Konva.Group>());
+  // The label and the handles stay behind during a drag: they go away until its end.
+  const [isMoving, setIsMoving] = useState(false);
+  // Found once for each drag: the others do not move.
+  const lines = useRef<Lines | null>(null);
+  const isDrawingArea = useRef(false);
   useEffect(() => {
     if (!isPlaying) return;
     let next = requestAnimationFrame(function draw() {
@@ -194,6 +223,9 @@ export function Canvas({
   useEffect(() => {
     layer.current?.getStage().container().style.removeProperty("cursor");
   }, [selected]);
+  useEffect(() => {
+    if (!isDrawingArea.current) marks.current?.show({});
+  }, [items, selected, concealed, locked]);
 
   /** The nearest point of the grid, in pixels. */
   const snap = ({ x, y }: { x: number; y: number }) =>
@@ -209,15 +241,83 @@ export function Canvas({
       return member ? { ...placed, box: relativeBoxToAbsolute(resizeState!.box, member.rel) } : placed;
     })
     // A hidden element, chosen in the list, appears only with its outline.
-    .filter(({ item }) => scene.placeholders || !isHidden(item.element) || selected.includes(item.id));
+    .filter(
+      ({ item }) =>
+        selected.includes(item.id) || (!concealed.has(item.id) && (scene.placeholders || !isHidden(item.element)))
+    );
 
   const chosen = drawn.filter(({ item }) => selected.includes(item.id));
 
-  function handleDragEnd(dragged: Placed, topLeft: { x: number; y: number }) {
-    const move = { x: topLeft.x - dragged.box.x, y: topLeft.y - dragged.box.y };
-    // Dragging a group member moves the whole group by the same distance.
-    const isGroup = chosen.length > 1 && chosen.includes(dragged);
-    const moved = isGroup ? chosen.filter(({ item }) => isMovable(item)) : [dragged];
+  const canMove = ({ item }: Placed) => isMovable(item) && !locked.has(item.id);
+  const outlineOf = ({ box, rotation, rotationOrigin }: Placed) => outline(box, rotation, rotationOrigin);
+
+  hover.current = (id) => {
+    if (isMoving || resizeState || isDrawingArea.current) return;
+    const placed = id !== null && !selected.includes(id) && drawn.find(({ item }) => item.id === id);
+    marks.current?.show(placed ? { hover: { ...placed, name: placed.item.element.name } } : {});
+  };
+
+  /** Dragging a group member moves the whole group by the same distance. */
+  const movedWith = (dragged: Placed) =>
+    chosen.length > 1 && chosen.includes(dragged) ? chosen.filter(canMove) : [dragged];
+
+  /** The lines of the screen and of all that does not move. */
+  function linesWithout(moved: Placed[]): Lines {
+    return (lines.current ??= linesOf([
+      { x: 0, y: 0, width: refW, height: refH },
+      ...drawn
+        .filter((each) => !moved.includes(each) && !concealed.has(each.item.id) && !isHidden(each.item.element))
+        .map(outlineOf),
+    ]));
+  }
+
+  const usesGuides = (event: MouseEvent) => guides && grid === null && !event.altKey;
+
+  function handleDragMove(e: KonvaEventObject<DragEvent>, dragged: Placed) {
+    const { box, rotationOrigin } = dragged;
+    const pivot = { x: rotationOrigin[0] * box.width, y: rotationOrigin[1] * box.height };
+    const at = snap({ x: e.target.x() - pivot.x, y: e.target.y() - pivot.y });
+    const move = [at.x - box.x, at.y - box.y];
+    // Shift: only in the direction in which it went farther.
+    const still = e.evt.shiftKey ? (Math.abs(move[0]) < Math.abs(move[1]) ? 0 : 1) : null;
+    if (still !== null) move[still] = 0;
+
+    const moved = movedWith(dragged);
+    const found: [number | null, number | null] = [null, null];
+    if (usesGuides(e.evt)) {
+      const all = around(moved.map(outlineOf));
+      const own = linesOf([{ ...all, x: all.x + move[0], y: all.y + move[1] }]);
+      const others = linesWithout(moved);
+      for (const axis of [0, 1]) {
+        const near = axis === still ? null : nearestLine(own[axis], others[axis], SNAP_REACH / displayScale);
+        if (!near) continue;
+        move[axis] += near.distance;
+        found[axis] = near.line;
+      }
+    }
+    for (const each of moved) {
+      const [left, top] = [each.box.x + each.rotationOrigin[0] * each.box.width, each.box.y + each.rotationOrigin[1] * each.box.height];
+      nodes.current.get(each.item.id)?.position({ x: left + move[0], y: top + move[1] });
+    }
+    const now = { ...box, x: box.x + move[0], y: box.y + move[1] };
+    marks.current?.show({ guides: found, position: { box: now, text: `${Math.round(now.x)}, ${Math.round(now.y)}` } });
+  }
+
+  function handleDragEnd(dragged: Placed) {
+    const { box: from, rotationOrigin } = dragged;
+    const node = nodes.current.get(dragged.item.id)!;
+    const move = {
+      x: node.x() - from.x - rotationOrigin[0] * from.width,
+      y: node.y() - from.y - rotationOrigin[1] * from.height,
+    };
+    const moved = movedWith(dragged);
+    // If the edit changes nothing, the elements go back to their places.
+    for (const { item, box, rotationOrigin: [h, v] } of moved) {
+      nodes.current.get(item.id)?.position({ x: box.x + h * box.width, y: box.y + v * box.height });
+    }
+    lines.current = null;
+    setIsMoving(false);
+    marks.current?.show({});
     onPlace(
       moved.map(({ item, box, origin }) => ({
         id: item.id,
@@ -236,7 +336,7 @@ export function Canvas({
   const canResize =
     selectedBox !== null &&
     resizable.every((property) => property !== null) &&
-    chosen.every(({ item, rotation }) => isMovable(item) && !rotation);
+    chosen.every((placed) => canMove(placed) && !placed.rotation);
 
   function handleResizeDragStart(handle: Handle) {
     if (!selectedBox) return;
@@ -263,12 +363,27 @@ export function Canvas({
     // A picture with a free side always has the ratio of its file.
     const keepsRatio =
       e.evt.shiftKey || members.some(({ placed: { item }, property }) => hasPicture(item) && hasFreeSide(item, property));
-    return resizeBox(start, handle, point, keepsRatio);
+    const found: [number | null, number | null] = [null, null];
+    // With a fixed ratio, one side decides the other: it cannot stop at a line of its own.
+    if (usesGuides(e.evt) && !keepsRatio) {
+      const others = linesWithout(chosen);
+      for (const [axis, name] of (["x", "y"] as const).entries()) {
+        const near = handle[axis] === 0.5 ? null : nearestLine([point[name]], others[axis], SNAP_REACH / displayScale);
+        if (!near) continue;
+        point[name] = near.line;
+        found[axis] = near.line;
+      }
+    }
+    const box = resizeBox(start, handle, point, keepsRatio);
+    marks.current?.show({ guides: found, position: { box, text: `${Math.round(box.width)} × ${Math.round(box.height)}` } });
+    return box;
   }
 
   function handleResizeDragEnd(e: KonvaEventObject<DragEvent>, handleSize: number) {
     if (!resizeState) return;
     const groupBox = groupBoxAt(e, handleSize);
+    lines.current = null;
+    marks.current?.show({});
     onPlace(
       resizeState.members.map(({ placed: { item, origin }, property, rel }) => {
         const { pos, size } = boxToPosAndSize(relativeBoxToAbsolute(groupBox, rel), origin, reference);
@@ -286,6 +401,49 @@ export function Canvas({
     setResizeState(null);
   }
 
+  /** Draws an area from an empty place. A click there only clears the selection. */
+  function startArea(e: KonvaEventObject<MouseEvent>) {
+    const stage = e.target.getStage()!;
+    if (e.target !== stage || e.evt.button !== 0) return;
+    const start = stage.getRelativePointerPosition();
+    if (!start) return;
+    isDrawingArea.current = true;
+    let found: Placed[] | null = null;
+    // The mouse can leave the canvas during the drag.
+    const move = (event: MouseEvent) => {
+      stage.setPointersPositions(event);
+      const end = stage.getRelativePointerPosition()!;
+      const area = {
+        x: Math.min(start.x, end.x),
+        y: Math.min(start.y, end.y),
+        width: Math.abs(end.x - start.x),
+        height: Math.abs(end.y - start.y),
+      };
+      if (!found && Math.max(area.width, area.height) * displayScale < MIN_AREA) return;
+      found = drawn.filter((each) => !locked.has(each.item.id) && !concealed.has(each.item.id) && touches(outlineOf(each), area));
+      marks.current?.show({ area, touched: found });
+    };
+    const end = (event: MouseEvent) => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", end);
+      isDrawingArea.current = false;
+      marks.current?.show({});
+      onSelectArea(found?.map(({ item }) => item.id) ?? [], event.shiftKey);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+  }
+
+  function openMenu(e: KonvaEventObject<PointerEvent>) {
+    e.evt.preventDefault();
+    const stage = e.target.getStage()!;
+    stage.setPointersPositions(e.evt);
+    const point = stage.getRelativePointerPosition();
+    if (!point) return;
+    const found = drawn.filter(({ box, rotation, rotationOrigin }) => contains(box, point, rotation, rotationOrigin));
+    onMenu(found.map(({ item }) => item.id).reverse(), { x: e.evt.clientX, y: e.evt.clientY });
+  }
+
   return (
     <Stage
       width={refW * displayScale}
@@ -293,7 +451,8 @@ export function Canvas({
       scaleX={displayScale}
       scaleY={displayScale}
       className="canvas-frame"
-      onClick={(e) => e.target === e.target.getStage() && onDeselect()}
+      onMouseDown={startArea}
+      onContextMenu={openMenu}
     >
       <Layer ref={layer}>
         {/* ES-DE starts with a black screen. */}
@@ -316,39 +475,44 @@ export function Canvas({
               offsetX={pivot.x}
               offsetY={pivot.y}
               rotation={rotation}
-              draggable={isMovable(item)}
-              onClick={(e) => onSelect(id, e.evt.shiftKey)}
+              ref={(node) => {
+                if (node) nodes.current.set(id, node);
+                else nodes.current.delete(id);
+              }}
+              // The mouse goes through a locked one, to what is behind it.
+              listening={!locked.has(id)}
+              draggable={canMove(placed)}
+              onMouseEnter={() => hover.current(id)}
+              onMouseLeave={(e) => {
+                hover.current(null);
+                e.target.getStage()!.container().style.cursor = "";
+              }}
+              onMouseMove={(e) => {
+                e.target.getStage()!.container().style.cursor = isSelected && canMove(placed) ? "move" : "pointer";
+              }}
+              onClick={(e) => e.evt.button === 0 && onSelect(id, e.evt.shiftKey)}
               onTap={() => onSelect(id, false)}
-              onDragStart={() => !isSelected && onSelect(id, false)}
-              onDragMove={(e) => {
-                const at = snap({ x: e.target.x() - pivot.x, y: e.target.y() - pivot.y });
-                // Shift: only in the direction in which it went farther.
-                if (e.evt.shiftKey) {
-                  if (Math.abs(at.x - box.x) < Math.abs(at.y - box.y)) at.x = box.x;
-                  else at.y = box.y;
-                }
-                e.target.position({ x: at.x + pivot.x, y: at.y + pivot.y });
+              onDragStart={() => {
+                setIsMoving(true);
+                marks.current?.show({});
+                if (!isSelected) onSelect(id, false);
               }}
-              onDragEnd={(e) => {
-                const at = { x: e.target.x() - pivot.x, y: e.target.y() - pivot.y };
-                // If the edit changes nothing, the element goes back to its place.
-                e.target.position({ x: box.x + pivot.x, y: box.y + pivot.y });
-                handleDragEnd(placed, at);
-              }}
+              onDragMove={(e) => handleDragMove(e, placed)}
+              onDragEnd={() => handleDragEnd(placed)}
             >
               <Rect
                 width={box.width}
                 height={box.height}
                 // Transparent still gets the click: the whole area of the element.
-                fill={empty ? FALLBACK_COLOR[element.type] ?? "#88888855" : "#00000000"}
+                fill={empty && !concealed.has(id) ? FALLBACK_COLOR[element.type] ?? "#88888855" : "#00000000"}
                 cornerRadius={empty ? 4 / displayScale : 0}
               />
-              <Shape
-                listening={false}
-                sceneFunc={(context) =>
-                  drawElement(context._context, element, [box.width, box.height], scene)
-                }
-              />
+              {!concealed.has(id) && (
+                <Shape
+                  listening={false}
+                  sceneFunc={(context) => drawElement(context._context, element, [box.width, box.height], scene)}
+                />
+              )}
               {(isSelected || !positioned) && (
                 <Rect
                   width={box.width}
@@ -381,7 +545,7 @@ export function Canvas({
         )}
         {/* Label above the element; without space, below it; if it fills the screen, inside.
             With the full theme, only the selected one has a label. */}
-        {(scene.placeholders ? drawn : chosen).map(({ item, box, positioned }) => {
+        {(isMoving ? [] : scene.placeholders ? drawn : chosen).map(({ item, box, positioned }) => {
           const isSelected = selected.includes(item.id);
           const { type, name } = item.element;
           const fontSize = 11 / displayScale;
@@ -404,7 +568,7 @@ export function Canvas({
             </Label>
           );
         })}
-        {canResize &&
+        {canResize && !isMoving &&
           HANDLES.map(({ name, handle, cursor }) => {
             const isTooShort =
               (handle[0] === 0.5 && selectedBox.width * displayScale < MIN_SIDE) ||
@@ -441,6 +605,7 @@ export function Canvas({
             );
           })}
       </Layer>
+      <CanvasMarks ref={marks} reference={reference} scale={displayScale} />
     </Stage>
   );
 }

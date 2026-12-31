@@ -264,8 +264,9 @@ The two buttons above the canvas select the view: `system` or `gamelist`. The
 list shows all the elements of that view. The first one is in front of the others. Write a
 name, a type or a file in the search field to find an element.
 
-Click an element to select it. Use the list for an element that is behind a
-different one, because a click on the canvas selects the one in front.
+Click an element to select it. The canvas shows a line of dashes around the element that is under
+the pointer in the list. A click on the canvas selects the element in front. For one that is behind it,
+use the list or a [right-click](#canvas).
 
 - Below the name is the file or the block that contains the element. "and 2 more" means
   that two other places define it too. If the theme has only one place for
@@ -279,6 +280,16 @@ different one, because a click on the canvas selects the one in front.
 | **Add element** (+) | Opens a window. You select where the element goes, and its type. |
 | **Duplicate selected** (two squares) | Makes a copy of the selected elements, a small distance from them. Read [Copies](#copies). |
 | **Remove selected** (trash) | Removes the selected elements. |
+
+**Lock and hide.** Put the pointer on a line of the list to see two more buttons. They have an effect
+only in ESTh. The theme does not change.
+
+- **The lock:** the mouse does not select or move the element on the canvas. A click goes to what is behind it.
+  You can still select it in the list and change its properties. An element that fills the
+  screen, such as a background, is locked at the start. Click the lock to unlock it. A list, a carousel or a grid is not locked.
+- **The eye:** the canvas does not show the element. ES-DE still shows it.
+
+ESTh keeps these marks in this browser, for each theme.
 
 **Where a new element goes.** The window shows the places in the theme that apply
 to the options that you see: the primary part of `theme.xml`, a variant, an aspect
@@ -305,7 +316,10 @@ with it. You can undo the removal.
 ### Canvas
 
 - **Select one element:** click it.
-- **Select more elements:** hold `Shift` and click each element.
+- **Select more elements:** hold `Shift` and click each element. Or drag from an empty place: ESTh selects
+  all that the area touches. A locked background counts as an empty place. With `Shift`, the area adds to the selection.
+- **Open the menu:** click with the right button. The top of the menu shows all the elements under the pointer, from
+  front to back. Click one to select it. The other lines change the selected elements: copy, order, lock, hide, rename and remove.
 - **Move:** drag an element. If you selected a group, all its elements move. Hold `Shift`
   to move only across or only down.
 - **Resize:** drag a corner, or the middle of a side to change only the width or the height.
@@ -317,9 +331,15 @@ The bar at the bottom of the canvas has these controls:
 - **Grid** shows lines. The number is the distance between them, as a
   fraction of the screen. When you drag an element, its top left corner goes to
   the nearest line. When you resize, the corner that you drag goes there.
+- **Guides** helps you to align. When a side or the center of what you drag is near a side or the center of another
+  element, or of the screen, it goes there and a pink line shows. Hold `Alt` to move freely. With
+  a grid, only the grid applies.
 - **Play** moves the elements of the type `animation`. The button shows only if the screen has one.
 - **−** and **+** change the zoom. **Fit** shows the full screen again.
   You can also hold `Ctrl` and turn the mouse wheel. 100% is the real size.
+
+The two buttons at the left of **File** close the list of elements and the panel of the properties. The
+canvas gets their space. `Ctrl+\` closes or opens the two.
 
 With the full theme, only a selected element has a label. In the other mode,
 each element has a label with its type and name, for example `image:frame1`.
@@ -393,6 +413,7 @@ the elements use different variables, ESTh asks one time for all of them.
 | Keys | Function |
 |---|---|
 | Arrow keys | Move the selected elements by 1 pixel of the ES-DE screen. With `Shift`, 10 pixels. |
+| `Ctrl+A` | Selects all the elements that the canvas shows, but not the locked ones. |
 | `Ctrl+D` | Duplicates the selected elements. |
 | `Ctrl+C` / `Ctrl+V` | Copies the selected elements / puts the copies in the view that you see. |
 | `Ctrl+]` / `Ctrl+[` | Puts the element in front of the next one / behind it. |
@@ -401,6 +422,7 @@ the elements use different variables, ESTh asks one time for all of them.
 | `Esc` | Selects nothing. |
 | `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` | Undo / redo. |
 | `Ctrl+S` | Saves. |
+| `Ctrl+\` | Closes or opens the two panels. |
 | `+` / `-` / `0` | Increase the zoom / decrease it / show the full screen. |
 
 On macOS, use `Cmd` in place of `Ctrl`. When you type in a field, the arrow keys,
@@ -1073,6 +1095,8 @@ frontend/
 │   ├── components/ElementList.tsx  list of the elements
 │   ├── components/Viewport.tsx    zoom and grid controls
 │   ├── components/Canvas.tsx      canvas and mouse operations
+│   ├── components/CanvasMarks.tsx  guides, area and highlight, over the canvas
+│   ├── components/ContextMenu.tsx  menu of a right-click
 │   ├── components/DraftInput.tsx  field that keeps text that is not complete
 │   ├── components/Menu.tsx        File menu
 │   ├── components/Icon.tsx        symbols of the buttons and types

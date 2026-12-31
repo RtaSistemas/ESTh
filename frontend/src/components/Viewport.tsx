@@ -17,6 +17,9 @@ interface ViewportProps {
   /** Distance between the lines, as a fraction of the screen; null without a grid. */
   grid: number | null;
   onGridChange: (grid: number | null) => void;
+  /** What the user drags snaps to the other elements. */
+  guides: boolean;
+  onGuidesChange: (guides: boolean) => void;
   /** Absent when the view has no animation. */
   onPlay?: () => void;
   isPlaying: boolean;
@@ -24,7 +27,7 @@ interface ViewportProps {
 }
 
 /** The canvas area: it fits in the window until the user chooses a zoom. */
-export function Viewport({ reference, grid, onGridChange, onPlay, isPlaying, children }: ViewportProps) {
+export function Viewport({ reference, grid, onGridChange, guides, onGuidesChange, onPlay, isPlaying, children }: ViewportProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<[number, number] | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -144,6 +147,17 @@ export function Viewport({ reference, grid, onGridChange, onPlay, isPlaying, chi
                 {step}
               </option>
             ))}
+          </select>
+        </label>
+        <label
+          className="view-grid"
+          title={grid === null ? "What you drag snaps to the other elements and to the screen. Hold Alt to move freely." : "With a grid, what you drag snaps to the grid"}
+        >
+          <Icon name="alignLeft" />
+          <span>Guides</span>
+          <select value={guides ? "on" : ""} disabled={grid !== null} onChange={(e) => onGuidesChange(e.target.value === "on")}>
+            <option value="on">On</option>
+            <option value="">Off</option>
           </select>
         </label>
         <span className="toolbar-divider" />

@@ -9,7 +9,7 @@ const image = (name: string, color: "red" | "blue", rest: string) =>
   `<image name="${name}"><path>./${color}.png</path>${rest}</image>`;
 const COVERED = `<theme><view name="gamelist">${
   image("under", "red", "<pos>0.4 0.4</pos><size>0.2 0.2</size><zIndex>1</zIndex>") +
-  image("over", "blue", "<pos>0 0</pos><size>1 1</size><zIndex>2</zIndex>")
+  image("over", "blue", "<pos>0.1 0.1</pos><size>0.8 0.8</size><zIndex>2</zIndex>")
 }</view></theme>`;
 const ONE = `<theme><view name="gamelist">${image("a", "red", "<pos>0.2 0.2</pos><size>0.2 0.2</size>")}</view></theme>`;
 

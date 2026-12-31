@@ -141,7 +141,7 @@ def test_the_example_of_the_internal_model_is_valid():
     "Open theme folder", "Save", "Undo", "Redo", "New theme", "Start again", "Add element", "Duplicate selected", "Remove selected",
     "Left", "Center", "Right", "Top", "Middle", "Bottom", "Across", "Down", "Selection", "Screen", "Import theme.xml", "Export theme.xml", "Import capabilities.xml",
     "Import variables", "Import assets folder", "File", "Create variant or file", "Transitions",
-    "Images of the theme", "Grid", "Fit",
+    "Images of the theme", "Grid", "Guides", "Fit",
 ])
 def test_the_buttons_have_the_names_of_the_readme(button):
     screen = README.split("\n## The screen\n")[1].split("\n## ")[0]

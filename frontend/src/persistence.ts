@@ -8,10 +8,12 @@
 // the placeholder until the folder is imported again, the same as for any path
 // that is not resolved.
 
-import type { PreviewOptions } from "./items";
+import type { EditorMarks, PreviewOptions } from "./items";
 import type { ColorSchemeInfo, ThemeModel, ViewName } from "./schema/types";
 
 const STORAGE_KEY = "esth:project:v1";
+
+export type Panel = "left" | "right";
 
 export interface PersistedProject {
   model: ThemeModel;
@@ -24,6 +26,10 @@ export interface PersistedProject {
   // Full theme (with the includes) or only theme.xml.
   fullTheme?: boolean;
   options?: Partial<PreviewOptions>;
+  // What the user locked or hid, only in the editor.
+  marks?: EditorMarks;
+  // The panels that are closed.
+  closed?: Panel[];
   // The model is the same as what was opened or written last.
   saved?: boolean;
 }
