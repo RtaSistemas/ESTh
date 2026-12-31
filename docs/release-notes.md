@@ -21,8 +21,8 @@ Themes from versions 0.1 and 0.2 open without changes.
 **Guide and video**
 
 - [User guide](https://github.com/RtaSistemas/ESTh/blob/HEAD/docs/USERGUIDE.md)
-- Video: `tutorial.mp4`, below. It has no sound.
+- Video: `tutorial.mp4`, below. It has a voice in English. `tutorial.srt` has the subtitles.
 
 Windows can show "Windows protected your PC", because the program has no paid digital signature. Click **More info** and then **Run anyway**.
 
-Known limits: the preview is near the real ES-DE, but not equal. Look at your theme in ES-DE before you publish it. The [README](https://github.com/RtaSistemas/ESTh#limits) has the full list.
+Known limits: the preview is near the real ES-DE, but not equal. Look at your theme in ES-DE before you publish it. The [reference](https://github.com/RtaSistemas/ESTh/blob/HEAD/docs/REFERENCE.md#limits) has the full list.

@@ -9,9 +9,10 @@ edita `pos`/`size`/`origin` e demais propriedades de elementos de tema
 (`carousel`, `image`, `text`, etc.) com import/export de `theme.xml`, sem
 depender do binário do ES-DE para o preview.
 
-Ver `README.md` (em inglês simplificado, estilo ASD-STE100, para quem nunca
-viu o sistema) para uso, conceitos e limites. O histórico das rodadas de
-desenvolvimento está no `git log`.
+Documentos, em inglês simplificado (ASD-STE100, uns 80%): `README.md` (apresentação),
+`docs/USERGUIDE.md` (passo a passo com figuras), `docs/REFERENCE.md` (cada função,
+elementos, limites, problemas), `docs/ARCHITECTURE.md` (por dentro, API, arquivos) e
+`CONTRIBUTING.md` (rodar do código, testes, publicar). O histórico está no `git log`.
 
 ## Comandos essenciais
 
@@ -38,12 +39,12 @@ npm run e2e           # Playwright (frontend/e2e/); 1ª vez: npx playwright inst
 A CI (`.github/workflows/ci.yml`) roda tudo isto a cada push:
 
 - **Backend** (`backend/tests/`, pytest, Python 3.10 e 3.13): parser, export,
-  schema, API. `test_docs.py` compara README e CLAUDE.md com o programa
+  schema, API. `test_docs.py` compara os documentos com o programa
   (tabelas, lista de arquivos, botões, links): mudou o programa, atualize o
   documento.
 - **Frontend** (`frontend/tests/`, Vitest): funções e Inspector, sem canvas.
 - **Navegador** (`frontend/e2e/`, Playwright): canvas, import/export e o
-  tutorial do README, com backend e frontend reais. Os testes leem a cor de
+  tutorial do `CONTRIBUTING.md`, com backend e frontend reais. Os testes leem a cor de
   pontos do canvas; não comparam a tela com uma foto, porque a letra muda de
   um computador para outro. As portas 8000 e 5173 precisam estar livres.
 
@@ -55,8 +56,8 @@ Actions › Release › Run workflow (`.github/workflows/release.yml`). Tag com 
 (`v0.2.0-beta`) sai como pré-release; as outras, como versão normal. O Linux
 é gerado no Ubuntu mais antigo, para abrir em sistemas mais antigos.
 
-O guia de uso é `docs/USERGUIDE.md`, com capturas e o vídeo `docs/tutorial.mp4`:
-mudou a tela, confira os dois. Eles usam só arte feita para eles.
+Mudou a tela: confira as figuras (`docs/images/*.webp`) e o vídeo `docs/tutorial.mp4`, com
+narração em inglês (voz `af_heart` do Kokoro) e legendas em `docs/tutorial.srt`. Use só arte feita para o ESTh ou para o box3d.
 
 Teste novo: veja falhar antes da correção. Nada aqui compara o preview com o
 ES-DE real.
@@ -278,7 +279,7 @@ frontend/src/
   ordem do array do modelo (bug já corrigido uma vez — não reintroduzir).
 
 - **O programa é todo em inglês simples**: tela, mensagens, comentários, testes e
-  README. `test_docs.py` acusa português no código. Só este arquivo e os commits
+  documentos. `test_docs.py` acusa português no código. Só este arquivo e os commits
   são em português.
 - **Aparência**: cores, raios e fontes só pelas variáveis do topo de
   `styles.css`. A interface é neutra e o azul marca só ação e seleção, para não
@@ -349,7 +350,7 @@ frontend/src/
 
 ## Escopo atual (não incluído ainda)
 
-Ver README.md, seção "Limits", para a lista completa: remover ou renomear variantes, outras opções, arquivos e variáveis, `<language>`, `gameselector` e
+Ver `docs/REFERENCE.md`, seção "Limits", para a lista completa: remover ou renomear variantes, outras opções, arquivos e variáveis, `<language>`, `gameselector` e
 `sound`, animação e navegação das listas. `sound` fica de fora de propósito — só
 existe sob `<view name="all">`, que o modelo interno não representa. O export
 mantém tudo isso; só o preview não mostra.

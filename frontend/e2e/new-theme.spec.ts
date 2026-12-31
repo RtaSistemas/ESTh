@@ -19,10 +19,10 @@ async function create(editor: Editor, name: string, layout: string) {
 }
 const startButton = (editor: Editor) => editor.page.getByRole("main").getByRole("button", { name: "New theme" });
 
-test("the tutorial of the README operates as it is written", async ({ editor }) => {
+test("the tutorial of CONTRIBUTING.md operates as it is written", async ({ editor }) => {
   const { page } = editor;
-  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
-  const tutorial = readme.split("## First theme in 10 minutes")[1].split("\n## ")[0];
+  const document = readFileSync(new URL("../../CONTRIBUTING.md", import.meta.url), "utf8");
+  const tutorial = document.split("## The test tutorial\n")[1].split("\n## ")[0];
   const [text] = [...tutorial.matchAll(/```xml\n([\s\S]*?)```/g)].map((m) => m[1]);
   const status = page.locator(".folder-status");
 

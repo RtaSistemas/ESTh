@@ -1,6 +1,6 @@
-"""README.md and CLAUDE.md describe the program that exists.
+"""The documents describe the program that exists.
 
-The tutorial of the README runs in frontend/e2e/files.spec.ts.
+The test tutorial of CONTRIBUTING.md runs in frontend/e2e/new-theme.spec.ts.
 """
 
 import json
@@ -14,15 +14,20 @@ from app.schema.es_de_elements import ELEMENTS
 from app.serializer import serialize_theme
 
 ROOT = Path(__file__).resolve().parents[2]
-README = (ROOT / "README.md").read_text(encoding="utf-8")
-GUIDE = (ROOT / "docs/USERGUIDE.md").read_text(encoding="utf-8")
+DOCS = {
+    path: (ROOT / path).read_text(encoding="utf-8")
+    for path in ("README.md", "CONTRIBUTING.md", "docs/USERGUIDE.md", "docs/REFERENCE.md", "docs/ARCHITECTURE.md",
+                 "docs/release-notes.md")
+}
+GUIDE = DOCS["docs/USERGUIDE.md"]
+REFERENCE = DOCS["docs/REFERENCE.md"]
+ARCHITECTURE = DOCS["docs/ARCHITECTURE.md"]
+CONTRIBUTING = DOCS["CONTRIBUTING.md"]
 CLAUDE = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-# Inside a code block, `# text` is a comment and not a title.
-PROSE = re.sub(r"```.*?```", "", README, flags=re.S)
 
 
-def _section(title: str) -> str:
-    return re.split(r"\n#{1,3} ", README.split(f"# {title}\n", 1)[1], maxsplit=1)[0]
+def _section(text: str, title: str) -> str:
+    return re.split(r"\n#{1,3} ", text.split(f"# {title}\n", 1)[1], maxsplit=1)[0]
 
 
 def _tree(text: str) -> set[str]:
@@ -50,7 +55,7 @@ def test_the_table_of_elements_is_the_schema():
     rows = {
         name: (views, limit)
         for name, views, limit in re.findall(
-            r"^\| `(\w+)` \| (\S+) \| (1|no limit) \|", _section("Supported elements"), re.M
+            r"^\| `(\w+)` \| (\S+) \| (1|no limit) \|", _section(REFERENCE, "Supported elements"), re.M
         )
     }
     assert rows == {
@@ -63,7 +68,7 @@ def test_the_table_of_elements_is_the_schema():
 
 
 def test_the_table_of_the_api_is_the_api():
-    documented = set(re.findall(r"^\| `(GET|POST) (/[\w/]+)", _section("API"), re.M))
+    documented = set(re.findall(r"^\| `(GET|POST) (/[\w/]+)", _section(ARCHITECTURE, "API"), re.M))
     routes = {
         (method.upper(), path)
         for path, methods in app.openapi()["paths"].items()
@@ -72,35 +77,34 @@ def test_the_table_of_the_api_is_the_api():
     assert documented == routes
 
 
-def test_each_internal_link_has_a_destination():
-    titles = {
-        re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
-        for title in re.findall(r"^#+ (.+)$", PROSE, re.M)
-    }
-    links = set(re.findall(r"\]\(#([^)]+)\)", README))
-    assert links and links <= titles
-
-
-def test_each_local_file_that_is_linked_exists():
-    links = re.findall(r"\]\((?!https?:|#)([^)#]+)#?([^)]*)\)", README)
-    assert links
-    for path, anchor in links:
-        assert (ROOT / path).exists(), path
-        assert not anchor or anchor in _anchors((ROOT / path).read_text(encoding="utf-8")), f"{path}#{anchor}"
-
-
 def _anchors(text: str) -> set[str]:
+    # Inside a code block, `# text` is a comment and not a title.
     titles = re.findall(r"^#+ (.+)$", re.sub(r"```.*?```", "", text, flags=re.S), re.M)
     return {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
 
 
-def test_the_links_of_the_user_guide_exist():
-    links = re.findall(r"\]\((?!https?:)([^)#]*)#?([^)]*)\)", GUIDE)
-    assert len(links) > 10
+@pytest.mark.parametrize("document", [path for path in DOCS if path != "docs/release-notes.md"])
+def test_each_link_and_picture_exists(document):
+    links = re.findall(r"\]\((?!https?:)([^)#]*)#?([^)]*)\)", DOCS[document])
+    assert len(links) > 5
     for path, anchor in links:
-        file = ROOT / "docs" / path if path else ROOT / "docs/USERGUIDE.md"
+        file = (ROOT / document).parent / path if path else ROOT / document
         assert file.exists(), path
         assert not anchor or anchor in _anchors(file.read_text(encoding="utf-8")), f"{path}#{anchor}"
+
+
+def test_each_picture_is_used_and_is_in_the_repository():
+    used = {Path(path).name for text in DOCS.values() for path in re.findall(r"!\[[^\]]+\]\(([^)]+)\)", text)}
+    assert used == {file.name for file in (ROOT / "docs/images").iterdir()}
+
+
+def test_the_links_of_the_release_notes_exist():
+    """These are full addresses, because the page of a release is not in the repository."""
+    links = re.findall(r"RtaSistemas/ESTh/blob/HEAD/([^)#]+)#?([^)]*)\)", DOCS["docs/release-notes.md"])
+    assert links
+    for path, anchor in links:
+        assert not anchor or anchor in _anchors(DOCS[path]), f"{path}#{anchor}"
+        assert (ROOT / path).exists(), path
 
 
 @pytest.mark.parametrize("name", [
@@ -117,8 +121,8 @@ def test_the_version_is_the_same_in_all_places():
     assert page == app.version
 
 
-def test_the_list_of_files_in_the_readme_is_complete():
-    listed = {p for p in _tree(_section("Files")) if p.startswith(("backend/app/", "frontend/src/"))}
+def test_the_list_of_files_is_complete():
+    listed = {p for p in _tree(_section(ARCHITECTURE, "Files")) if p.startswith(("backend/app/", "frontend/src/"))}
     assert listed == _source_files()
 
 
@@ -131,7 +135,7 @@ def test_the_files_in_claude_md_exist():
 
 
 def test_the_example_of_the_internal_model_is_valid():
-    model = json.loads(re.search(r"```json\n(.*?)```", _section("Internal model"), re.S)[1])
+    model = json.loads(re.search(r"```json\n(.*?)```", _section(ARCHITECTURE, "Internal model"), re.S)[1])
     # The example shows the fields of an imported theme, but not the whole file.
     del model["source"], model["views"]["gamelist"][0]["ref"]
     assert b'<image name="frame1">' in serialize_theme(model)
@@ -143,23 +147,23 @@ def test_the_example_of_the_internal_model_is_valid():
     "Import variables", "Import assets folder", "Theme", "Create variant or file", "Transitions",
     "Images of the theme", "Grid", "Guides", "Fit",
 ])
-def test_the_buttons_have_the_names_of_the_readme(button):
-    screen = README.split("\n## The screen\n")[1].split("\n## ")[0]
+def test_the_buttons_have_the_names_of_the_reference(button):
+    screen = REFERENCE.split("\n## The screen\n")[1].split("\n## ")[0]
     assert re.search(rf"\*\*(\+ )?{re.escape(button)}\*\*", screen)
     pages = ("App.tsx", "components/ArrangePanel.tsx", "components/ElementList.tsx", "components/Viewport.tsx")
     assert any(button in (ROOT / "frontend/src" / page).read_text(encoding="utf-8") for page in pages)
 
 
 @pytest.mark.parametrize("name", ["Show", "Full theme", "Only theme.xml", "Variant", "Colors", "Font", "Screen", "System"])
-def test_the_preview_options_have_the_names_of_the_readme(name):
-    assert f"**{name}**" in _section("Preview options")
+def test_the_preview_options_have_the_names_of_the_reference(name):
+    assert f"**{name}**" in _section(REFERENCE, "Preview options")
     assert name in (ROOT / "frontend/src/components/PreviewOptionsBar.tsx").read_text(encoding="utf-8")
 
 
-def test_the_versions_in_the_readme_are_the_versions_of_the_ci():
+def test_the_versions_in_the_documents_are_the_versions_of_the_ci():
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    python = re.search(r"Python (\d+\.\d+) or later", README)[1]
-    node = re.search(r"Node\.js (\d+\.\d+\.\d+) or", README)[1]
+    python = re.search(r"Python (\d+\.\d+) or later", CONTRIBUTING)[1]
+    node = re.search(r"Node\.js (\d+\.\d+\.\d+) or", CONTRIBUTING)[1]
     assert f'"{python}"' in ci
     assert f'"{node}"' in ci
 

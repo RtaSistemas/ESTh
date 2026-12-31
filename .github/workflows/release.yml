@@ -105,7 +105,7 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             # The checksums go last: a page that has them is complete, and its files do not change.
             if ! gh release view "$TAG" --json assets --jq ".assets[].name" | grep -qx SHA256SUMS.txt; then
-              gh release upload "$TAG" files/ESTh-* docs/tutorial.mp4 --clobber
+              gh release upload "$TAG" files/ESTh-* docs/tutorial.mp4 docs/tutorial.srt --clobber
               gh release upload "$TAG" files/SHA256SUMS.txt
             fi
             # Text that a person wrote stays. The line that GitHub makes does not count.
@@ -115,7 +115,7 @@ jobs:
             # After the files: a page without files is never the latest version.
             gh release edit "$TAG" "${KIND[@]}"
           else
-            gh release create "$TAG" files/* docs/tutorial.mp4 --target "$COMMIT" "${KIND[@]}" --title "ESTh $TAG" --notes-file docs/release-notes.md
+            gh release create "$TAG" files/* docs/tutorial.mp4 docs/tutorial.srt --target "$COMMIT" "${KIND[@]}" --title "ESTh $TAG" --notes-file docs/release-notes.md
           fi
         env:
           GH_TOKEN: ${{ github.token }}
