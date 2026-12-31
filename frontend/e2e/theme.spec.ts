@@ -161,9 +161,9 @@ test("uses the font of the theme", async ({ editor }) => {
   });
   await expect
     .poll(() =>
-      // Inter belongs to the interface of the editor.
+      // The editor also loads its own fonts: the one of the interface and the one of the icons.
       editor.page.evaluate(
-        () => [...document.fonts].filter((face) => face.status === "loaded" && !face.family.includes("Inter")).length
+        () => [...document.fonts].filter((face) => face.status === "loaded" && face.family.includes("theme-font-")).length
       )
     )
     .toBe(1);
