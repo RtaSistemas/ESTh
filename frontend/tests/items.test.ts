@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alsoRemoved, composedItems, editTarget, fileItems, layerOf, lockReason, originOf, type Item, type Preview } from "../src/items";
+import { alsoRemoved, composedItems, copyDestinations, drawOrder, editTarget, isLater, fileItems, layerOf, lockReason, originOf, stepOf, type Item, type Preview } from "../src/items";
 import { cloneModel, outgoing, withFile } from "../src/model";
 import type { PropertyDef, Schema, ThemeModel } from "../src/schema/types";
 
@@ -203,4 +203,64 @@ describe("layerOf", () => {
   it("a fraction goes to the next integer", () => {
     expect(layerOf(all[0], [all[0], item("d", "image", 40.5)], schema)).toEqual({ front: 41, back: null });
   });
+});
+
+describe("stepOf", () => {
+  const schema = {
+    referenceResolution: [1920, 1080],
+    elements: { image: { defaultZIndex: 30, properties: [{ name: "zIndex" }] }, clock: { defaultZIndex: 900, properties: [] } },
+  } as unknown as Schema;
+  const item = (name: string, zIndex?: number, visible = true, type = "image") =>
+    ({ id: name, element: { type, name, properties: { zIndex, visible } } }) as unknown as Item;
+  /** The order from back to front after the step. */
+  const after = (all: Item[], name: string, isUp: boolean) => {
+    const value = stepOf(all.find(({ id }) => id === name)!, all, schema, isUp);
+    if (value === null) return null;
+    return drawOrder(all.map((each) => (each.id === name ? item(name, value) : each)), schema).map(({ id }) => id).join("");
+  };
+
+  it("goes past one element", () => {
+    const all = [item("a", 10), item("b", 20), item("c", 30)];
+    expect([after(all, "a", true), after(all, "c", false), after(all, "c", true), after(all, "a", false)]).toEqual(["bac", "acb", null, null]);
+    expect(stepOf(all[0], all, schema, true)).toBe(21);
+  });
+
+  it("finds a number between two that are near, and goes past a tie together when there is none", () => {
+    expect(after([item("a", 10), item("b", 20), item("c", 20.5)], "a", true)).toBe("bac");
+    expect(after([item("a"), item("b"), item("c")], "a", true)).toBe("bca");
+    expect(after([item("a"), item("b"), item("c")], "b", true)).toBe("acb");
+    expect(after([item("a"), item("b"), item("c")], "c", false)).toBe("cab");
+  });
+
+  it("a hidden element does not count, nor one that is always on top", () => {
+    expect(after([item("a", 10), item("b", 20, false), item("c", 30)], "a", true)).toBe("bca");
+    expect(after([item("a", 10), item("t", undefined, true, "clock")], "a", true)).toBeNull();
+  });
+});
+
+it("isLater: the place that ES-DE reads after the value can replace it", () => {
+  const item = {
+    indices: [0],
+    sources: {
+      pos: { file: "ratio.xml", index: null, place: 3, order: 9 },
+      origin: { file: "theme.xml", index: 0, order: 2 },
+    },
+  } as unknown as Item;
+  expect([isLater(item, "pos", "origin"), isLater(item, "origin", "pos"), isLater(item, "pos", "size")]).toEqual([true, false, true]);
+});
+
+it("copyDestinations: the place of the position, and then the last ones", () => {
+  const main = { file: "theme.xml", container: 0, block: "" };
+  const variant = { file: "theme.xml", container: 2, block: 'variant "a"' };
+  const wide = { file: "wide.xml", container: 0, block: "" };
+  const item = {
+    indices: [0],
+    sources: {
+      pos: { file: "theme.xml", index: 0, order: 1 },
+      size: { file: "theme.xml", index: null, block: 'variant "a"', place: 1, order: 5 },
+      color: { file: "wide.xml", index: null, place: 1, order: 9 },
+    },
+  } as unknown as Item;
+  expect(copyDestinations(item, [main, variant, wide])).toEqual([main, wide, variant]);
+  expect(copyDestinations({ indices: [], sources: {}, place: null } as unknown as Item, [wide])).toEqual([main]);
 });

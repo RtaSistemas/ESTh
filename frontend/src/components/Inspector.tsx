@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { isColor, pickColor } from "../variables";
+import { isColor } from "../variables";
+import { AnchorPicker } from "./AnchorPicker";
+import { ColorField } from "./ColorField";
 import { DraftInput } from "./DraftInput";
 import { Icon, TypeIcon } from "./Icon";
 import { SuggestionField } from "./SuggestionField";
@@ -9,13 +11,13 @@ interface InspectorProps {
   element: ThemeElement | null;
   elementDef: ElementDef | null;
   // Size of the set selected on the canvas. > 1 shows a summary and not the
-  // properties: use the align buttons to edit more than one element.
+  // properties: use the tools to edit more than one element.
   multiSelectedCount?: number;
   onRename?: () => void;
   /** Absent when only theme.xml is on the screen. */
   onMove?: () => void;
-  /** What can be done with the set. */
-  groupActions?: ReactNode;
+  /** Tools for the selection, one element or more. */
+  tools?: ReactNode;
   /** What the user must know about the element. */
   notice?: ReactNode;
   // Why a property cannot be edited; undefined when it can.
@@ -31,8 +33,8 @@ interface InspectorProps {
   onUseVariable?: (propName: string) => void;
   /** Absent when the theme is not in a folder. */
   onChoosePath?: (propName: string) => void;
-  /** To put the element in front of or behind the others. */
-  layer?: { canRaise: boolean; canLower: boolean; onMove: (to: "front" | "back") => void };
+  /** To put the element in front of or behind the others: all of them, or the next one. */
+  layer?: { canRaise: boolean; canLower: boolean; onMove: (to: "front" | "up" | "down" | "back") => void };
   onChange: (propName: string, value: unknown) => void;
 }
 
@@ -43,7 +45,7 @@ export function Inspector({
   element,
   elementDef,
   multiSelectedCount,
-  groupActions,
+  tools,
   onRename,
   onMove,
   notice,
@@ -64,8 +66,8 @@ export function Inspector({
       <div className="inspector">
         <div className="inspector-header">
           <h2>{multiSelectedCount} elements selected</h2>
-          <p className="inspector-hint">Drag to move all of them together, or align them:</p>
-          {groupActions}
+          <p className="inspector-hint">Drag to move all of them together, or use these tools.</p>
+          {tools}
         </div>
       </div>
     );
@@ -186,21 +188,16 @@ export function Inspector({
     if (propDef.type === "COLOR") {
       const final = String(resolved?.[propDef.name] ?? value);
       const color = isColor(final) ? final : "FFFFFFFF";
-      const hex = color.slice(0, 6);
       return (
         <div className="prop-row">
           <label className="prop-label" title={propDef.name}>{breakable(propDef.name)}</label>
-          <div className="color-field">
-            <DraftInput
-              type="color"
-              value={`#${hex}`}
-              atEnd={atEnd}
-              onCommit={(text) => onChange(propDef.name, pickColor(text, color))}
-            />
-            <span className="color-field-hex">
-              {String(value).includes("${") ? String(value) : `#${value ?? hex}`}
-            </span>
-          </div>
+          <ColorField
+            name={propDef.name}
+            written={String(value ?? "")}
+            color={color}
+            atEnd={atEnd}
+            onChange={(next) => onChange(propDef.name, next)}
+          />
         </div>
       );
     }
@@ -280,10 +277,22 @@ export function Inspector({
           </span>
         )}
         {renderProperty(propDef)}
+        {propDef.name === "origin" && (
+          <AnchorPicker
+            value={(properties.origin ?? propDef.default ?? [0, 0]) as [number, number]}
+            onChange={(next) => onChange("origin", next)}
+          />
+        )}
         {propDef.name === "zIndex" && layer && (
           <div className="layer-buttons">
             <button type="button" className="btn" disabled={!layer.canRaise} title="In front of all the others" onClick={() => layer.onMove("front")}>
               To front
+            </button>
+            <button type="button" className="btn" disabled={!layer.canRaise} title="In front of the next one (Ctrl+])" onClick={() => layer.onMove("up")}>
+              One up
+            </button>
+            <button type="button" className="btn" disabled={!layer.canLower} title="Behind the next one (Ctrl+[)" onClick={() => layer.onMove("down")}>
+              One down
             </button>
             <button type="button" className="btn" disabled={!layer.canLower} title="Behind all the others" onClick={() => layer.onMove("back")}>
               To back
@@ -375,6 +384,7 @@ export function Inspector({
             {mainPlace}
           </p>}
         {notice}
+        {tools}
       </div>
 
       {SECTIONS.map(({ title }) => {

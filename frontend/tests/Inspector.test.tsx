@@ -165,7 +165,29 @@ describe("Inspector: choice of the input by PropType", () => {
     const row = screen.getByText("color").closest(".prop-row")!;
     const colorInput = row.querySelector('input[type="color"]') as HTMLInputElement;
     expect(colorInput.value).toBe("#112233");
-    expect(row.querySelector(".color-field-hex")?.textContent).toBe("#112233FF");
+    expect(screen.getByLabelText("Code of color")).toHaveValue("112233FF");
+    expect(screen.getByLabelText("Opacity of color")).toHaveValue(100);
+  });
+
+  it("COLOR: only a complete code changes the color, and the opacity has its own field", () => {
+    const onChange = vi.fn();
+    render(<Inspector element={ELEMENT} elementDef={ELEMENT_DEF} onChange={onChange} />);
+    const code = screen.getByLabelText("Code of color");
+    fireEvent.change(code, { target: { value: "#FF00" } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(code, { target: { value: "#FF0000" } });
+    expect(onChange).toHaveBeenLastCalledWith("color", "FF0000");
+    fireEvent.change(screen.getByLabelText("Opacity of color"), { target: { value: "50" } });
+    expect(onChange).toHaveBeenLastCalledWith("color", "11223380");
+  });
+
+  it("origin has the nine points of the element", () => {
+    const onChange = vi.fn();
+    const origin = { ...ELEMENT_DEF.properties[0], name: "origin" };
+    render(<Inspector element={{ ...ELEMENT, properties: { origin: [0.5, 1] } }} elementDef={{ ...ELEMENT_DEF, properties: [origin] }} onChange={onChange} />);
+    expect(screen.getByRole("button", { name: "Origin at the bottom center" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Origin at the center" }));
+    expect(onChange).toHaveBeenCalledWith("origin", [0.5, 0.5]);
   });
 
   it("COLOR: a variable without a value shows the default color", () => {
@@ -173,7 +195,7 @@ describe("Inspector: choice of the input by PropType", () => {
     render(<Inspector element={element} elementDef={ELEMENT_DEF} onChange={vi.fn()} />);
     const row = screen.getByText("color").closest(".prop-row")!;
     expect((row.querySelector('input[type="color"]') as HTMLInputElement).value).toBe("#ffffff");
-    expect(row.querySelector(".color-field-hex")?.textContent).toBe("${unknown}");
+    expect(screen.getByLabelText("Code of color")).toHaveValue("${unknown}");
   });
 
   it("STRING with validValues: select with the options of the schema", () => {

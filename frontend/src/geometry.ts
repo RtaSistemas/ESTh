@@ -58,3 +58,28 @@ export function boxToPosAndSize(
   const pos = boxTopLeftToPos({ x: box.x, y: box.y }, size, origin, reference);
   return { pos, size };
 }
+
+/** The part of the box that a handle moves: 0 is left or top, 1 is right or bottom, 0.5 does not move. */
+export type Handle = [0 | 0.5 | 1, 0 | 0.5 | 1];
+
+const MIN_BOX_PX = 12; // prevents size 0
+
+/** The box after the handle goes to *point*. The opposite side stays. */
+export function resizeBox(box: PixelBox, handle: Handle, point: { x: number; y: number }, keepsRatio: boolean): PixelBox {
+  const start = [box.x, box.y];
+  const old = [box.width, box.height];
+  const to = [point.x, point.y];
+  const fixed = handle.map((part, axis) => start[axis] + (1 - part) * old[axis]);
+  const isMoved = handle.map((part) => part !== 0.5);
+  // On the other side of the fixed point, the box turns over.
+  const goesBack = handle.map((part, axis) => (to[axis] === fixed[axis] ? part === 0 : to[axis] < fixed[axis]));
+  let size = old.map((length, axis) => (isMoved[axis] ? Math.max(MIN_BOX_PX, Math.abs(to[axis] - fixed[axis])) : length));
+  if (keepsRatio) {
+    const factor = Math.max(...size.flatMap((length, axis) => (isMoved[axis] ? [length / (old[axis] || length)] : [])));
+    size = old.map((length) => length * factor);
+  }
+  const [x, y] = size.map((length, axis) =>
+    isMoved[axis] ? fixed[axis] - (goesBack[axis] ? length : 0) : start[axis] + (old[axis] - length) / 2
+  );
+  return { x, y, width: size[0], height: size[1] };
+}

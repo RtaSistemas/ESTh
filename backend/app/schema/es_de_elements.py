@@ -86,6 +86,8 @@ class ElementDef:
     # A repeated property that changes one icon at a time, and the attribute that tells which:
     # <customBadgeIcon badge="favorite">. The model does not represent it; the preview does.
     icon_property: tuple[str, str] | None = None
+    # What the editor writes in a new element, because without it the element shows nothing.
+    new_values: tuple[tuple[str, object], ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -305,6 +307,7 @@ TEXT = ElementDef(
     views=("system", "gamelist"),
     instances_per_view="multiple",
     default_z_index=40,
+    new_values=(("text", "New text"),),
     properties=COMMON_TRANSFORM_PROPS + (
         PropertyDef("text", PropType.STRING, default=""),
         PropertyDef("systemdata", PropType.STRING, default=None),

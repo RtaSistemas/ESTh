@@ -4,6 +4,9 @@ THEMES.md (gitlab.com/es-de/emulationstation-de) and that are documented
 no CLAUDE.md.
 """
 
+from fastapi.testclient import TestClient
+
+from app.main import app
 from app.schema.es_de_elements import ELEMENTS
 from app.values import value_problem
 
@@ -171,3 +174,10 @@ def test_video_and_transition_properties_have_the_limits_of_es_de():
     assert {"imageSize", "imageMaxSize", "imageCropSize", "imageCropPos", "color", "brightness"} <= set(video)
     stays = {tag for tag, element in ELEMENTS.items() if any(p.name == "stationary" for p in element.properties)}
     assert stays == {"image", "video", "animation", "badges", "text", "datetime", "gamelistinfo", "rating"}
+
+
+def test_a_new_text_has_something_to_show():
+    schema = TestClient(app, base_url="http://localhost:8000").get("/schema").json()["elements"]
+    assert schema["text"]["newValues"] == {"text": "New text"}
+    for tag, element in schema.items():
+        assert set(element["newValues"]) <= {each["name"] for each in element["properties"]}, tag

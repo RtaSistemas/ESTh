@@ -10,6 +10,7 @@ interface ElementListProps {
   selected: string[];
   onSelect: (id: string, additive: boolean) => void;
   onAdd: () => void;
+  onDuplicate: () => void;
   onRemove: () => void;
   canRemove: boolean;
   /** The theme has only one place for elements: its name on each line would tell nothing. */
@@ -17,7 +18,7 @@ interface ElementListProps {
 }
 
 /** All that the screen has, from front to back. */
-export function ElementList({ items, schema, selected, onSelect, onAdd, onRemove, canRemove, isOnePlace }: ElementListProps) {
+export function ElementList({ items, schema, selected, onSelect, onAdd, onDuplicate, onRemove, canRemove, isOnePlace }: ElementListProps) {
   const [filter, setFilter] = useState("");
   const list = useRef<HTMLUListElement>(null);
 
@@ -42,6 +43,15 @@ export function ElementList({ items, schema, selected, onSelect, onAdd, onRemove
         <h2>
           Elements <span className="count">{items.length}</span>
         </h2>
+        <button
+          className="btn btn-icon"
+          aria-label="Duplicate selected"
+          title="Duplicate selected (Ctrl+D)"
+          onClick={onDuplicate}
+          disabled={!canRemove}
+        >
+          <Icon name="copy" />
+        </button>
         <button
           className="btn btn-icon"
           aria-label="Remove selected"

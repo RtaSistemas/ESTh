@@ -5,7 +5,9 @@ import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
 import { ApiError, folderAnimationUrl, folderFontUrl, folderImageUrl, postJson, request, upload } from "./api";
 import { clearAssetFiles, loadAllAssetFiles, saveAssetFile } from "./assetStorage";
-import { alsoRemoved, composedItems, editTarget, fileItems, fileOf, lockReason, isMain, layerOf, originOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
+import { align, around, distribute, outline, type Move, type Side } from "./arrange";
+import { boxTopLeftToPos, resolveElementBox, type PixelBox } from "./geometry";
+import { alsoRemoved, composedItems, copyDestinations, editTarget, fileItems, fileOf, isLater, lockReason, isMain, layerOf, originOf, ratioOf, stepOf, type Destination, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
 import { clearPersistedProject, loadPersistedProject, savePersistedProject } from "./persistence";
 import { useAssets } from "./render/assets";
@@ -13,6 +15,7 @@ import { elementSize, hasHardEdges, isHidden, type Scene } from "./render/elemen
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
 import { CreateDialog, type Creation } from "./components/CreateDialog";
+import { ArrangePanel } from "./components/ArrangePanel";
 import { AddDialog } from "./components/AddDialog";
 import { Icon } from "./components/Icon";
 import { NewThemeDialog, type NewTheme } from "./components/NewThemeDialog";
@@ -30,8 +33,8 @@ import type { NewVariable, Scope } from "./components/NewVariableForm";
 import { VariableDialog } from "./components/VariableDialog";
 import { TransitionsDialog, type TransitionsChange } from "./components/TransitionsDialog";
 import { VariablesPanel } from "./components/VariablesPanel";
-import { countUses, fits, linkedVariables, textForVariable, toText, variablesOf, type Variable } from "./variables";
-import type { ColorSchemeInfo, Schema, ThemeModel, ViewName } from "./schema/types";
+import { countUses, fits, isColor, linkedVariables, locationOf, opacityOf, textForVariable, toText, variablesOf, type Variable } from "./variables";
+import type { ColorSchemeInfo, Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
 
 // Starting model: one element of each main type, with values from the example
 // in THEMES.md and a carousel in the center, only so that the editor does not
@@ -98,17 +101,23 @@ interface Change {
   id: string;
   property: string;
   value: unknown;
+  /** Writes the value in the place of this other property. */
+  at?: string;
 }
 
 /** Changes in the same field with a pause shorter than this are one Undo step. */
 const BURST_MS = 1500;
 
-const ALIGNMENTS = [
-  { mode: "left", label: "Left", icon: "alignLeft", title: "Align all left edges to the leftmost one" },
-  { mode: "top", label: "Top", icon: "alignTop", title: "Align all top edges to the topmost one" },
-  { mode: "centerH", label: "Center H", icon: "centerH", title: "Center all on the same horizontal position" },
-  { mode: "centerV", label: "Center V", icon: "centerV", title: "Center all on the same vertical position" },
-] as const;
+/** The distance of a copy from the original, in ES-DE pixels: over it, the copy would not show. */
+const COPY_STEP = 20;
+
+/** The elements that Ctrl+C keeps: only where they are. Ctrl+V reads them again from the theme. */
+interface Copied {
+  view: ViewName;
+  elements: Array<{ type: string; name: string; destinations: Destination[]; ratio?: string }>;
+  /** How many times they were pasted. */
+  times: number;
+}
 
 const ARROWS: Record<string, [number, number]> = {
   arrowleft: [-1, 0],
@@ -174,6 +183,12 @@ export default function App() {
   // So that the next edits do not ask again. Keeps only "in all places".
   const [answers, setAnswers] = useState<Answers>({});
   const [question, setQuestion] = useState<{ changes: Change[]; change: Change; answers: Answers } | null>(null);
+  // What a tool did not change, or where it wrote; the next edit clears it.
+  const [notice, setNotice] = useState("");
+  const [copied, setCopied] = useState<Copied | null>(null);
+  const isCopying = useRef(false);
+  const shownModel = useRef(model);
+  shownModel.current = model;
   const [tab, setTab] = useState<"element" | "variables">("element");
   const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | "images" | "transitions" | null>(null);
   // Counts the times that the editor added images to the folder.
@@ -335,6 +350,12 @@ export default function App() {
 
   const layer = selectedItem && schema ? layerOf(selectedItem, items, schema) : undefined;
 
+  function moveLayer(to: "front" | "up" | "down" | "back") {
+    if (!selectedItem || !schema || !layer) return;
+    const value = to === "front" || to === "back" ? layer[to] : stepOf(selectedItem, items, schema, to === "up");
+    if (value !== null) edit([{ id: selectedItem.id, property: "zIndex", value }]);
+  }
+
   function handleSelect(id: string, additive: boolean) {
     setTab("element");
     setSelected((prev) => {
@@ -351,15 +372,31 @@ export default function App() {
   /** The changes, each one in the place where the value is; asks first, if it is a variable. */
   function edit(changes: Change[], key?: string, answered: Answers = {}) {
     const found: Array<{ target: Target; property: string; value: unknown }> = [];
+    const locked = new Map<string, string>();
+    /** The target and the property -> the elements and the value. */
+    const written = new Map<string, { names: string[]; value: string }>();
+    const shared = new Set<string>();
     for (const change of changes) {
       const { id, property, value } = change;
       const item = items.find((candidate) => candidate.id === id);
-      const target = item && editTarget(item, property);
-      if (!item || !target) continue;
+      const target = item && editTarget(item, change.at ?? property);
+      if (!item) continue;
+      if (!target) {
+        locked.set(item.element.name, lockReason(item, property) ?? "");
+        continue;
+      }
+      const add = (to: Target, value: unknown) => {
+        found.push({ target: to, property, value });
+        const place = JSON.stringify([to, "variable" in to ? "" : property]);
+        const before = written.get(place);
+        const names = [...new Set([...(before?.names ?? []), item.element.name])];
+        if (before && before.value !== toText(value)) shared.add(names.join(" and "));
+        written.set(place, { names, value: toText(value) });
+      };
       // No value: the property leaves the element, and its variable does not change.
       const chain = value === null ? [] : linkedTo(item, property);
       if (!chain.length) {
-        found.push({ target, property, value });
+        add(target, value);
         continue;
       }
       // A resize also sends the position, which may be the same; and the color
@@ -372,13 +409,16 @@ export default function App() {
         setQuestion({ changes, change, answers: answered });
         return;
       }
-      found.push({
-        target: variable ? { file: variable.file, variable: variable.place! } : target,
-        property,
-        value: variable ? toText(value) : value,
-      });
+      if (variable) add({ file: variable.file, variable: variable.place! }, toText(value));
+      else add(target, value);
     }
     apply(found, key);
+    setNotice(
+      [
+        ...[...locked].map(([name, reason]) => `${name} did not change. ${reason}`),
+        ...[...shared].map((names) => `One text in the theme gives the value of ${names}: only the last value stays.`),
+      ].join(" ")
+    );
   }
 
   function answerQuestion(name: string | null) {
@@ -387,6 +427,28 @@ export default function App() {
     setQuestion(null);
     if (name !== null) setAnswers((prev) => ({ ...prev, [asked]: name }));
     edit(changes, undefined, { ...before, [asked]: name });
+  }
+
+  /** The variables that the changes of the question use, and that have no answer yet. */
+  function askedVariables(): Variable[][] {
+    const known = { ...answers, ...question!.answers };
+    const chains = question!.changes.flatMap(({ id, property, value }) => {
+      const item = items.find((candidate) => candidate.id === id);
+      const isSame = toText(value).toLowerCase() === toText(item?.element.properties[property]).toLowerCase();
+      return item && value !== null && !isSame && editTarget(item, property) ? [linkedTo(item, property)] : [];
+    });
+    return [...new Map(chains.filter(([first]) => first && !(first.name in known)).map((chain) => [chain[0].name, chain])).values()];
+  }
+
+  /** One answer for all of them: each nearest variable, or only the values. */
+  function answerAll(changesVariables: boolean) {
+    const { changes, answers: before } = question!;
+    const given: Answers = Object.fromEntries(
+      askedVariables().map((chain) => [chain[0].name, changesVariables ? chain.find(({ place }) => place !== null)?.name ?? null : null])
+    );
+    setQuestion(null);
+    if (changesVariables) setAnswers((prev) => ({ ...prev, ...given }));
+    edit(changes, undefined, { ...before, ...given });
   }
 
   function changeVariable(index: number, text: string) {
@@ -440,6 +502,7 @@ export default function App() {
         return withFile(prepared, model.folder!, name, sources[name] ?? "", saved);
       }, step);
     const past = history.slice(0, historyIndex + 1).map(prepare);
+    setNotice("");
     const next = cloneModel(past[historyIndex]);
     change(next);
     if (joins) past.pop();
@@ -449,12 +512,40 @@ export default function App() {
     setSavedModel((saved) => past[history.indexOf(saved!)] ?? saved);
   }
 
+  /**
+   * Another point of the element at `pos`, and the element stays in its place. The value goes
+   * where `pos` is, if that place is read later: thus the other screen formats do not change.
+   * More elements can have the same definition: `pos` changes in all of them.
+   */
+  function originChanges(item: Item, value: [number, number]): Change[] {
+    const at = isLater(item, "pos", "origin") ? "pos" : undefined;
+    const placeOf = (each: Item) => JSON.stringify(editTarget(each, at ?? "origin"));
+    const change: Change = { id: item.id, property: "origin", value, at };
+    if (!editTarget(item, at ?? "origin")) return [change];
+    return items
+      .filter((each) => placeOf(each) === placeOf(item))
+      .reduce<Change[]>((changes, { id, element }) => {
+        const { pos, origin } = element.properties as Record<string, [number, number] | undefined>;
+        // In the full theme, an element without `pos` is at 0 0.
+        if (!pos && scene.placeholders) return changes;
+        const [width, height] = elementSize(element, scene);
+        const size: [number, number] = [width / scene.reference[0], height / scene.reference[1]];
+        const box = resolveElementBox(pos ?? [0, 0], size, origin ?? [0, 0], scene.reference);
+        return [...changes, { id, property: "pos", value: boxTopLeftToPos(box, size, value, scene.reference) }];
+      }, [change]);
+  }
+
   function updateProperty(property: string, value: unknown) {
     if (!selectedItem) return;
     const definition = selectedElementDef?.properties.find(({ name }) => name === property);
     // An option of a list is a complete choice; a text or number is typed little by little.
     const isChoice = definition?.type === "BOOLEAN" || !!definition?.validValues;
-    edit([{ id: selectedItem.id, property, value }], isChoice ? undefined : `${selectedItem.id} ${property}`);
+    // Without the value, another definition of the theme can give the origin: nothing is known here.
+    const changes =
+      property === "origin" && Array.isArray(value)
+        ? originChanges(selectedItem, value as [number, number])
+        : [{ id: selectedItem.id, property, value }];
+    edit(changes, isChoice ? undefined : `${selectedItem.id} ${property}`);
   }
 
   function placeElements(placements: Placement[]) {
@@ -477,27 +568,125 @@ export default function App() {
     );
   }
 
-  // Aligns the edges or the centers of the selected elements (2 or more).
-  function alignSelected(mode: "left" | "top" | "centerH" | "centerV") {
-    const axis = mode === "left" || mode === "centerH" ? 0 : 1;
-    const isCenter = mode === "centerH" || mode === "centerV";
-    const boxes = selectedItems.map(({ id, element }) => {
-      const pos = (element.properties.pos as [number, number]) ?? [0, 0];
-      const origin = (element.properties.origin as [number, number]) ?? [0, 0];
-      const size = elementSize(element, scene)[axis] / scene.reference[axis];
-      return { id, pos, size, start: pos[axis] - origin[axis] * size };
-    });
-    const centers = boxes.map(({ start, size }) => start + size / 2);
-    const target = isCenter
-      ? centers.reduce((a, b) => a + b, 0) / centers.length
-      : Math.min(...boxes.map(({ start }) => start));
+  const boxOf = ({ element }: Item): PixelBox => {
+    const { pos, origin, rotation, rotationOrigin } = element.properties as Record<string, [number, number] | undefined>;
+    const [width, height] = elementSize(element, scene);
+    const size: [number, number] = [width / scene.reference[0], height / scene.reference[1]];
+    const box = resolveElementBox(pos ?? [0, 0], size, origin ?? [0, 0], scene.reference);
+    return outline(box, Number(rotation ?? 0), rotationOrigin);
+  };
+
+  /** Moves the selected elements, each one by its own distance in ES-DE pixels. */
+  function arrange(movesOf: (boxes: PixelBox[]) => Move[]) {
+    const moves = movesOf(selectedItems.map(boxOf));
     edit(
-      boxes.map(({ id, pos, size, start }) => {
-        const moved: [number, number] = [...pos];
-        moved[axis] += target - start - (isCenter ? size / 2 : 0);
-        return { id, property: "pos", value: moved };
+      selectedItems.flatMap(({ id, element }, index) => {
+        const move = moves[index];
+        // A value that is already correct stays as the author wrote it.
+        if (move.every((distance) => Math.abs(distance) < 0.01)) return [];
+        const pos = (element.properties.pos as [number, number]) ?? [0, 0];
+        return [{ id, property: "pos", value: pos.map((part, axis) => part + move[axis] / scene.reference[axis]) }];
       })
     );
+  }
+
+  const alignSelected = (side: Side, toScreen: boolean) =>
+    arrange((boxes) =>
+      align(boxes, side, toScreen ? { x: 0, y: 0, width: scene.reference[0], height: scene.reference[1] } : around(boxes))
+    );
+
+  const ratios =
+    (composed?.preview.options.aspectRatios.length ?? 0) > 1
+      ? [...new Set(selectedItems.flatMap((item) => (isFull ? ratioOf(item, "pos") ?? [] : [])))].join(", ")
+      : "";
+
+  const copyOf = (chosen: Item[], times: number): Copied => ({
+    view,
+    elements: chosen.map((item) => ({
+      type: item.element.type,
+      name: isFull ? item.element.name : item.id,
+      destinations: copyDestinations(item, destinations),
+      ratio: isFull ? ratioOf(item, "pos") : undefined,
+    })),
+    times,
+  });
+
+  const duplicate = () => void paste(copyOf(selectedItems, 1));
+
+  /** Puts a copy of each element in the current view, in one Undo step. */
+  async function paste(copied: Copied) {
+    if (isCopying.current) return;
+    isCopying.current = true;
+    const start = model;
+    const failed: string[] = [];
+    const added: string[] = [];
+    const places = new Set<string>();
+    const shapes = new Set<string>();
+    const distance = copied.view === view ? COPY_STEP * copied.times : 0;
+    const shifted = (properties: Record<string, unknown>) => {
+      const pos = properties.pos ?? [0, 0];
+      // A variable stays a variable: the copy is then over the original.
+      if (distance && Array.isArray(pos)) {
+        properties.pos = pos.map((part: number, axis) => part + distance / scene.reference[axis]);
+      }
+    };
+    let next = cloneModel(isFull ? outgoing(model, revisions) : model);
+    try {
+      for (const { type, name, destinations: possible, ratio } of copied.elements) {
+        if (!isFull) {
+          const original = model.views[copied.view][Number(name)];
+          if (!original || schema?.elements[type]?.instancesPerView === "single" || !schema?.elements[type]?.views.includes(view)) {
+            failed.push(`The ${view} view cannot have another ${type}.`);
+            continue;
+          }
+          const copy = {
+            type,
+            name: unusedName(type, [...next.views.system, ...next.views.gamelist], namesIn([model.source ?? ""])),
+            properties: structuredClone(original.properties),
+          };
+          shifted(copy.properties);
+          added.push(String(next.views[view].push(copy) - 1));
+          continue;
+        }
+        const copyTo = async ({ file, container }: Destination): Promise<{ model: ThemeModel; name: string }> => {
+          const body = { model: next, options, view: copied.view, type, name, file, container, copyIt: true, toView: view };
+          return (await postJson("/element/move", body)).json();
+        };
+        try {
+          let destination = possible[0];
+          const result = await copyTo(destination).catch(async (cause) => {
+            for (const other of possible.slice(1)) {
+              const copied = await copyTo(other).catch(() => null);
+              if (copied) return (destination = other), copied;
+            }
+            throw cause;
+          });
+          const { file } = destination;
+          next = result.model;
+          const isIt = (each: ThemeElement) => each.type === type && each.name === result.name;
+          const copy = [...next.views[view], ...Object.values(next.files?.[file]?.added ?? {})].find(isIt);
+          if (copy) shifted(copy.properties);
+          added.push(`${type} ${result.name}`);
+          if (destination.block || file !== THEME_FILE) places.add(locationOf(destination));
+          if (ratio && destination === possible[0]) shapes.add(ratio);
+        } catch (cause) {
+          failed.push(`${name} was not copied: ${cause instanceof Error ? cause.message : cause}.`);
+        }
+      }
+    } finally {
+      isCopying.current = false;
+    }
+    if (shownModel.current !== start) return setNotice("The theme changed during the copy. Try again.");
+    if (added.length) {
+      commitModel(next);
+      setTab("element");
+      setSelected(added);
+    }
+    // A block can have the names of ten variants.
+    const names = [...places].map((name) => (name.length > 70 ? `${name.slice(0, 70)}…` : name)).join(", ");
+    const where = names ? [`${added.length > 1 ? "The copies are" : "The copy is"} in ${names}.`] : [];
+    if (shapes.size) where.push(`Only the ${[...shapes].join(", ")} screen shows ${added.length > 1 ? "them" : "it"}.`);
+    setNotice([...failed, ...where].join(" "));
   }
 
   const destinations = (isFull && composed?.preview.destinations) || [];
@@ -505,6 +694,30 @@ export default function App() {
   const takenTypes = items.flatMap(({ element: { type } }) =>
     schema?.elements[type]?.instancesPerView === "single" ? [type] : []
   );
+
+  /**
+   * ES-DE writes in black on its black screen. A new element gets the color of another one on
+   * the screen; its variable too, if it is in the same block and thus has a value there.
+   */
+  function colorForNew(type: string, standard: unknown, destination: Destination | null): string | null {
+    if (standard !== "000000FF") return null;
+    const { file, block } = destination ?? { file: THEME_FILE, block: "" };
+    const colorIn = ({ element }: Item) => String(element.properties.color ?? "");
+    const others = items.filter(
+      (item) =>
+        !isHidden(item.element) &&
+        item.edited.properties.color &&
+        // In the file mode, the default is also in the model.
+        (isFull || colorIn(item) !== standard) &&
+        schema!.elements[item.element.type]?.properties.some((each) => each.name === "color" && each.default === standard) &&
+        isColor(colorIn(item)) && opacityOf(colorIn(item)) > 0
+    );
+    const other = others.find(({ element }) => element.type === type) ?? others[0];
+    if (!other) return "FFFFFFFF";
+    const source = other.sources.color;
+    const isNear = !isFull || (source?.file === file && (source.block ?? "") === block);
+    return isNear ? String(other.edited.properties.color) : colorIn(other);
+  }
 
   function addElement(type: string, destination: Destination | null) {
     setDialog(null);
@@ -520,6 +733,9 @@ export default function App() {
       properties.pos = [0.35, 0.4];
       if (defaults.size === null) properties.size = [0.3, 0.2];
     }
+    Object.assign(properties, schema!.elements[type].newValues);
+    const color = colorForNew(type, defaults.color, destination);
+    if (color) properties.color = color;
     if (!destination || isMain(destination)) {
       commit([], (next) => next.views[view].push({ type, name, properties }));
     } else {
@@ -845,7 +1061,17 @@ export default function App() {
     if (shortcut === "ctrl+shift+z" || shortcut === "ctrl+y") return run(redo);
     if (isTyping(event)) return;
     if (shortcut === "escape") return setSelected([]);
+    if (shortcut === "ctrl+v" && copied) {
+      return run(() => {
+        setCopied({ ...copied, times: copied.times + 1 });
+        void paste(copied);
+      });
+    }
     if (!selectedItems.length) return;
+    if (shortcut === "ctrl+d") return run(duplicate);
+    // A text that is selected on the page goes to the clipboard of the computer.
+    if (shortcut === "ctrl+c" && !window.getSelection()?.toString()) return run(() => setCopied(copyOf(selectedItems, 1)));
+    if (shortcut === "ctrl+]" || shortcut === "ctrl+[") return run(() => moveLayer(shortcut === "ctrl+]" ? "up" : "down"));
     if (shortcut === "f2" && canRename) return run(() => setDialog("rename"));
     if (shortcut === "delete" || shortcut === "backspace") return run(askToRemove);
     const direction = ARROWS[shortcut.replace("shift+", "")];
@@ -985,6 +1211,7 @@ export default function App() {
           selected={selected}
           onSelect={handleSelect}
           onAdd={() => setDialog("add")}
+          onDuplicate={duplicate}
           onRemove={askToRemove}
           canRemove={removable.length > 0}
           isOnePlace={destinations.length <= 1 && !composed?.preview.otherDestinations?.length}
@@ -1026,6 +1253,15 @@ export default function App() {
             </p>
           )}
 
+          {notice && (
+            <p className="notice" role="status">
+              {notice}
+              <button className="btn btn-icon" aria-label="Close the message" onClick={() => setNotice("")}>
+                <Icon name="close" size={14} />
+              </button>
+            </p>
+          )}
+
           <Viewport
             reference={scene.reference}
             grid={grid}
@@ -1064,6 +1300,8 @@ export default function App() {
                 key={`${question.change.id} ${question.change.property}`}
                 property={question.change.property}
                 element={item!.element.name}
+                others={askedVariables().flatMap(([{ name }]) => (name === chain[0].name ? [] : [name]))}
+                onChooseAll={answerAll}
                 chain={chain.map((variable) => ({ variable, uses: uses[definitions.indexOf(variable)] }))}
                 onChoose={answerQuestion}
                 onCancel={() => setQuestion(null)}
@@ -1193,15 +1431,13 @@ export default function App() {
               multiSelectedCount={selectedItems.length}
               onRename={canRename ? () => setDialog("rename") : undefined}
               onMove={isFull ? () => setDialog("move") : undefined}
-              groupActions={
-                <div className="align-grid">
-                  {ALIGNMENTS.map(({ mode, label, icon, title }) => (
-                    <button key={mode} className="btn" title={title} onClick={() => alignSelected(mode)}>
-                      <Icon name={icon} />
-                      {label}
-                    </button>
-                  ))}
-                </div>
+              tools={
+                <ArrangePanel
+                  count={selectedItems.length}
+                  ratios={ratios}
+                  onAlign={alignSelected}
+                  onDistribute={(axis) => arrange((boxes) => distribute(boxes, axis))}
+                />
               }
               notice={
                 selectedItem && hasHardEdges(selectedItem.element, scene) ? (
@@ -1238,7 +1474,7 @@ export default function App() {
                 layer && {
                   canRaise: layer.front !== null,
                   canLower: layer.back !== null,
-                  onMove: (to) => edit([{ id: selectedItem!.id, property: "zIndex", value: layer[to] }]),
+                  onMove: moveLayer,
                 }
               }
               onChoosePath={model.folder ? setChoosingPath : undefined}

@@ -3,7 +3,7 @@
 // inverse of each other) must be true on both sides.
 
 import { describe, expect, it } from "vitest";
-import { boxToPosAndSize, boxTopLeftToPos, resolveElementBox } from "../src/geometry";
+import { boxToPosAndSize, boxTopLeftToPos, resizeBox, resolveElementBox } from "../src/geometry";
 
 const REFERENCE: [number, number] = [1920, 1080];
 
@@ -58,5 +58,30 @@ describe("boxToPosAndSize", () => {
     expect(rebuilt.y).toBeCloseTo(resized.y);
     expect(rebuilt.width).toBeCloseTo(resized.width);
     expect(rebuilt.height).toBeCloseTo(resized.height);
+  });
+});
+
+describe("resizeBox", () => {
+  const box = { x: 100, y: 100, width: 200, height: 100 };
+
+  it("a corner changes the two sides, and the opposite corner stays", () => {
+    expect(resizeBox(box, [1, 1], { x: 400, y: 300 }, false)).toEqual({ x: 100, y: 100, width: 300, height: 200 });
+    expect(resizeBox(box, [0, 0], { x: 50, y: 150 }, false)).toEqual({ x: 50, y: 150, width: 250, height: 50 });
+  });
+
+  it("a side changes only one", () => {
+    expect(resizeBox(box, [1, 0.5], { x: 400, y: 999 }, false)).toEqual({ x: 100, y: 100, width: 300, height: 100 });
+    expect(resizeBox(box, [0.5, 0], { x: 999, y: 50 }, false)).toEqual({ x: 100, y: 50, width: 200, height: 150 });
+  });
+
+  it("keeps the ratio: a corner follows the larger change, and a side grows from its center", () => {
+    expect(resizeBox(box, [1, 1], { x: 500, y: 210 }, true)).toEqual({ x: 100, y: 100, width: 400, height: 200 });
+    expect(resizeBox(box, [0, 0], { x: 200, y: 100 }, true)).toEqual({ x: 100, y: 100, width: 200, height: 100 });
+    expect(resizeBox(box, [1, 0.5], { x: 500, y: 0 }, true)).toEqual({ x: 100, y: 50, width: 400, height: 200 });
+  });
+
+  it("past the fixed side the box turns over, and never gets to zero", () => {
+    expect(resizeBox(box, [1, 0.5], { x: 40, y: 0 }, false)).toEqual({ x: 40, y: 100, width: 60, height: 100 });
+    expect(resizeBox(box, [1, 0.5], { x: 100, y: 0 }, false)).toEqual({ x: 100, y: 100, width: 12, height: 100 });
   });
 });

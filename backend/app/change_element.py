@@ -111,11 +111,11 @@ def file_entry(files: dict, file: str, source: str) -> dict:
 
 
 def move_element(model: dict, options: dict[str, str], view: str, element_type: str, name: str,
-                 destination: tuple[str, int], copy: bool) -> dict:
+                 destination: tuple[str, int], copy: bool, to_view: str = "") -> dict:
     """
     Joins in *destination* (file, block) the definitions that the element has with
     these options. Without *copy*, they leave the place where they were; with it, the
-    new element gets another name.
+    new element gets another name, and goes to *to_view* if it is given.
 
     `changed` tells which properties got another value, for example because a
     variable has another value in the new place.
@@ -126,6 +126,8 @@ def move_element(model: dict, options: dict[str, str], view: str, element_type: 
     definitions = before["definitions"]
     if (view, element_type, name) not in definitions:
         raise ChangeError(f'the element "{name}" is not on the screen')
+    if copy and to_view and to_view not in ELEMENTS[element_type].views:
+        raise ChangeError(f"the {to_view} view cannot have a <{element_type}>")
     is_active = _is_in(before["destinations"], destination)
     if not is_active and not _is_in(before["otherDestinations"], destination):
         raise ChangeError("the chosen place does not exist in the theme")
@@ -146,26 +148,28 @@ def move_element(model: dict, options: dict[str, str], view: str, element_type: 
     source = before["files"].get(file, "")
     leaving = {id(node) for found in moved.values() for _, node in found} if not copy else set()
     for each in views:
-        _check_free(before, each, element_type, new_name, destination, is_active, leaving)
+        there = to_view if copy and to_view else each
+        _check_free(before, there, element_type, new_name, destination, is_active, leaving)
         base = _merged(moved[each], element_type, file)
         element = {"type": element_type, "name": new_name, "properties": read_base(element_type, base), "base": base}
         if (file, container) == (THEME_FILE, 0):
-            model["views"][each].append(element)
+            model["views"][there].append(element)
         else:
             added = file_entry(files, file, source).setdefault("added", {})
             number = 1
             while f"new{number}" in added:
                 number += 1
-            added[f"new{number}"] = {"container": container, "view": each, **element}
+            added[f"new{number}"] = {"container": container, "view": there, **element}
 
     after = compose_model(model, options)       # also checks that it can be written
     # The new place is read earlier, or with other options: a variable may have no value there.
-    there = options | _options_of(before["containers"][destination])
-    if causes := refusals(*to_compose(model, there)):
-        known = {_without_file(cause) for cause in refusals(*to_compose(original, there))}
+    choice = options | _options_of(before["containers"][destination])
+    if causes := refusals(*to_compose(model, choice)):
+        known = {_without_file(cause) for cause in refusals(*to_compose(original, choice))}
         if new := [cause for cause in causes if _without_file(cause) not in known]:
             raise ChangeError(f"ES-DE would reject the theme with the element in this place. Cause: {new[0]}")
-    changed = [prop for each in views for prop in _differences(before, after, each, element_type, name, new_name)]
+    changed = [prop for each in views for prop in _differences(
+        before, after, (each, name), (to_view if copy and to_view else each, new_name), element_type)]
     return {"model": model, "name": new_name, "active": is_active,
             "changed": sorted(set(changed)) if is_active else []}
 
@@ -264,12 +268,13 @@ def _rebase(child, element_type: str, file: str, target: str) -> str:
     return f"./{path}"          # also `./../a.png`: ES-DE does not find `../a.png`
 
 
-def _differences(before: dict, after: dict, view: str, element_type: str, old: str, new: str) -> list[str]:
-    def shown(result: dict, name: str) -> dict:
+def _differences(before: dict, after: dict, old: tuple[str, str], new: tuple[str, str], element_type: str) -> list[str]:
+    """*old* and *new* are the view and the name."""
+    def shown(result: dict, view: str, name: str) -> dict:
         element = next((each for each in result["views"][view]
                         if (each["type"], each["name"]) == (element_type, name)), {})
         icons = {f"icon {key}": value for key, value in (element.get("icons") or {}).items()}
         return {**element.get("properties", {}), **icons}
 
-    was, now = shown(before, old), shown(after, new)
+    was, now = shown(before, *old), shown(after, *new)
     return [prop for prop in {**was, **now} if was.get(prop) != now.get(prop)]

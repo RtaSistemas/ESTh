@@ -169,7 +169,7 @@ example the front of the box, select the element and click the button of `imageT
 ## 8. Add, rename and remove elements
 
 - **Add:** click **+** above the list and select a type. Then set its properties on the right.
-  A new `text` is black: on a dark background, change its `color`.
+  A new `text` gets the color of another text on the screen.
 - **Rename:** select the element and push `F2`. The name is only for you. The two screens can use the same name.
 - **Remove:** select the element and push `Delete`.
 - **A mistake:** push `Ctrl+Z`. ESTh keeps many steps.

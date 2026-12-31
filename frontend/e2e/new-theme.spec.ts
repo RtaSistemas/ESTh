@@ -49,7 +49,7 @@ test("the tutorial of the README operates as it is written", async ({ editor }) 
   await editor.property("pos").nth(1).fill("0.9");
   await editor.property("text").fill("Hello");
   await editor.undo.click(); // step 6
-  await expect(editor.property("text")).toHaveValue("");
+  await expect(editor.property("text")).toHaveValue("New text");
   await page.getByRole("button", { name: "Redo" }).click();
 
   writeFileSync(join(theme, "images/logos/snes.png"), png(BLUE)); // step 7

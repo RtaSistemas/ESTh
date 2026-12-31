@@ -94,6 +94,7 @@ def get_schema():
                 "views": el.views,
                 "instancesPerView": el.instances_per_view,
                 "defaultZIndex": el.default_z_index,
+                "newValues": dict(el.new_values),
                 "properties": [
                     {
                         "name": p.name,
@@ -190,6 +191,7 @@ class MoveRequest(BaseModel):
     file: str
     container: int
     copyIt: bool = False
+    toView: Literal["", "system", "gamelist"] = ""
 
 
 @app.post("/element/rename")
@@ -204,7 +206,7 @@ def rename(request: RenameRequest):
 def move(request: MoveRequest):
     try:
         return move_element(request.model, request.options, request.view, request.type, request.name,
-                            (request.file, request.container), request.copyIt)
+                            (request.file, request.container), request.copyIt, request.toView)
     except (ChangeError, FolderError, ComposeError, ThemeSerializeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

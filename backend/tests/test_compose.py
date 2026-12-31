@@ -277,6 +277,8 @@ def test_each_property_says_where_it_came_from(opened):
     mine = find(result, "mine")
     assert mine["indices"] == [0]
     assert [place["block"] for place in mine["places"]] == ['variant "list"']     # the variant also defines it
+    for source in (*mine["sources"].values(), *find(result, "theirs")["sources"].values()):
+        assert source.pop("order")      # test_the_sources_tell_which_place_es_de_reads_later
     assert mine["sources"] == {
         "pos": {"file": "theme.xml", "index": 0, "place": None, "block": ""},
         "fontSize": {"file": "theme.xml", "index": None, "place": 0, "block": 'variant "list"'},
@@ -422,3 +424,30 @@ def test_a_path_in_the_theme_starts_with_a_point_and_a_slash(theme, path, found)
     result = theme({"a.png": "", "theme.xml": gamelist(f'<image name="i"><path>{path}</path></image>')})
     assert find(result, "i")["properties"]["path"] == ("a.png" if found else "")
     assert any("starts with ./" in warning for warning in result["warnings"]) != found
+
+
+def test_the_sources_tell_which_place_es_de_reads_later(theme):
+    result = theme({
+        "theme.xml": gamelist(text("a", pos="0 0", color="FF0000")) + "<include>./more.xml</include>"
+                     + '<variant name="list">' + gamelist(text("a", size="1 1")) + "</variant>",
+        "more.xml": gamelist(text("a", origin="1 1")),
+    }, variant="list")
+
+    element = find(result, "a")
+    order = {name: source["order"] for name, source in element["sources"].items()}
+    assert order["origin"] < order["pos"] == order["color"] < order["size"]
+    assert [each["order"] for each in element["places"]] == [order["origin"], order["size"]]
+
+
+def test_a_value_of_one_aspect_ratio_tells_which(theme):
+    result = theme({
+        "theme.xml": gamelist(text("a", fontSize="0.1", color="FF0000"))
+                     + '<variant name="list"><aspectRatio name="16:9, 16:10">' + gamelist(text("a", fontSize="0.2"))
+                     + '</aspectRatio></variant><aspectRatio name="16:9"><include>./wide.xml</include></aspectRatio>',
+        "wide.xml": gamelist(text("a", pos="0 0")),
+    }, aspectRatio="16:9")
+
+    sources = find(result, "a")["sources"]
+    assert "aspectRatio" not in sources["color"]
+    assert sources["fontSize"]["aspectRatio"] == "16:9, 16:10"
+    assert sources["pos"]["aspectRatio"] == "16:9"

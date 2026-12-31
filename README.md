@@ -183,11 +183,11 @@ my-theme/
 **3. Move an element.** Click the gray box of the game image and drag it. The
 **Element** tab shows its properties. The `pos` values change.
 
-**4. Change the size of an element.** Drag one of the four white squares at the corners.
+**4. Change the size of an element.** Drag one of the white squares around it.
 
 **5. Add an element.** At the top of the list of elements, click the **+** button
 (**Add element**). A window shows the types. Click `text`. In the
-Inspector, set `pos` to `0.5` and `0.9`. Write `Hello` in the property `text`.
+Inspector, set `pos` to `0.5` and `0.9`. Write `Hello` in the property `text`, in place of `New text`.
 
 **6. Correct an error.** At the top, click the left arrow (**Undo**) or
 the right arrow (**Redo**).
@@ -203,8 +203,12 @@ name of the system. The systems without an image continue to show their names.
   <pos>0.50000 0.90000</pos>
   <size>0.30000 0.20000</size>
   <text>Hello</text>
+  <color>${textColor}</color>
 </text>
 ```
+
+ES-DE writes in black if a text has no color. Thus ESTh gives a new text the color of another
+text on the screen. Here it is `textColor`, one of the colors in `colors.xml`.
 
 The file contains only the properties that are necessary and the ones that you
 set. ES-DE uses its default values for the others.
@@ -273,12 +277,24 @@ different one, because a click on the canvas selects the one in front.
 | Button | Function |
 |---|---|
 | **Add element** (+) | Opens a window. You select where the element goes, and its type. |
+| **Duplicate selected** (two squares) | Makes a copy of the selected elements, a small distance from them. Read [Copies](#copies). |
 | **Remove selected** (trash) | Removes the selected elements. |
 
 **Where a new element goes.** The window shows the places in the theme that apply
 to the options that you see: the primary part of `theme.xml`, a variant, an aspect
 ratio or an included file. An element in a variant shows only with that variant.
 If you do not know which place to use, keep "Main part of the theme".
+
+#### Copies
+
+**Duplicate selected** and `Ctrl+D` put the copies in the same view. With `Ctrl+C` and `Ctrl+V`
+you can also put them in the other view: copy, select the view, and paste.
+
+- The copy goes to the same file and block as the position of the element. If that block is only for one
+  screen shape, the copy shows only on that shape. A message tells you the place. To change it, use **Move or copy**.
+- The copy keeps the variables. If `pos` is a variable, the copy is exactly over the first element.
+- ES-DE permits only one `carousel`, `grid` or `textlist` in a view, so ESTh does not copy them there.
+- The copied elements stay in ESTh. You cannot paste them in a different program, or after you removed them.
 
 **What the removal changes.** A theme can define one element in many places. If
 the element is not only in the primary part, ESTh shows all the places and you
@@ -290,8 +306,11 @@ with it. You can undo the removal.
 
 - **Select one element:** click it.
 - **Select more elements:** hold `Shift` and click each element.
-- **Move:** drag an element. If you selected a group, all its elements move.
-- **Resize:** drag a corner. A group keeps its proportions between elements.
+- **Move:** drag an element. If you selected a group, all its elements move. Hold `Shift`
+  to move only across or only down.
+- **Resize:** drag a corner, or the middle of a side to change only the width or the height.
+  Hold `Shift` to keep the ratio. A group keeps its proportions between elements. An element
+  with `rotation` has no handles: write its `size`.
 
 The bar at the bottom of the canvas has these controls:
 
@@ -340,6 +359,12 @@ The two buttons near the name change the element itself:
 Some properties have a button that helps you:
 
 - **To front** and **To back**, below `zIndex`, put the element in front of all the others, or behind them.
+  **One up** and **One down** move it past the next element only.
+- The nine points below `origin` select the point of the element that is at `pos`. The element stays in
+  its place, because `pos` changes too. This is also true if you write the numbers. If you
+  want `pos` with a special value, change `origin` first.
+- A color has three parts: the color chooser, the code (`RRGGBB` or `RRGGBBAA`) and the opacity from 0 to 100.
+  If you select a color for something with the opacity 0, it becomes visible.
 - The folder button of a `path` shows the files of the theme. Select one file, or one path with
   `${system.theme}` for the images of all the systems. ESTh writes the path correctly for the file that contains the value.
 - The button of `imageType` shows the values that ES-DE knows. ES-DE uses the first one that the game has.
@@ -347,18 +372,30 @@ Some properties have a button that helps you:
 An image that is larger than its file has hard edges in ES-DE, and also in the preview. The
 Inspector then shows **Make it smooth**, which sets `interpolation` to `linear`.
 
-If you select two or more elements, the Inspector shows buttons to align them:
+At the top, the Inspector has buttons to align the selected elements:
 
 | Button | Function |
 |---|---|
-| **Left** / **Top** | Aligns the elements to the left edge / top edge. |
-| **Center H** / **Center V** | Puts the centers on the same horizontal position / vertical position. |
+| **Left** / **Center** / **Right** | Aligns the elements from side to side. |
+| **Top** / **Middle** / **Bottom** | Aligns the elements from top to bottom. |
+| **Selection** / **Screen** | Selects if the edges are those of the selected elements or of the screen. One element always aligns to the screen. |
+| **Across** / **Down** | Makes the spaces between three or more elements equal. The first and the last one stay. |
+
+An element with `rotation` aligns by the area that it fills. Many themes have a different position for each screen
+shape. Then the buttons change only the shape that you see, and a line below them tells you which one.
+Select another shape in the **Screen** list above the preview, and align again.
+
+If a tool cannot change an element, a yellow message above the preview tells you which one and why. If
+the elements use different variables, ESTh asks one time for all of them.
 
 ### Keyboard
 
 | Keys | Function |
 |---|---|
 | Arrow keys | Move the selected elements by 1 pixel of the ES-DE screen. With `Shift`, 10 pixels. |
+| `Ctrl+D` | Duplicates the selected elements. |
+| `Ctrl+C` / `Ctrl+V` | Copies the selected elements / puts the copies in the view that you see. |
+| `Ctrl+]` / `Ctrl+[` | Puts the element in front of the next one / behind it. |
 | `F2` | Changes the name of the selected element. |
 | `Delete` or `Backspace` | Removes the selected elements. |
 | `Esc` | Selects nothing. |
@@ -976,7 +1013,7 @@ curl -F "file=@theme.xml" http://localhost:8000/theme/parse
 | `POST /folder/save` | JSON with `model`, `revisions` (one for each file) and `force` | The new `revisions` and the paths of the backups |
 | `POST /folder/preview` | JSON with `model` and `options` | The full theme: the elements, the file of each property, and the available options |
 | `POST /element/rename` | JSON with `model`, `view`, `type`, `name` and `newName` | The changed model, and the number of changes in each file |
-| `POST /element/move` | JSON with `model`, `options`, `view`, `type`, `name`, `file`, `container` and `copyIt` | The changed model, the name of the element, and the properties that got a different value |
+| `POST /element/move` | JSON with `model`, `options`, `view`, `type`, `name`, `file`, `container`, `copyIt` and `toView` (another view for the copy, or nothing) | The changed model, the name of the element, and the properties that got a different value |
 | `POST /variable/create` | JSON with `model`, `options`, `name`, `value`, `scope` and `link` (the property that uses it, or nothing) | The changed model |
 | `POST /variable/use` | JSON with `model`, `options`, `name` and `link` | The changed model |
 | `POST /theme/option` | JSON with `model`, `options`, `kind` (`variant`, `colorScheme`, `fontSize` or `aspectRatio`), `name`, `label` and `source` (the option to copy, or nothing) | The changed `model`, and `originals`: the previous text of the files that were not in `files` |
@@ -1029,6 +1066,7 @@ frontend/
 ├── src/
 │   ├── App.tsx                    state and toolbar
 │   ├── items.ts                   elements to show, and what you can edit
+│   ├── arrange.ts                 aligns elements, and makes equal spaces
 │   ├── variables.ts               variables: their values and their use
 │   ├── usePreview.ts              requests the full theme after each change
 │   ├── keys.ts                    names of the keyboard shortcuts
@@ -1053,6 +1091,9 @@ frontend/
 │   ├── components/NewVariableForm.tsx  name, value and scope of a new variable
 │   ├── components/RemoveDialog.tsx    places to remove an element from
 │   ├── components/Inspector.tsx   property panel
+│   ├── components/ArrangePanel.tsx  buttons to align elements
+│   ├── components/ColorField.tsx  color, code and opacity
+│   ├── components/AnchorPicker.tsx  the nine points of `origin`
 │   ├── components/FolderDialog.tsx    selection of the theme folder
 │   ├── components/FolderPicker.tsx    list of folders
 │   ├── components/NewThemeDialog.tsx  name, layout and place of a new theme

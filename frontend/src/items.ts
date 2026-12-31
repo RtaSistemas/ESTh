@@ -6,7 +6,7 @@ import { fileProperties, THEME_FILE } from "./model";
 import { resolveVariable } from "./schema/types";
 import type { PropertyDef, Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
 import { chainOf, fromText, locationOf, variablesOf, type VariableDefinition } from "./variables";
-import type { Drawable, SystemEntry } from "./render/elements";
+import { isHidden, type Drawable, type SystemEntry } from "./render/elements";
 
 export interface Source {
   file: string;
@@ -16,6 +16,10 @@ export interface Source {
   place?: number | string | null;
   /** The blocks around it: `variant "list"`. */
   block?: string;
+  /** The order in which ES-DE reads: the value with the highest number stays. */
+  order?: number;
+  /** The names of the `<aspectRatio>` around it, or around the `<include>` of its file. */
+  aspectRatio?: string;
   /** What is written, when it is not the same as the final value. */
   raw?: string;
   /** The variable definitions that it uses, in `Preview.variables`. */
@@ -120,6 +124,9 @@ export interface Item {
 const zIndexIn = (schema: Schema) => ({ element }: Item) =>
   (element.properties.zIndex as number) ?? schema.elements[element.type]?.defaultZIndex ?? 0;
 
+const hasZIndex = ({ element }: Item, schema: Schema) =>
+  !!schema.elements[element.type]?.properties.some(({ name }) => name === "zIndex");
+
 /** The elements from back to front. A tie keeps the order of the theme. */
 export function drawOrder(items: Item[], schema: Schema): Item[] {
   const zIndexOf = zIndexIn(schema);
@@ -133,7 +140,7 @@ export function drawOrder(items: Item[], schema: Schema): Item[] {
 export function layerOf(item: Item, items: Item[], schema: Schema): { front: number | null; back: number | null } {
   const zIndexOf = zIndexIn(schema);
   const others = items
-    .filter(({ id, element }) => id !== item.id && schema.elements[element.type]?.properties.some(({ name }) => name === "zIndex"))
+    .filter((each) => each.id !== item.id && hasZIndex(each, schema))
     .map(zIndexOf);
   if (!others.length) return { front: null, back: null };
   const [own, highest, lowest] = [zIndexOf(item), Math.max(...others), Math.min(...others)];
@@ -141,6 +148,25 @@ export function layerOf(item: Item, items: Item[], schema: Schema): { front: num
     front: own > highest ? null : Math.floor(highest) + 1,
     back: own < lowest ? null : Math.ceil(lowest) - 1,
   };
+}
+
+/**
+ * The value of `zIndex` that puts *item* past the next one, in front of it (*isUp*) or
+ * behind it; null if there is none. Those with the same number are passed together.
+ */
+export function stepOf(item: Item, items: Item[], schema: Schema, isUp: boolean): number | null {
+  const zIndexOf = zIndexIn(schema);
+  const order = drawOrder(items, schema).filter(
+    (each) => each.id === item.id || (!isHidden(each.element) && hasZIndex(each, schema))
+  );
+  if (!isUp) order.reverse();
+  const after = order.slice(order.findIndex(({ id }) => id === item.id) + 1);
+  if (!after.length) return null;
+  const near = zIndexOf(after[0]);
+  const far = after.map(zIndexOf).find((each) => each !== near);
+  const whole = isUp ? Math.floor(near) + 1 : Math.ceil(near) - 1;
+  const fits = far === undefined || (isUp ? whole < far : whole > far);
+  return fits ? whole : (near + far!) / 2;
 }
 
 const targetOf = ({ index, file, place }: Source): Target | null =>
@@ -155,6 +181,30 @@ function sourceOf(item: Item, property: string): Source | null {
 
 /** The file in which the value is, or will be: a path with `./` starts at its folder. */
 export const fileOf = (item: Item, property: string): string => sourceOf(item, property)?.file ?? THEME_FILE;
+
+/**
+ * Where a copy can go: the place of the position, and then the other places of the element, from
+ * the last one that ES-DE reads. An early place can be without the variables of a later one.
+ */
+export function copyDestinations(item: Item, destinations: Destination[]): Destination[] {
+  const later = Object.values(item.sources).sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
+  const found = [sourceOf(item, "pos"), ...later].flatMap((source) =>
+    destinations.filter(({ file, block }) => file === source?.file && block === (source.block ?? ""))
+  );
+  return found.length ? [...new Set(found)] : [{ file: THEME_FILE, container: 0, block: "" }];
+}
+
+/**
+ * ES-DE reads the place of *property* after that of *other*: a value of *other* that is
+ * written there replaces the one that it has now.
+ */
+export function isLater(item: Item, property: string, other: string): boolean {
+  const [source, before] = [item.sources[property], item.sources[other]];
+  return !!source && (!before || (source.order ?? 0) > (before.order ?? 0));
+}
+
+/** The screen formats that the value belongs to; undefined when it applies to all. */
+export const ratioOf = (item: Item, property: string): string | undefined => sourceOf(item, property)?.aspectRatio;
 
 /** What an edit changes; null while this is not known. */
 export function editTarget(item: Item, property: string): Target | null {
@@ -288,20 +338,21 @@ export function composedItems(
       for (const [name, value] of Object.entries(editsOf(model, where))) {
         const source = sources[name];
         const isOther = source && (source.file !== where.file || source.place !== where.place);
-        if (isOther || same(value, before[name])) continue;
+        if ((isOther && (where.order ?? 0) <= (source.order ?? 0)) || same(value, before[name])) continue;
         sources[name] = { ...where, raw: undefined };
         show(name, value);
       }
     }
     if (!stale) {
       for (const index of indices) {
+        const order = Math.max(0, ...Object.values(found).map((source) => (source.index === index ? source.order ?? 0 : 0)));
         for (const [name, value] of Object.entries(elements[index].properties)) {
           const source = sources[name];
-          if (source && source.index !== index) continue;
           const changed = !same(value, base.views[view][index].properties[name]);
+          if (source && source.index !== index && !(changed && order > (source.order ?? 0))) continue;
           if (!source && !changed) continue;
           if (changed) {
-            sources[name] = { file: THEME_FILE, index };
+            sources[name] = { file: THEME_FILE, index, order };
             show(name, value);
           } else if (textual.has(name)) {
             // A number that is a variable has the final value.

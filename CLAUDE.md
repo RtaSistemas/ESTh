@@ -94,6 +94,7 @@ backend/app/
 frontend/src/
 ├── schema/types.ts             tipos espelhando o schema do backend (sincronia manual)
 ├── items.ts                     o que o canvas mostra e o que dá para editar (origem de cada valor)
+├── arrange.ts                   alinhar e distribuir, em pixels
 ├── variables.ts                 variáveis: origem, cadeia (`${a}` -> `${b}`), usos
 ├── usePreview.ts                pede o tema completo ao backend a cada mudança
 ├── render/elements.ts           desenho e tamanho de cada tipo, com as contas do C++ do ES-DE
@@ -126,6 +127,9 @@ frontend/src/
 ├── components/Canvas.tsx       canvas react-konva: seleção, drag, resize
 ├── components/PreviewOptionsBar.tsx  variante, cores, fonte, tela, sistema
 ├── components/Inspector.tsx    painel de propriedades DIRIGIDO PELO SCHEMA (GET /schema)
+├── components/ArrangePanel.tsx  botões de alinhar e distribuir
+├── components/ColorField.tsx    cor, código e opacidade
+├── components/AnchorPicker.tsx  os nove pontos do `origin`
 ├── components/FolderDialog.tsx  abrir a pasta de um tema
 ├── components/FolderPicker.tsx  navegação por pastas (abrir e criar)
 ├── components/NewThemeDialog.tsx  nome, formato e lugar de um tema novo
@@ -210,9 +214,14 @@ frontend/src/
   e junta mudanças seguidas com a mesma. Nunca junta com o passo que está salvo.
 - **Campo que edita o tema é `DraftInput`**: um número vazio ou incompleto não
   chega ao modelo, e um valor de variável só pergunta no fim da digitação.
-- **Elemento novo não grava valores padrão**: só `pos` (e `size`), e só quando o
-  ES-DE não tem um padrão, porque sem ela ele não apareceria. O resto o desenho
-  completa com o schema (`withDefaults`).
+- **Elemento novo não grava valores padrão**, só o que falta para ele aparecer: `pos` (e
+  `size`) sem padrão no ES-DE, `new_values` do schema e a cor, quando o padrão é preto
+  (`colorForNew`). O resto o desenho completa com o schema (`withDefaults`).
+- **Mudar `origin` muda `pos` no mesmo passo**, e o elemento fica no lugar. O valor vai para onde
+  está o `pos`, se o ES-DE lê esse lugar depois (`order`, `isLater`): senão, as outras proporções
+  de tela sairiam do lugar. Todos os elementos com a mesma definição são compensados.
+- **Uma ferramenta diz o que não mudou** (`notice`) e em que proporção de tela mexeu
+  (`aspectRatio` de cada origem, também em arquivo incluído por um bloco).
 - **`folder` fica dentro do modelo**, para o Desfazer nunca gravar o conteúdo
   de um tema na pasta de outro.
 - **O backend recusa pedido de outro site** (Origin e Host, em `main.py`).

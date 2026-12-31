@@ -138,15 +138,15 @@ def test_the_example_of_the_internal_model_is_valid():
 
 
 @pytest.mark.parametrize("button", [
-    "Open theme folder", "Save", "Undo", "Redo", "New theme", "Start again", "Add element", "Remove selected", "Left", "Top",
-    "Center H", "Center V", "Import theme.xml", "Export theme.xml", "Import capabilities.xml",
+    "Open theme folder", "Save", "Undo", "Redo", "New theme", "Start again", "Add element", "Duplicate selected", "Remove selected",
+    "Left", "Center", "Right", "Top", "Middle", "Bottom", "Across", "Down", "Selection", "Screen", "Import theme.xml", "Export theme.xml", "Import capabilities.xml",
     "Import variables", "Import assets folder", "File", "Create variant or file", "Transitions",
     "Images of the theme", "Grid", "Fit",
 ])
 def test_the_buttons_have_the_names_of_the_readme(button):
     screen = README.split("\n## The screen\n")[1].split("\n## ")[0]
     assert re.search(rf"\*\*(\+ )?{re.escape(button)}\*\*", screen)
-    pages = ("App.tsx", "components/ElementList.tsx", "components/Viewport.tsx")
+    pages = ("App.tsx", "components/ArrangePanel.tsx", "components/ElementList.tsx", "components/Viewport.tsx")
     assert any(button in (ROOT / "frontend/src" / page).read_text(encoding="utf-8") for page in pages)
 
 

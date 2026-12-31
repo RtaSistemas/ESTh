@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type Konva from "konva";
 import { Stage, Layer, Rect, Text as KonvaText, Label, Tag, Group, Shape } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
-import { boxToPosAndSize, boxTopLeftToPos, resolveElementBox } from "../geometry";
-import type { PixelBox } from "../geometry";
+import { around } from "../arrange";
+import { boxToPosAndSize, boxTopLeftToPos, resizeBox, resolveElementBox } from "../geometry";
+import type { Handle, PixelBox } from "../geometry";
 import { drawOrder, editTarget, type Item } from "../items";
 import { isHidden, drawElement, elementSize, type Scene } from "../render/elements";
 import type { Schema } from "../schema/types";
@@ -66,44 +67,19 @@ const FALLBACK_COLOR: Record<string, string> = {
 
 const SELECTION_COLOR = CANVAS_HEX.lightBlue;
 
-// ---------------------------------------------------------------------------
-// Resize by drag: 4 handles in the corners of the selected element. The corner
-// opposite to the dragged one stays fixed; the dragged corner becomes the new x/y
-// or x+width/y+height. Both come from the fixed point and the dragged point,
-// whichever corner it is.
-// ---------------------------------------------------------------------------
-
-type Corner = "nw" | "ne" | "sw" | "se";
-
-const MIN_BOX_PX = 12; // minimum size in reference pixels, prevents size 0
-
-function cornerPoint(corner: Corner, box: PixelBox): { x: number; y: number } {
-  switch (corner) {
-    case "nw":
-      return { x: box.x, y: box.y };
-    case "ne":
-      return { x: box.x + box.width, y: box.y };
-    case "sw":
-      return { x: box.x, y: box.y + box.height };
-    case "se":
-      return { x: box.x + box.width, y: box.y + box.height };
-  }
-}
-
-const OPPOSITE_CORNER: Record<Corner, Corner> = { nw: "se", ne: "sw", sw: "ne", se: "nw" };
-
-function fixedPointForCorner(corner: Corner, box: PixelBox): { x: number; y: number } {
-  return cornerPoint(OPPOSITE_CORNER[corner], box);
-}
-
-function boxFromTwoCorners(a: { x: number; y: number }, b: { x: number; y: number }): PixelBox {
-  return {
-    x: Math.min(a.x, b.x),
-    y: Math.min(a.y, b.y),
-    width: Math.max(MIN_BOX_PX, Math.abs(b.x - a.x)),
-    height: Math.max(MIN_BOX_PX, Math.abs(b.y - a.y)),
-  };
-}
+// The handles of the selection: the corners, and the middle of each side.
+const HANDLES: Array<{ name: string; handle: Handle; cursor: string }> = [
+  { name: "n", handle: [0.5, 0], cursor: "ns-resize" },
+  { name: "s", handle: [0.5, 1], cursor: "ns-resize" },
+  { name: "w", handle: [0, 0.5], cursor: "ew-resize" },
+  { name: "e", handle: [1, 0.5], cursor: "ew-resize" },
+  { name: "nw", handle: [0, 0], cursor: "nwse-resize" },
+  { name: "ne", handle: [1, 0], cursor: "nesw-resize" },
+  { name: "sw", handle: [0, 1], cursor: "nesw-resize" },
+  { name: "se", handle: [1, 1], cursor: "nwse-resize" },
+];
+/** A shorter side has no handle in the middle: the corners would be under it. In page pixels. */
+const MIN_SIDE = 40;
 
 // Some elements (image, video, text... see es_de_elements.py) have no default
 // `pos` in ES-DE. All of them at 0 0 would hide each other; so each one gets its
@@ -117,14 +93,6 @@ function fallbackPos(index: number): [number, number] {
     0.02 + (slot % UNPOSITIONED_COLUMNS) * UNPOSITIONED_STEP,
     0.02 + Math.floor(slot / UNPOSITIONED_COLUMNS) * UNPOSITIONED_STEP,
   ];
-}
-
-function unionBox(boxes: PixelBox[]): PixelBox {
-  const minX = Math.min(...boxes.map((b) => b.x));
-  const minY = Math.min(...boxes.map((b) => b.y));
-  const maxX = Math.max(...boxes.map((b) => b.x + b.width));
-  const maxY = Math.max(...boxes.map((b) => b.y + b.height));
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
 interface Placed {
@@ -161,6 +129,13 @@ function sizeProperty(item: Item, schema: Schema): string | null {
   return editTarget(item, used) === null ? null : used;
 }
 
+/** `0.2 0`: ES-DE finds the other side, from the ratio of the picture or from the text. */
+function hasFreeSide(item: Item, property: string): boolean {
+  const value = item.element.properties[property] as [number, number] | undefined;
+  return !!value && (value[0] === 0) !== (value[1] === 0);
+}
+const hasPicture = ({ element: { type } }: Item) => type === "image" || type === "video" || type === "animation";
+
 const isMovable = (item: Item) => editTarget(item, "pos") !== null;
 
 // Position/size of a group member as a fraction of the box around the whole
@@ -173,7 +148,9 @@ interface ResizeMember {
 }
 
 interface ResizeState {
-  fixedPoint: { x: number; y: number };
+  handle: Handle;
+  /** Before the drag, and now. */
+  start: PixelBox;
   box: PixelBox;
   members: ResizeMember[];
 }
@@ -213,6 +190,11 @@ export function Canvas({
     return () => cancelAnimationFrame(next);
   }, [isPlaying]);
 
+  // The handle under the mouse can disappear, and its cursor with it.
+  useEffect(() => {
+    layer.current?.getStage().container().style.removeProperty("cursor");
+  }, [selected]);
+
   /** The nearest point of the grid, in pixels. */
   const snap = ({ x, y }: { x: number; y: number }) =>
     grid === null
@@ -250,16 +232,17 @@ export function Canvas({
   }
 
   const resizable = chosen.map((placed) => sizeProperty(placed.item, schema));
-  const selectedBox = chosen.length ? unionBox(chosen.map(({ box }) => box)) : null;
+  const selectedBox = chosen.length ? around(chosen.map(({ box }) => box)) : null;
   const canResize =
     selectedBox !== null &&
     resizable.every((property) => property !== null) &&
     chosen.every(({ item, rotation }) => isMovable(item) && !rotation);
 
-  function handleResizeDragStart(corner: Corner) {
+  function handleResizeDragStart(handle: Handle) {
     if (!selectedBox) return;
     setResizeState({
-      fixedPoint: fixedPointForCorner(corner, selectedBox),
+      handle,
+      start: selectedBox,
       box: selectedBox,
       members: chosen.map((placed, index) => ({
         placed,
@@ -275,8 +258,12 @@ export function Canvas({
   }
 
   function groupBoxAt(e: KonvaEventObject<DragEvent>, handleSize: number): PixelBox {
-    const corner = snap({ x: e.target.x() + handleSize / 2, y: e.target.y() + handleSize / 2 });
-    return boxFromTwoCorners(resizeState!.fixedPoint, corner);
+    const { handle, start, members } = resizeState!;
+    const point = snap({ x: e.target.x() + handleSize / 2, y: e.target.y() + handleSize / 2 });
+    // A picture with a free side always has the ratio of its file.
+    const keepsRatio =
+      e.evt.shiftKey || members.some(({ placed: { item }, property }) => hasPicture(item) && hasFreeSide(item, property));
+    return resizeBox(start, handle, point, keepsRatio);
   }
 
   function handleResizeDragEnd(e: KonvaEventObject<DragEvent>, handleSize: number) {
@@ -285,12 +272,14 @@ export function Canvas({
     onPlace(
       resizeState.members.map(({ placed: { item, origin }, property, rel }) => {
         const { pos, size } = boxToPosAndSize(relativeBoxToAbsolute(groupBox, rel), origin, reference);
-        // `0.2 0` stays "width 0.2, height from the ratio".
-        const before = item.element.properties[property] as [number, number] | undefined;
-        const value: [number, number] =
-          before && (before[0] === 0) !== (before[1] === 0)
-            ? [before[0] && size[0], before[1] && size[1]]
-            : size;
+        // `0.2 0` stays "width 0.2, height free", but not if the user drags that side of a text.
+        const before = item.element.properties[property] as [number, number];
+        const isOneSide = !hasPicture(item) && resizeState.handle.includes(0.5);
+        const value = hasFreeSide(item, property)
+          ? (size.map((length, axis) =>
+              before[axis] || (isOneSide && resizeState.handle[axis] !== 0.5) ? length : 0
+            ) as [number, number])
+          : size;
         return { id: item.id, pos, size: { property, value } };
       })
     );
@@ -333,6 +322,11 @@ export function Canvas({
               onDragStart={() => !isSelected && onSelect(id, false)}
               onDragMove={(e) => {
                 const at = snap({ x: e.target.x() - pivot.x, y: e.target.y() - pivot.y });
+                // Shift: only in the direction in which it went farther.
+                if (e.evt.shiftKey) {
+                  if (Math.abs(at.x - box.x) < Math.abs(at.y - box.y)) at.x = box.x;
+                  else at.y = box.y;
+                }
                 e.target.position({ x: at.x + pivot.x, y: at.y + pivot.y });
               }}
               onDragEnd={(e) => {
@@ -411,12 +405,22 @@ export function Canvas({
           );
         })}
         {canResize &&
-          (["nw", "ne", "sw", "se"] as Corner[]).map((corner) => {
+          HANDLES.map(({ name, handle, cursor }) => {
+            const isTooShort =
+              (handle[0] === 0.5 && selectedBox.width * displayScale < MIN_SIDE) ||
+              (handle[1] === 0.5 && selectedBox.height * displayScale < MIN_SIDE);
+            if (isTooShort) return null;
             const handleSize = 8 / displayScale;
-            const point = cornerPoint(corner, selectedBox);
+            const point = {
+              x: selectedBox.x + handle[0] * selectedBox.width,
+              y: selectedBox.y + handle[1] * selectedBox.height,
+            };
+            const showCursor = (e: KonvaEventObject<MouseEvent>, value: string) => {
+              e.target.getStage()!.container().style.cursor = value;
+            };
             return (
               <Rect
-                key={`resize-handle-${corner}`}
+                key={name}
                 x={point.x - handleSize / 2}
                 y={point.y - handleSize / 2}
                 width={handleSize}
@@ -426,7 +430,9 @@ export function Canvas({
                 strokeWidth={1.5 / displayScale}
                 cornerRadius={2 / displayScale}
                 draggable
-                onDragStart={() => handleResizeDragStart(corner)}
+                onMouseEnter={(e) => showCursor(e, cursor)}
+                onMouseLeave={(e) => showCursor(e, "")}
+                onDragStart={() => handleResizeDragStart(handle)}
                 onDragMove={(e) =>
                   resizeState && setResizeState({ ...resizeState, box: groupBoxAt(e, handleSize) })
                 }

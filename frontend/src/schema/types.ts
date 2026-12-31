@@ -41,6 +41,8 @@ export interface ElementDef {
   views: ("system" | "gamelist")[];
   instancesPerView: "single" | "multiple";
   defaultZIndex: number;
+  /** What a new element needs to show something. */
+  newValues?: Record<string, unknown>;
   properties: PropertyDef[];
 }
 

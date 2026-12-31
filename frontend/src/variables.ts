@@ -132,6 +132,19 @@ export function textForVariable(item: Item, definition: PropertyDef): string {
 
 export const isColor = (text: string) => /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(text);
 
-/** The chosen color, with the transparency of the previous one; without it, if the author did not write it. */
-export const pickColor = (picked: string, before: string) =>
-  picked.slice(1).toUpperCase() + (isColor(before) ? before.slice(6) : "FF");
+/**
+ * The chosen color, with the transparency of the previous one; without it, if the author
+ * did not write it. A color that was invisible becomes visible: that is why the user chose one.
+ */
+export function pickColor(picked: string, before: string): string {
+  const alpha = isColor(before) ? before.slice(6) : "FF";
+  return picked.slice(1).toUpperCase() + (alpha === "00" ? "FF" : alpha);
+}
+
+/** 0 to 100. */
+export const opacityOf = (color: string) => Math.round((parseInt(color.slice(6) || "FF", 16) / 255) * 100);
+
+export function withOpacity(color: string, percent: number): string {
+  const alpha = Math.round((Math.min(100, Math.max(0, percent)) / 100) * 255);
+  return color.slice(0, 6) + alpha.toString(16).toUpperCase().padStart(2, "0");
+}

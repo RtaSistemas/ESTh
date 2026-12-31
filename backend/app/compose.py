@@ -335,6 +335,8 @@ class _Composer:
                        for kind in ("autoCollections", "customCollections")}
         self.transitions = ""
         self.warnings: dict[str, None] = {}     # no repetition, in order
+        self.order = 0
+        self.ratios: list[str] = []             # the <aspectRatio> blocks that are open, as they are written
         # (type, name, property, variable) of what uses a variable without a value.
         self.missing: set[tuple[str, str, str, str]] = set()
         self.found: dict[str, dict[tuple[str, str], dict]] = {view: {} for view in VIEWS}
@@ -425,8 +427,12 @@ class _Composer:
                 if name not in self.known[tag]:
                     self._warn(f'<{tag}> "{name}" is not in capabilities.xml{_REFUSED}')
                 elif name == self.selected[tag] or (tag == "variant" and name == "all"):
+                    if tag == "aspectRatio":
+                        self.ratios.append(", ".join(split_names(node.get("name", ""))))
                     for step in steps:
                         step(node)
+                    if tag == "aspectRatio":
+                        self.ratios.pop()
 
     def _variables(self, parent) -> None:
         for node in parent.findall("variables"):
@@ -503,13 +509,19 @@ class _Composer:
         ref = self.refs[node] if in_model else None
         place, block = self.documents[-1].places.get(node, (None, ""))
         where = {"file": self._file_name(), "ref": ref, "place": place, "block": block}
+        # A place with a higher number is read later: its value stays.
+        self.order += 1
+        where["order"] = self.order
+        if self.ratios:         # also in a file that such a block includes
+            where["aspectRatio"] = self.ratios[-1]
         for name in split_names(node.get("name", "")):
             element = self.found[view].setdefault((node.tag, name), {
                 "type": node.tag, "name": name, "properties": {}, "sources": {}, "refs": [], "places": [],
             })
             if ref is None:
-                if place is not None and where not in element["places"]:
-                    element["places"].append(where)
+                if place is not None:
+                    element["places"] = [each for each in element["places"]
+                                         if (each["file"], each["place"]) != (where["file"], place)] + [where]
             elif ref not in element["refs"]:
                 element["refs"].append(ref)
             self.nodes.setdefault((view, node.tag, name), []).append((where, node))

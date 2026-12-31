@@ -23,20 +23,7 @@ const FILES = {
   "blue.png": png(BLUE),
 };
 
-async function open(editor: Editor, files: Record<string, string | Buffer> = FILES) {
-  const folder = join(editor.folder, "theme");
-  for (const [name, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(folder, name)), { recursive: true });
-    writeFileSync(join(folder, name), content);
-  }
-  const { page } = editor;
-  await page.getByRole("button", { name: "Open theme folder" }).click();
-  await page.getByLabel("Folder path").fill(folder);
-  await page.getByRole("button", { name: "Go", exact: true }).click();
-  await page.getByRole("button", { name: "Open this theme" }).click();
-  await expect(page.locator(".folder-status")).toContainText("theme");
-  return folder;
-}
+const open = (editor: Editor, files: Record<string, string | Buffer> = FILES) => editor.openFolder(files);
 const BLACK = [0, 0, 0, 255] as [number, number, number, number];
 
 test("shows what comes from an include, and the chosen variant", async ({ editor }) => {
@@ -206,7 +193,7 @@ test.describe("variables", () => {
   };
   const GREEN = [0, 255, 0, 255] as typeof RED;
 
-  const pick = (editor: Editor) => editor.property("backgroundColor").fill("#00ff00");
+  const pick = (editor: Editor) => editor.page.getByLabel("Color of backgroundColor").fill("#00ff00");
   const save = async ({ page }: Editor) => {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator(".folder-status")).toContainText("Saved");

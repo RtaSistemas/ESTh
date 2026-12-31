@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { composedItems, fileItems, type Preview } from "../src/items";
 import type { PropertyDef, Schema, ThemeModel } from "../src/schema/types";
-import { chainOf, countUses, fits, fromText, isColor, linkedVariables, pickColor, textForVariable, toText, variablesOf } from "../src/variables";
+import { chainOf, countUses, fits, fromText, isColor, linkedVariables, opacityOf, pickColor, textForVariable, toText, variablesOf, withOpacity } from "../src/variables";
 
 const prop = (name: string, type: PropertyDef["type"], validValues: string[] | null = null): PropertyDef => ({
   name, type, default: null, minValue: null, maxValue: null, validValues, onlyWhen: null,
@@ -95,6 +95,15 @@ it("text and value convert in both directions", () => {
   expect([fromText("0.3", prop("n", "FLOAT")), fromText("x", prop("n", "FLOAT"))]).toEqual([0.3, undefined]);
   expect([fromText("true", prop("b", "BOOLEAN")), fromText("false", prop("b", "BOOLEAN"))]).toEqual([true, false]);
   expect(fromText("a.png", prop("p", "PATH"))).toBeUndefined();
+});
+
+it("the choice of a color makes an invisible one visible", () => {
+  expect(pickColor("#00ff00", "FF000000")).toBe("00FF00FF");
+});
+
+it("the opacity of a color, in percent", () => {
+  expect(["FF0000", "FF0000FF", "FF000080", "FF000000"].map(opacityOf)).toEqual([100, 100, 50, 0]);
+  expect([withOpacity("FF0000", 50), withOpacity("FF0000FF", 0), withOpacity("FF000000", 120)]).toEqual(["FF000080", "FF000000", "FF0000FF"]);
 });
 
 it("the choice of a color keeps the transparency", () => {

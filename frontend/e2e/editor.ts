@@ -95,6 +95,21 @@ export class Editor {
       .setInputFiles(root);
   }
 
+  /** Writes the files in a new folder and opens it. */
+  async openFolder(files: Record<string, string | Buffer>): Promise<string> {
+    const folder = join(this.folder, "theme");
+    for (const [name, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(folder, name)), { recursive: true });
+      writeFileSync(join(folder, name), content);
+    }
+    await this.page.getByRole("button", { name: "Open theme folder" }).click();
+    await this.page.getByLabel("Folder path").fill(folder);
+    await this.page.getByRole("button", { name: "Go", exact: true }).click();
+    await this.page.getByRole("button", { name: "Open this theme" }).click();
+    await expect(this.page.locator(".folder-status")).toContainText("theme");
+    return folder;
+  }
+
   openMenu() {
     return this.page.locator("summary", { hasText: "File" }).click();
   }

@@ -228,6 +228,29 @@ class TestMove:
         assert written(moved).count('<image name="i">') == 1
 
 
+class TestCopyToTheOtherView:
+    def test_the_original_stays_and_the_copy_goes_to_the_main_part(self, model):
+        result = move_element(model, {"variant": "list"}, "gamelist", "text", "a", ("theme.xml", 0), True, "system")
+        copy = result["model"]["views"]["system"][-1]
+        assert (copy["name"], list(copy["properties"]["pos"])) == (result["name"], [0, 0])
+        assert result["model"]["views"]["gamelist"] == model["views"]["gamelist"]
+        assert result["active"] and result["changed"] == []
+
+    def test_the_copy_can_go_into_a_block(self, model):
+        result = move_element(model, {}, "gamelist", "image", "i", ("parts/more.xml", 0), True, "system")
+        [added] = result["model"]["files"]["parts/more.xml"]["added"].values()
+        assert added["view"] == "system"
+
+    def test_a_type_that_the_view_does_not_have_is_refused(self, model):
+        with pytest.raises(ChangeError, match="the system view cannot have a <badges>"):
+            move_element(model, {}, "gamelist", "badges", "k", ("theme.xml", 0), True, "system")
+
+    def test_the_api_takes_the_view(self, model):
+        body = {"model": model, "view": "gamelist", "type": "text", "name": "a", "file": "theme.xml", "container": 0,
+                "copyIt": True, "toView": "system"}
+        assert client.post("/element/move", json=body).json()["model"]["views"]["system"]
+
+
 def test_the_api_explains_a_refusal(model):
     body = {"model": model, "view": "gamelist", "type": "text", "name": "a"}
     assert client.post("/element/rename", json=body | {"newName": "b"}).status_code == 422
