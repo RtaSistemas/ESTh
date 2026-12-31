@@ -16,6 +16,8 @@ Extract the file and start `esth`. The editor opens in your browser. You do not 
 - A new panel: the usual properties first, sizes in pixels or percent, and a **?** that explains each property.
 - One change for many elements at the same time.
 - A color has a code that you can type, and an opacity. The nine points of `origin` do not move the element.
+- The preview of the carousel now agrees with ES-DE: space, scale, order, rotation, reflections and alignment.
+- The panel tells you when ES-DE does not use a value, and what it needs.
 - About 100 more properties of ES-DE.
 - The list of the keys: push **?**.
 

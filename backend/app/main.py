@@ -107,6 +107,7 @@ def get_schema():
                         "suggestions": p.suggestions,
                         "maxSuggestions": p.max_suggestions,
                         "onlyWhen": p.only_when,
+                        "needs": p.needs,
                         "asset": p.asset if p.type == PropType.PATH else None,
                         "help": p.help,
                         "unit": p.unit,

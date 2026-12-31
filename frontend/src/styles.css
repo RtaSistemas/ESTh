@@ -1495,6 +1495,11 @@ input[type="color"]::-webkit-color-swatch {
 .prop-variable {
   color: var(--accent-text);
 }
+.prop-ignored {
+  margin: 0;
+  color: var(--attention);
+  font-size: 11px;
+}
 .prop-variable .icon {
   margin-top: 2px;
 }

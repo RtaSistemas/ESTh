@@ -285,12 +285,23 @@ export function Inspector({
     setClosed(next);
   }
 
+  /** The other values of the element make ES-DE ignore this property. */
+  function hasNoEffect({ needs }: PropertyDef): boolean {
+    return !!needs?.some(([name, values]) => {
+      const value = properties[name] ?? elementDef!.properties.find((each) => each.name === name)?.default;
+      if (mixedOf(name) || (typeof value === "string" && value.includes("${"))) return false;
+      if (value == null || value === "") return !values.includes(true);
+      return values.length > 0 && !values.includes(value);
+    });
+  }
+
   function renderField(propDef: PropertyDef) {
     const { name } = propDef;
     const reason = lockReason?.(name);
     const from = origin?.(name);
     const link = variable?.(name);
     const showsPlace = isSet(name) && !!origin && (from?.label ?? "theme.xml") !== mainPlace;
+    const isIgnored = isSet(name) && hasNoEffect(propDef);
     const text = mixedOf(name) ? "different values" : written?.(name) ?? textOf(properties[name]);
     return (
       <div key={name} className="prop-item">
@@ -316,8 +327,9 @@ export function Inspector({
             </label>
             {renderInput(propDef)}
           </div>
-          {(link || showsPlace) && (
+          {(link || showsPlace || isIgnored) && (
             <div className="prop-notes">
+              {isIgnored && <p className="prop-ignored">No effect now. It needs: {propDef.onlyWhen}.</p>}
               {link && (
                 <p className="prop-variable">
                   <Icon name="link" size={12} />

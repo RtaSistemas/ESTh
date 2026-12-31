@@ -99,6 +99,7 @@ frontend/src/
 ├── variables.ts                 variáveis: origem, cadeia (`${a}` -> `${b}`), usos
 ├── usePreview.ts                pede o tema completo ao backend a cada mudança
 ├── render/elements.ts           desenho e tamanho de cada tipo, com as contas do C++ do ES-DE
+├── render/carousel.ts           lugar, tamanho e ordem dos itens do carrossel, como no CarouselComponent.h
 ├── render/text.ts               linhas e posição do texto
 ├── render/image.ts              tamanho, tile, cor e cantos de imagem
 ├── render/color.ts              cores RRGGBBAA
@@ -306,6 +307,11 @@ frontend/src/
   "sem pos real" (posição escalonada só pra dar algo editável, não a
   posição real do tema). Isso não é bug: é o próprio ES-DE que exige
   valor explícito ali. No tema completo, sem `pos` é 0 0, como no ES-DE.
+- **`carousel`**: cada tipo lê só os alinhamentos que usa; `selectedItemOffset` e `itemDiagonalOffset` não seguem o eixo
+  que o nome sugere, e as rodas ignoram espaço, escala progressiva e empilhamento. As contas estão em `render/carousel.ts`,
+  conferidas na tela do ES-DE 3.5.0 com 24 configurações. Mudou ali: compare de novo com o ES-DE.
+- **Condição de uma propriedade** (`only_when`): as formas `x is a or b`, `x is on` e `x has a value` viram `needs`, e o
+  painel avisa quando o valor não tem efeito. Outra forma fica só no "?".
 - **`badges` sem `slots` não mostra nada** no ES-DE (visto nas capturas do
   Iconic).
 - **`animation`**: o arquivo não é confiável. O Lottie usa a versão *light* (sem expressões,

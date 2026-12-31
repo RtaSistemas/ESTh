@@ -18,6 +18,8 @@ export interface ImageStyle {
   tile?: { size: Pair; right: boolean; bottom: boolean };
   /** Repeats the pixels of an image that is larger than its file. */
   nearest?: boolean;
+  /** Pixels: solid at the bottom, and invisible at this height. */
+  fade?: number;
 }
 
 /** A canvas is a frame of an animation: the same one can have another content later. */
@@ -117,7 +119,7 @@ function isPlain(style: ImageStyle): boolean {
   return (
     color.rgb === "#ffffff" && color.alpha === 1 && !style.colorEnd &&
     !style.brightness && (style.saturation ?? 1) === 1 && (style.dimming ?? 1) === 1 &&
-    !style.cornerRadius && !style.flipHorizontal && !style.flipVertical && !style.crop && !style.tile && !style.nearest
+    !style.cornerRadius && !style.flipHorizontal && !style.flipVertical && !style.crop && !style.tile && !style.nearest && !style.fade
   );
 }
 
@@ -200,6 +202,14 @@ function render(
   ctx.filter = "none";
 
   tint(ctx, width, height, style);
+  if (style.fade) {
+    const mask = ctx.createLinearGradient(0, height, 0, height - style.fade);
+    mask.addColorStop(0, "#000000ff");
+    mask.addColorStop(1, "#00000000");
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, width, height);
+  }
   return canvas;
 }
 

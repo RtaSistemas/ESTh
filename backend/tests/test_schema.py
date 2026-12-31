@@ -234,3 +234,16 @@ def test_the_elements_on_top_can_have_a_larger_background():
             assert (props[name].default, props[name].min_value, props[name].max_value) == ((0.0, 0.0), 0.0, 1.0)
         assert props["backgroundCornerRadius"].max_value == 0.5
         assert props["backgroundColor"].default == "00000000"
+
+
+def test_a_condition_uses_properties_and_values_of_the_same_element():
+    for tag, element in ELEMENTS.items():
+        known = {prop.name: prop for prop in element.properties}
+        for prop in element.properties:
+            for name, values in prop.needs or ():
+                assert name in known, f"{tag}.{prop.name}: {name}"
+                allowed = known[name].valid_values
+                assert not allowed or set(values) <= set(allowed), f"{tag}.{prop.name}: {values}"
+    carousel = {prop.name: prop for prop in ELEMENTS["carousel"].properties}
+    assert carousel["reflectionsOpacity"].needs == (("reflections", (True,)), ("type", ("horizontal",)))
+    assert carousel["staticImage"].needs is None        # it depends on the view

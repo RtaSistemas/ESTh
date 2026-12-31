@@ -17,6 +17,9 @@ describe("text", () => {
     expect(wrapText("aa bb cc dd ee", 50, 2, measure)).toEqual(["aa bb", "cc d…"]);
     expect(wrapText("aa bb cc dd ee", 50, 2, measure, false)).toEqual(["aa bb", "cc dd"]);
     expect(wrapText("a\n\nb", 50, 9, measure)).toEqual(["a", "", "b"]);
+    // The part of the word that fits, and not only the complete words.
+    expect(wrapText("aa bbbbbb", 60, 1, measure)).toEqual(["aa bb…"]);
+    expect(wrapText("aa\nbb", 60, 1, measure)).toEqual(["aa…"]);
   });
 
   it("size decides the layout", () => {

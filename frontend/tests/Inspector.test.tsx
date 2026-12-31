@@ -384,3 +384,27 @@ it("a pair without a value is not marked as wrong", () => {
   expect(limits({})).toEqual([null, null]);
   expect(limits({ maxSize: [0, 0.5] })).toEqual(["0.01", "0.01"]);
 });
+
+describe("Inspector: a property that ES-DE ignores", () => {
+  const base = { minValue: null, maxValue: null, validValues: null, onlyWhen: null };
+  const properties: ElementDef["properties"] = [
+    { ...base, name: "kind", type: "STRING", default: "line" },
+    { ...base, name: "turn", type: "FLOAT", default: 0, onlyWhen: "kind is wheel or ring", needs: [["kind", ["wheel", "ring"]]] },
+  ];
+  const show = (values: ThemeElement["properties"]) =>
+    render(<Inspector element={{ ...ELEMENT, properties: values }} elementDef={{ ...ELEMENT_DEF, properties }} onChange={vi.fn()} />);
+  const note = () => screen.queryByText("No effect now. It needs: kind is wheel or ring.");
+
+  it("says what it needs, also when the other value is the default", () => {
+    show({ turn: 5 });
+    expect(note()).toBeInTheDocument();
+  });
+
+  it("says nothing when it has an effect, when it has no value, or when a variable decides", () => {
+    for (const values of [{ kind: "ring", turn: 5 }, { kind: "line" }, { kind: "${kind}", turn: 5 }]) {
+      show(values);
+      expect(note()).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+});

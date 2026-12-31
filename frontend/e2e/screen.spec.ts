@@ -151,10 +151,17 @@ test("a zoom gesture draws the theme again only when it stops", async ({ editor 
     }).observe(canvas, { attributeFilter: ["width"] });
   });
   const width = (await editor.canvas.boundingBox())!.width;
+  // The time of the page stops between the events: a busy computer does not make a pause.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
   await editor.canvas.hover();
   await page.keyboard.down("Control");
-  for (let turn = 0; turn < 20; turn++) await page.mouse.wheel(0, -20);
+  for (let turn = 0; turn < 20; turn++) {
+    await page.mouse.wheel(0, -20);
+    await page.clock.runFor(16);
+  }
   await page.keyboard.up("Control");
+  await page.clock.runFor(1000);
   // The canvas becomes sharp again: one pixel of the drawing for each one on the page.
   await expect.poll(() => editor.canvas.evaluate((canvas: HTMLCanvasElement) =>
     Math.round(canvas.width / devicePixelRatio - canvas.getBoundingClientRect().width))).toBe(0);

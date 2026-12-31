@@ -3,6 +3,7 @@
 // reference screen; the element starts at 0,0.
 
 import type { ThemeElement, ViewName } from "../schema/types";
+import { carouselLayout } from "./carousel";
 import { css, parseColor } from "./color";
 import { frameAt, type Animation } from "./animation";
 import { drawImage, fitAxis, fitInside, isLarger, isOneColor, sourceSize, type ImageStyle, type Pair } from "./image";
@@ -73,7 +74,19 @@ const MEDIA_SHAPE: Record<string, Pair> = {
 };
 const mediaShape = (type: string): Pair => MEDIA_SHAPE[words(type)[0]] ?? [400, 300];
 
-function drawMedia(ctx: Ctx, x: number, y: number, [width, height]: Pair, label: string, radius = 0, dimming = 1) {
+function drawMedia(ctx: Ctx, x: number, y: number, [width, height]: Pair, label: string, radius = 0, dimming = 1, fade?: number) {
+  if (fade) {
+    const { a, b } = ctx.getTransform();
+    const scale = Math.hypot(a, b) || 1;
+    const copy = document.createElement("canvas");
+    copy.width = Math.max(1, Math.round(width * scale));
+    copy.height = Math.max(1, Math.round(height * scale));
+    const inside = copy.getContext("2d")!;
+    inside.scale(copy.width / width, copy.height / height);
+    drawMedia(inside, 0, 0, [width, height], label, radius, dimming);
+    drawImage(ctx, copy, x, y, width, height, { fade });
+    return;
+  }
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, Math.min(radius, width / 2, height / 2));
@@ -398,13 +411,14 @@ function entryAt(offset: number, props: Props, scene: Scene): Entry {
 }
 
 /** The selected item has its own colors; what it does not have comes from the others. */
-function itemColors(props: Props, selected: boolean): ImageStyle {
+function itemColors(props: Props, selected: boolean, inCarousel: boolean): ImageStyle {
   const saturation = num(props, "imageSaturation", 1);
   const common = { color: props.imageColor, colorEnd: props.imageColorEnd, gradientType: props.imageGradientType };
   if (!selected) return { ...common, saturation: num(props, "unfocusedItemSaturation", saturation) };
   if (!props.imageSelectedColor && !props.imageSelectedColorEnd) return { ...common, saturation };
   return {
-    color: props.imageSelectedColor || props.imageColor,
+    // With only a second color, a carousel starts with white, and not with the color of the others.
+    color: props.imageSelectedColor || (inCarousel ? undefined : props.imageColor),
     // A color of the selected item without a second one is a single color.
     colorEnd: props.imageSelectedColorEnd || (props.imageSelectedColor ? undefined : props.imageColorEnd),
     gradientType: props.imageSelectedGradientType,
@@ -412,50 +426,72 @@ function itemColors(props: Props, selected: boolean): ImageStyle {
   };
 }
 
-/** Draws an item with its center at 0,0. */
-function drawEntry(ctx: Ctx, entry: Entry, item: Pair, scale: number, selected: boolean, props: Props, scene: Scene) {
+interface EntryStyle {
+  /** The size of the item before `scale`. */
+  box: Pair;
+  scale: number;
+  selected: boolean;
+  /** ES-DE makes the round corners with `itemScale`, also for the items that are not selected. */
+  radiusScale: number;
+  /** Where the content is in the box: 0, 0.5 or 1 on each axis. */
+  origin?: Pair;
+  /** Only in a carousel: ES-DE also makes the letters for the selected item. */
+  carouselFont?: number;
+}
+
+/** Draws an item with the center of its box at 0,0. */
+function drawEntry(ctx: Ctx, entry: Entry, props: Props, scene: Scene, style: EntryStyle, reflection = false) {
+  const { box, scale, selected, radiusScale, origin = [0.5, 0.5], carouselFont } = style;
   const image = entry.image ? scene.image(entry.image) : null;
-  const relative = num(props, image || entry.media ? "imageRelativeScale" : "textRelativeScale", 1);
-  const [width, height] = [item[0] * scale * relative, item[1] * scale * relative];
-  const radius = num(props, "imageCornerRadius") * scene.reference[0];
   const dimming = selected ? 1 : num(props, "unfocusedItemDimming", 1);
   if (image || entry.media) {
+    const relative = num(props, "imageRelativeScale", 1) * scale;
+    const [width, height] = [box[0] * relative, box[1] * relative];
+    const radius = num(props, "imageCornerRadius") * scene.reference[0] * radiusScale * scale;
     const source = image ? sourceSize(image) : mediaShape(entry.media);
-    const box: Pair = props.imageFit === "contain" ? fitInside([width, height], source) : [width, height];
-    const [x, y] = [aligned(box[0], width, props.itemHorizontalAlignment, "left", "right"),
-      aligned(box[1], height, props.itemVerticalAlignment, "top", "bottom")];
+    const isWhole = props.imageFit !== "fill" && props.imageFit !== "cover";
+    const size: Pair = isWhole ? fitInside([width, height], source) : [width, height];
+    const [x, y] = [(width - size[0]) * origin[0] - width / 2, (height - size[1]) * origin[1] - height / 2];
+    if (reflection) {
+      // A mirror below the image.
+      ctx.translate(0, 2 * (y + size[1]));
+      ctx.scale(1, -1);
+      ctx.globalAlpha *= num(props, "reflectionsOpacity", 0.5);
+    }
+    const falloff = reflection ? num(props, "reflectionsFalloff", 1) : 0;
+    const fade = falloff > 0 ? size[1] / falloff : undefined;
     if (!image) {
-      drawMedia(ctx, x, y, box, entry.name, radius, dimming);
+      drawMedia(ctx, x, y, size, entry.name, radius, dimming, fade);
       return;
     }
-    drawImage(ctx, image, x, y, box[0], box[1], {
-      ...itemColors(props, selected),
+    drawImage(ctx, image, x, y, size[0], size[1], {
+      ...itemColors(props, selected, carouselFont !== undefined),
       cornerRadius: radius,
       crop: props.imageFit === "cover" ? pair(props, "imageCropPos") ?? [0.5, 0.5] : undefined,
       brightness: num(props, "imageBrightness"),
       dimming,
       nearest: props.imageInterpolation === "nearest",
+      fade,
     });
     return;
   }
+  if (reflection) return;
+  // In a carousel, `textRelativeScale` changes only the space of the text, and not its background.
+  const relative = num(props, "textRelativeScale", 1);
+  const isCarousel = carouselFont !== undefined;
+  const [width, height] = isCarousel ? box : [box[0] * relative, box[1] * relative];
+  ctx.scale(scale, scale);
   fillBox(ctx, -width / 2, -height / 2, width, height,
     (selected && props.textSelectedBackgroundColor) || props.textBackgroundColor,
-    num(props, "textBackgroundCornerRadius") * scene.reference[0]);
-  const style = styleOf(props, scene);
-  style.size *= scale;
-  style.align = (str(props, "itemHorizontalAlignment") || "center") as TextStyle["align"];
-  style.verticalAlign = (str(props, "itemVerticalAlignment") || "center") as TextStyle["verticalAlign"];
-  const text = changeCase(entry.name, props.letterCase);
-  const layout = layoutText(text, [width, height], style, measureWith(style));
+    num(props, "textBackgroundCornerRadius") * scene.reference[0] * radiusScale);
+  const text = styleOf(props, scene);
+  text.size *= carouselFont ?? 1;
+  text.align = (["left", "center", "right"] as const)[origin[0] * 2];
+  text.verticalAlign = (["top", "center", "bottom"] as const)[origin[1] * 2];
+  const area: Pair = isCarousel ? [width * relative, height * relative] : [width, height];
+  const layout = layoutText(changeCase(entry.name, props.letterCase), area, text, measureWith(text));
   const color = (selected && props.textSelectedColor) || props.textColor;
-  drawLines(ctx, layout, { x: -width / 2, y: -height / 2, width, height }, style, css(parseColor(color)));
-}
-
-/** Start of something with *size* in a box *box* centered at zero. */
-function aligned(size: number, box: number, value: unknown, start: string, end: string): number {
-  if (value === start) return -box / 2;
-  if (value === end) return box / 2 - size;
-  return -size / 2;
+  drawLines(ctx, layout, { x: -area[0] / 2, y: -height / 2, width: area[0], height }, text, css(parseColor(color)));
 }
 
 function clipTo(ctx: Ctx, x: number, y: number, width: number, height: number) {
@@ -464,95 +500,30 @@ function clipTo(ctx: Ctx, x: number, y: number, width: number, height: number) {
   ctx.clip();
 }
 
-const radians = (degrees: number) => (degrees * Math.PI) / 180;
-
-function drawCarousel(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
+function drawCarousel(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
   const props = element.properties;
-  const type = str(props, "type") || "horizontal";
-  const isWheel = type.endsWith("Wheel");
-  const isHorizontal = type.startsWith("horizontal");
-  const item = scaled(pair(props, "itemSize") ?? [0.25, 0.155], scene.reference);
-  const itemScale = num(props, "itemScale", 1.2);
+  clipTo(ctx, 0, 0, size[0], size[1]);
+  fillBox(ctx, 0, 0, size[0], size[1], props.color, 0, gradientOf(props, ""));
 
-  clipTo(ctx, 0, 0, width, height);
-  fillBox(ctx, 0, 0, width, height, props.color, 0, gradientOf(props, ""));
-
-  const count = Math.max(0.5, num(props, "maxItemCount", 3));
-  const reach = Math.ceil(count / 2) + 2;
-  const before = isWheel ? num(props, "itemsBeforeCenter", 8) : reach;
-  const after = isWheel ? num(props, "itemsAfterCenter", 8) : reach;
-  // From the outside to the inside: the selected one is on top.
-  const offsets = Array.from({ length: before + after + 1 }, (_, i) => i - before).sort(
-    (a, b) => Math.abs(b) - Math.abs(a)
-  );
-
-  let x = (width - item[0]) / 2;
-  let y = (height - item[1]) / 2;
-  const horizontalAlign = str(props, "itemHorizontalAlignment");
-  const verticalAlign = str(props, "itemVerticalAlignment");
-  if (isWheel) {
-    const [size, free, wheelAlign, itemAlign] = isHorizontal
-      ? [item[1], height, str(props, "wheelVerticalAlignment"), verticalAlign]
-      : [item[0], width, str(props, "wheelHorizontalAlignment"), horizontalAlign];
-    // How much the selected item grows to each side, depending on the alignment.
-    const grown = size * itemScale - size;
-    const start = itemAlign === "left" || itemAlign === "top" ? 0 : itemAlign === "right" || itemAlign === "bottom" ? grown : grown / 2;
-    let at = (free - size) / 2 + (start - grown / 2);
-    if (wheelAlign === "left" || wheelAlign === "top") at = start;
-    if (wheelAlign === "right" || wheelAlign === "bottom") at = free - size - grown + start;
-    if (isHorizontal) y = at;
-    else x = at;
-  } else if (isHorizontal) {
-    if (verticalAlign === "top") y = 0;
-    if (verticalAlign === "bottom") y = height - item[1];
-  } else {
-    if (horizontalAlign === "left") x = 0;
-    if (horizontalAlign === "right") x = width - item[0];
-  }
-  x += width * num(props, "horizontalOffset");
-  y += height * num(props, "verticalOffset");
-
-  const margins = pair(props, "selectedItemMargins") ?? [0, 0];
-  const shift = scaled(pair(props, "selectedItemOffset") ?? [0, 0], scene.reference);
-  const [originX, originY] = pair(props, "itemRotationOrigin") ?? [-3, 0.5];
-  const unfocused = num(props, "unfocusedItemOpacity", 0.5);
-
-  for (const offset of offsets) {
+  const { item, base, baseScale, origin, items } = carouselLayout(props, size, scene.reference);
+  const reflects = props.reflections === true && !str(props, "type").match(/vertical|Wheel/);
+  for (const { offset, matrix, scale } of items) {
+    if (!scale) continue;
     const selected = offset === 0;
-    const scale = selected ? itemScale : 1;
-    ctx.save();
-    ctx.globalAlpha *= selected ? 1 : unfocused;
-    if (isWheel) {
-      const angle = radians(num(props, "itemRotation", 7.5) * offset);
-      if (isHorizontal) {
-        // The wheel on its side: its center is below (or above) the items.
-        const center: Pair = [x + item[0] / 2, y + item[1] / 2 - (originX - 0.5) * item[0]];
-        ctx.translate(...center);
-        ctx.rotate(angle);
-        ctx.translate(-center[0], -center[1]);
-      } else {
-        const center: Pair = [x + originX * item[0], y + originY * item[1]];
-        ctx.translate(...center);
-        ctx.rotate(angle);
-        ctx.translate(-center[0], -center[1]);
-      }
-      ctx.translate(x, y);
-    } else {
-      const margin = offset < 0 ? -margins[0] : offset > 0 ? margins[1] : 0;
-      const step = (isHorizontal ? width : height) / count;
-      const along = offset * step + margin * scene.reference[isHorizontal ? 0 : 1];
-      ctx.translate(isHorizontal ? x + along : x, isHorizontal ? y : y + along);
+    const entry = entryAt(offset, props, scene);
+    const style = { box: base, scale, selected, radiusScale: baseScale, origin, carouselFont: baseScale };
+    for (const reflection of reflects ? [false, true] : [false]) {
+      ctx.save();
+      ctx.globalAlpha *= selected ? 1 : num(props, "unfocusedItemOpacity", 0.5);
+      ctx.transform(...matrix);
+      // The content grows from the point where it is aligned.
+      ctx.translate(
+        item[0] * origin[0] + base[0] * scale * (0.5 - origin[0]),
+        item[1] * origin[1] + base[1] * scale * (0.5 - origin[1])
+      );
+      drawEntry(ctx, entry, props, scene, style, reflection);
+      ctx.restore();
     }
-    if (selected) ctx.translate(...shift);
-    // The item grows from the side to which it is aligned.
-    const anchor = (value: string, start: string, end: string, size: number) =>
-      value === start ? (size * scale) / 2 : value === end ? size - (size * scale) / 2 : size / 2;
-    ctx.translate(
-      anchor(horizontalAlign, "left", "right", item[0]),
-      anchor(verticalAlign, "top", "bottom", item[1])
-    );
-    drawEntry(ctx, entryAt(offset, props, scene), item, scale, selected, props, scene);
-    ctx.restore();
   }
 }
 
@@ -601,7 +572,7 @@ function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
     const layer = (image: string, color: unknown, prefix: "background" | "selector") => {
       const relative = num(props, `${prefix}RelativeScale`, 1) * scale;
       const [w, h] = [item[0] * relative, item[1] * relative];
-      const radius = num(props, `${prefix}CornerRadius`) * scene.reference[0];
+      const radius = num(props, `${prefix}CornerRadius`) * scene.reference[0] * Math.max(1, itemScale) * scale;
       const picture = image ? scene.image(image) : null;
       if (picture) {
         drawImage(ctx, picture, -w / 2, -h / 2, w, h, {
@@ -625,7 +596,8 @@ function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
     selector("bottom");
     layer(str(props, "backgroundImage"), props.backgroundColor, "background");
     selector("middle");
-    drawEntry(ctx, entryAt(index, props, scene), item, scale, selected, props, scene);
+    const style = { box: item, scale, selected, radiusScale: Math.max(1, itemScale) };
+    drawEntry(ctx, entryAt(index, props, scene), props, scene, style);
     selector("top");
     ctx.restore();
   };

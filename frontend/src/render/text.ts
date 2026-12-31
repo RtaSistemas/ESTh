@@ -28,24 +28,32 @@ export function changeCase(text: string, letterCase: unknown): string {
 /** Breaks at words. Beyond *maxLines*, the last line ends with "…". */
 export function wrapText(text: string, maxWidth: number, maxLines: number, measure: Measure, ellipsis = true): string[] {
   const lines: string[] = [];
+  const rests: string[] = []; // each line and all that comes after it in its paragraph
   for (const paragraph of text.split("\n")) {
     let line = "";
+    let start = 0;
+    const next = () => {
+      rests.push(paragraph.slice(start));
+      lines.push(line);
+      start += line.length + 1;
+    };
     for (const word of paragraph.split(" ")) {
       const longer = line ? `${line} ${word}` : word;
       if (line && measure(longer) > maxWidth) {
-        lines.push(line);
+        next();
         line = word;
       } else {
         line = longer;
       }
     }
-    lines.push(line);
+    next();
   }
   const visible = lines.slice(0, maxLines);
   const last = visible.length - 1;
   if (!ellipsis) return visible;
   if (lines.length > maxLines || measure(visible[last]) > maxWidth) {
-    visible[last] = shorten(visible[last], maxWidth, measure);
+    // As in ES-DE, the last line also has a part of the word that does not fit.
+    visible[last] = shorten(rests[last], maxWidth, measure);
   }
   return visible;
 }

@@ -42,6 +42,7 @@ and the icons with an attribute (see `icon_property`; `customControllerIcon` is 
 property_help.py.
 """
 
+import re
 from dataclasses import dataclass, replace
 from enum import Enum
 
@@ -74,6 +75,9 @@ class PropertyDef:
     max_value: float | None = None
     valid_values: tuple[str, ...] | None = None  # for a STRING with a closed set of values
     only_when: str | None = None  # it has an effect only in this condition; from property_help.py
+    # The same condition for the panel: each property and its values (none: any value). None when
+    # it needs more than the values of the element, such as the view.
+    needs: tuple[tuple[str, tuple[object, ...]], ...] | None = None
     suggestions: tuple[Suggestion, ...] = ()    # known values of a STRING that also takes a list of them
     max_suggestions: int | None = None          # ES-DE ignores the values after these
     asset: str = "image"        # for a PATH, what it takes: "image", "font", "video", "animation" or "folder"
@@ -942,17 +946,28 @@ _NOT_DRAWN = frozenset("""
     entrySpacingDimmed fadeAbovePrimary fadeInTime fadeInType fastScrolling folderLinkIconColor
     folderLinkIconColorEnd folderLinkIconGradientType folderLinkPos folderLinkSize fontSizeDimmed
     gameOverridePath hideIfZero iconColorDimmed iconTextSpacingDimmed imageCropSize imageMaxSize
-    imageSize itemAxisHorizontal itemAxisRotation itemDiagonalOffset itemLinearScale
-    itemLinearSpacing itemStacking itemTransitions letterCaseAutoCollections
-    letterCaseCustomCollections letterCaseSystemNameSuffix metadataElement mipmap onIterationsDone
-    opacityDimmed originDimmed overlay pillarboxThreshold pillarboxes posDimmed reflections
-    reflectionsFalloff reflectionsOpacity renderDuringTransitions rowTransitions scanlines
-    scrollFadeIn secondaryColor selectedSecondaryBackgroundColor selectedSecondaryColor stationary
+    imageSize itemTransitions letterCaseAutoCollections letterCaseCustomCollections letterCaseSystemNameSuffix metadataElement mipmap onIterationsDone
+    opacityDimmed originDimmed overlay pillarboxThreshold pillarboxes posDimmed
+    renderDuringTransitions rowTransitions scanlines scrollFadeIn secondaryColor selectedSecondaryBackgroundColor selectedSecondaryColor stationary
     systemNameSuffix textColorDimmed textHorizontalScrollDelay textHorizontalScrollGap
     textHorizontalScrollSpeed textHorizontalScrolling videoCornerRadius
     indicators collectionIndicators
 """.split())
 NOT_IN_PREVIEW = _NOT_DRAWN | {"video.imageCropPos", "image.scaleFactor", "video.iterationCount"}
+
+
+def _needs(only_when: str | None) -> tuple[tuple[str, tuple[object, ...]], ...] | None:
+    """`type is horizontal or vertical` -> (("type", ("horizontal", "vertical")),)."""
+    needs = []
+    for part in only_when.split(" and ") if only_when else ():
+        if match := re.fullmatch(r"(\w+) is (\w+(?: or \w+)*)", part):
+            values = match[2].split(" or ")
+            needs.append((match[1], (True,) if values == ["on"] else tuple(values)))
+        elif match := re.fullmatch(r"(\w+) has a value", part):
+            needs.append((match[1], ()))
+        else:
+            return None
+    return tuple(needs) or None
 
 
 def _complete(element: ElementDef) -> ElementDef:
@@ -961,7 +976,7 @@ def _complete(element: ElementDef) -> ElementDef:
         own = f"{element.tag}.{prop.name}"
         text = HELP.get(own) or HELP[prop.name]
         text, only_when = (text, None) if isinstance(text, str) else text
-        return replace(prop, help=text, only_when=only_when, unit=_UNIT_OF.get(prop.name),
+        return replace(prop, help=text, only_when=only_when, needs=_needs(only_when), unit=_UNIT_OF.get(prop.name),
                        in_preview=own not in NOT_IN_PREVIEW and prop.name not in NOT_IN_PREVIEW)
     return replace(element, properties=tuple(complete(prop) for prop in element.properties))
 

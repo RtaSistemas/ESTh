@@ -34,6 +34,8 @@ export interface PropertyDef {
   maxSuggestions?: number | null;
   /** The property has an effect only in this condition. */
   onlyWhen: string | null;
+  /** The same condition: each property and its values (none: any value). Null when it depends on more than the element. */
+  needs?: [name: string, values: unknown[]][] | null;
   /** What it does, in one or two sentences. */
   help?: string;
   /** The side of the screen that the number is a part of: "screen" is the two, for a pair. */
