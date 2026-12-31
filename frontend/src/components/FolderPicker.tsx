@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { request } from "../api";
 
 export interface FolderList {
@@ -25,6 +25,7 @@ export function FolderPicker({ start, onShow }: FolderPickerProps) {
   // A slow response must not replace a folder requested later, or what the user types.
   const latest = useRef(0);
   const typing = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
 
   async function show(path?: string) {
     const turn = ++latest.current;
@@ -57,6 +58,12 @@ export function FolderPicker({ start, onShow }: FolderPickerProps) {
     // Only on open: later, the user navigates.
   }, []);
 
+  // A new value takes the selection of the field away, and the user can be just about to type or
+  // to paste: the text would go after the old path, not in its place.
+  useLayoutEffect(() => {
+    if (!typing.current && document.activeElement === field.current) field.current?.select();
+  }, [list]);
+
   return (
     <>
       <form
@@ -67,6 +74,7 @@ export function FolderPicker({ start, onShow }: FolderPickerProps) {
         }}
       >
         <input
+          ref={field}
           aria-label="Folder path"
           value={typed}
           onChange={(e) => {

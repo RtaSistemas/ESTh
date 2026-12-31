@@ -143,3 +143,12 @@ test("the folder chooser does not move while the first list loads, and keeps the
   await expect(page.getByLabel("Folder path")).toHaveValue("/does/not/exist");
   expect(await go.boundingBox()).toEqual(before);
 });
+
+test("a path typed just after the first list arrives replaces the path of the list", async ({ editor }) => {
+  const { page, folder } = editor;
+  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await expect(page.getByLabel("Folder path")).not.toHaveValue("");
+  await expect(page.getByLabel("Folder path")).toBeFocused();
+  await page.keyboard.insertText(folder);
+  await expect(page.getByLabel("Folder path")).toHaveValue(folder);
+});

@@ -31,6 +31,9 @@ export function png(...pixels: Rgba[]): Buffer {
   ]);
 }
 
+// Short and unequal: at the usual 1 s, the test can see the same part of an animation each time.
+const INTERVALS = Array.from({ length: 100 }, (_, i) => 50 + ((i * 37) % 100));
+
 /** The editor open in the browser. Canvas positions are fractions, as in ES-DE. */
 export class Editor {
   readonly dialogs: string[] = [];
@@ -141,7 +144,7 @@ export class Editor {
 
   /** Waits for the color: the images load after the first drawing. */
   async expectPixel(x: number, y: number, color: Rgba) {
-    await expect.poll(() => this.pixel(x, y), { message: `color at ${x} ${y}` }).toEqual(color);
+    await expect.poll(() => this.pixel(x, y), { message: `color at ${x} ${y}`, intervals: INTERVALS }).toEqual(color);
   }
 
   expectEmpty(x: number, y: number) {
