@@ -1,10 +1,15 @@
 name: Release
 
-# Starts with a tag, for example v0.2.0, or with the button in the Actions tab. It makes the
-# executables and publishes them. A version with a suffix, for example v0.2.0-beta, is a pre-release.
+# Starts when a release or a tag with the name v* is made, for example v0.2.0. It makes the executables
+# with the version of the tag, and puts them in the release. A version with a suffix, for example
+# v0.2.0-beta, is a pre-release. The button in the Actions tab uses the version of the code.
 on:
   push:
     tags: ["v*"]
+  # A release that uses a tag that exists does not push a tag. For a new tag, the two events occur:
+  # the second run waits, finds the files and stops.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -17,11 +22,13 @@ concurrency:
 jobs:
   version:
     name: Version
+    if: github.event_name != 'release' || startsWith(github.ref_name, 'v')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       commit: ${{ steps.version.outputs.commit }}
+      complete: ${{ steps.version.outputs.complete }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,18 +36,24 @@ jobs:
       - id: version
         run: |
           TAG="v$(jq -r .version frontend/package.json)"
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$TAG" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but the version of the program is $TAG. Change frontend/package.json and backend/app/main.py, or use the correct tag."
-            exit 1
-          fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; fi
+          python3 backend/set_version.py "$TAG" # stops here if the tag is not a version
           # With the button, the tag can exist already: the files must come from its code.
           COMMIT="$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}" || git rev-parse HEAD)"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          # The checksums go last: a release that has them is complete.
+          if gh release view "$TAG" --json assets --jq ".assets[].name" 2> /dev/null | grep -qx SHA256SUMS.txt; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::The release $TAG already has its files."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   build:
     name: Build (${{ matrix.file }})
     needs: version
+    if: needs.version.outputs.complete != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -63,6 +76,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22.22.2"
+      - run: python backend/set_version.py "$TAG"
+        shell: bash
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
       - run: npm ci
         working-directory: frontend
       - run: npm run build

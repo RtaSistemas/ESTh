@@ -238,14 +238,24 @@ If no port is given, `esth` uses the first free port from 8000. With a second ES
 
 ## Publish a version
 
-Change the version in `backend/app/main.py` and `frontend/package.json`, and the text in
-`docs/release-notes.md`. After the push, make a tag with the same version, for example `v0.2.0`: with
-`git push`, or on the **Releases** page of GitHub. As an alternative, open the **Actions** tab, select
-**Release**, and click **Run workflow**. This makes the tag too.
+1. Write what is new in `docs/release-notes.md`, and push it to `main`.
+2. On the **Releases** page of GitHub, make a release with a new tag, for example `v0.3.0`, and publish it.
 
-`.github/workflows/release.yml` makes the executables, tests them, adds the licenses
-(`backend/package.py`) and publishes them. It stops if the tag and the version of the program are different.
-A version with a suffix, for example `v0.2.0-beta`, becomes a pre-release.
+GitHub then does the rest. `.github/workflows/release.yml` makes the executables, tests them, adds the licenses
+(`backend/package.py`) and puts them in the release, with the video. This takes some minutes. If you do not write a
+text for the release, it gets the one of `docs/release-notes.md`.
+
+```mermaid
+flowchart LR
+    A["You publish<br/>the release v0.3.0"] --> B["GitHub makes the executables<br/>with the version 0.3.0"]
+    B --> C["It tests them"]
+    C --> D["The files go<br/>into the release"]
+```
+
+- The tag gives the version to the program (`backend/set_version.py`). You do not have to change it in the code.
+- The tag must be `v` and three numbers. With a suffix, for example `v0.3.0-beta`, it becomes a pre-release.
+- `git push` of a tag does the same, and makes the release too.
+- If you delete a release to make it again, delete its tag too. If not, the files come from the old code.
 
 ## Change the guide and the video
 

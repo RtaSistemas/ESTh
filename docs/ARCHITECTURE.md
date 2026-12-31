@@ -256,6 +256,7 @@ backend/
 │       └── property_help.py        explanation of each property
 ├── esth.py                        ESTh as one program
 ├── package.py                     puts the executable and the licenses in one download
+├── set_version.py                 gives the version of a tag to the program
 └── tests/
 frontend/
 ├── src/
