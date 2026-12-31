@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { Canvas, type Placement } from "./components/Canvas";
+import { Canvas, type CanvasHandle, type Placement } from "./components/Canvas";
 import { Inspector } from "./components/Inspector";
 import { WarningsPanel } from "./components/WarningsPanel";
 import { FolderDialog } from "./components/FolderDialog";
@@ -242,14 +242,12 @@ export default function App() {
     };
   }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, unit, isSaved]);
 
-  // The picture for the list of recent themes: after a pause, and without the marks of a selection.
+  const canvas = useRef<CanvasHandle>(null);
+  // The picture for the list of recent themes: after a pause.
   useEffect(() => {
     const folder = model.folder;
-    if (!folder || !isFull || composed?.base.folder !== folder || selected.length) return;
-    const timeout = setTimeout(() => {
-      const canvas = document.querySelector<HTMLCanvasElement>(".canvas-frame canvas");
-      if (canvas) keepPicture(folder, canvas);
-    }, 1000);
+    if (!folder || !isFull || composed?.base.folder !== folder) return;
+    const timeout = setTimeout(() => canvas.current?.withoutMarks((drawn) => keepPicture(folder, drawn)), 1000);
     return () => clearTimeout(timeout);
   });
 
@@ -1424,6 +1422,7 @@ export default function App() {
                 <p className="viewport-loading">{previewError ? "" : "Building the theme..."}</p>
               ) : (
                 <Canvas
+                  handle={canvas}
                   items={items}
                   schema={schema}
                   scene={scene}

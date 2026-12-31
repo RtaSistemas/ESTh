@@ -85,6 +85,33 @@ test("the menu has the recent themes, and Undo goes back to work that is not sav
   await expect(editor.row("rating1")).toBeVisible();
 });
 
+test("the picture follows a change with the element selected, without the marks of the selection", async ({ editor }) => {
+  const { page } = editor;
+  await open(editor, "green");
+  await editor.row("a").click();
+  const code = page.getByLabel("Code of backgroundColor");
+  await code.fill("00FF00");
+  await code.press("Tab");
+  // The points of the picture where the frame, a handle and the label of the selection are on the canvas.
+  const points = () =>
+    page.evaluate(async () => {
+      const image = new Image();
+      image.src = JSON.parse(localStorage.getItem("esth:recent:v1")!)[0].picture ?? "";
+      await image.decode().catch(() => null);
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [image.width || 1, image.height || 1];
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return [[1, 1], [1, 135], [20, 10], [240, 60]].map(([x, y]) => {
+        const [red, green, blue] = context.getImageData(x, y, 1, 1).data;
+        return red < 40 && green > 215 && blue < 40;
+      });
+    });
+  await expect.poll(points).toEqual([true, true, true, true]);
+  // The marks are still on the canvas.
+  await expect.poll(() => editor.pixel(0.001, 0.5)).not.toEqual([0, 255, 0, 255]);
+});
+
 test("a new visit continues the work that is not saved, and not the start screen", async ({ editor }) => {
   await open(editor, "first");
   await editor.addElement("rating");

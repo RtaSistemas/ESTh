@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type MutableRefObject, type Ref } from "react";
 import type Konva from "konva";
 import { Stage, Layer, Rect, Text as KonvaText, Label, Tag, Group, Shape } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
@@ -17,7 +17,16 @@ export interface Placement {
   size?: { property: string; value: [number, number] };
 }
 
+/** What is only of the editor: the frame and the handles of the selection, the labels and the grid. */
+const MARK = "mark";
+
+export interface CanvasHandle {
+  /** Gives the drawing without the marks. It is only valid during the call. */
+  withoutMarks: (use: (canvas: HTMLCanvasElement) => void) => void;
+}
+
 interface CanvasProps {
+  handle?: Ref<CanvasHandle>;
   items: Item[];
   schema: Schema;
   scene: Scene;
@@ -182,6 +191,7 @@ function relativeBoxToAbsolute(groupBox: PixelBox, rel: ResizeMember["rel"]): Pi
 }
 
 export function Canvas({
+  handle,
   items,
   schema,
   scene,
@@ -204,6 +214,18 @@ export function Canvas({
 
   const layer = useRef<Konva.Layer>(null);
   const marks = useRef<MarksHandle>(null);
+  useImperativeHandle(handle, () => ({
+    withoutMarks: (use) => {
+      const drawn = layer.current;
+      if (!drawn) return;
+      const hidden = drawn.find(`.${MARK}`);
+      hidden.forEach((node) => node.hide());
+      drawn.draw();
+      use(drawn.getNativeCanvasElement());
+      hidden.forEach((node) => node.show());
+      drawn.draw();
+    },
+  }), []);
   const nodes = useRef(new Map<string, Konva.Group>());
   // The label and the handles stay behind during a drag: they go away until its end.
   const [isMoving, setIsMoving] = useState(false);
@@ -515,6 +537,7 @@ export function Canvas({
               )}
               {(isSelected || !positioned) && (
                 <Rect
+                  name={MARK}
                   width={box.width}
                   height={box.height}
                   stroke={isSelected ? SELECTION_COLOR : "#e8e9eccc"}
@@ -528,6 +551,7 @@ export function Canvas({
         })}
         {grid !== null && (
           <Shape
+            name={MARK}
             listening={false}
             stroke="#7aa2f766"
             strokeWidth={1 / displayScale}
@@ -555,7 +579,7 @@ export function Canvas({
           const below = box.y + box.height + gap;
           const y = above >= 0 ? above : below + tagHeight <= refH ? below : box.y + gap;
           return (
-            <Label key={`label-${item.id}`} x={Math.max(0, box.x)} y={y} listening={false}>
+            <Label name={MARK} key={`label-${item.id}`} x={Math.max(0, box.x)} y={y} listening={false}>
               <Tag fill={isSelected ? SELECTION_COLOR : "#0b0c0fcc"} cornerRadius={3 / displayScale} />
               <KonvaText
                 text={positioned ? `${type}:${name}` : `${type}:${name} · no real pos`}
@@ -584,6 +608,7 @@ export function Canvas({
             };
             return (
               <Rect
+                name={MARK}
                 key={name}
                 x={point.x - handleSize / 2}
                 y={point.y - handleSize / 2}
