@@ -432,6 +432,9 @@ Some properties have a button that helps you:
 An image that is larger than its file has hard edges in ES-DE, and also in the preview. The
 Inspector then shows **Make it smooth**, which sets `interpolation` to `linear`.
 
+ES-DE does not show an image that has no `size`, `maxSize` or `cropSize`. The preview also does
+not show it, and the Inspector tells you.
+
 At the top, the Inspector has buttons to align the selected elements:
 
 | Button | Function |
@@ -926,6 +929,11 @@ text. The items are in the same positions. At most 0.5% of the pixels are differ
 at the edges of images and letters. The carousels of four themes (Linear, Modern,
 Slate and Art Book Next) also agree. The comparison does not include movement.
 
+We made the same comparison for the other elements, with 46 more screens: list, grid,
+text, image, rating, badges, date, clock, game counter and help bar. The items, the
+lines of text and the colors agree. At most 3.1% of the pixels are different, at the edges of
+letters and images. We did not compare `systemstatus` and `video`.
+
 ## Problems and solutions
 
 | Problem | Cause | Solution |
@@ -1186,6 +1194,7 @@ frontend/
 │   ├── render/carousel.ts         the place, size and order of the items of a carousel
 │   ├── render/image.ts            size, tile, color and corners of images
 │   ├── render/text.ts             lines and position of text
+│   ├── render/iconFont.ts         the star and the gamepad that ES-DE writes in a text
 │   ├── render/color.ts            colors of ES-DE
 │   ├── render/sample.ts           sample game and dates
 │   ├── render/assets.ts           loads images, fonts and animations

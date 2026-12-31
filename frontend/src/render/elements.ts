@@ -6,6 +6,7 @@ import type { ThemeElement, ViewName } from "../schema/types";
 import { carouselLayout } from "./carousel";
 import { css, parseColor } from "./color";
 import { frameAt, type Animation } from "./animation";
+import { GAMEPAD, STAR } from "./iconFont";
 import { drawImage, fitAxis, fitInside, isLarger, isOneColor, sourceSize, type ImageStyle, type Pair } from "./image";
 import {
   clockText,
@@ -18,7 +19,7 @@ import {
   systemData,
   type SampleSystem,
 } from "./sample";
-import { changeCase, drawLines, layoutText, measureWith, type TextStyle } from "./text";
+import { changeCase, drawLines, layoutText, measureWith, type Scroll, type TextStyle } from "./text";
 
 export interface SystemEntry {
   name: string;
@@ -58,6 +59,7 @@ const num = (props: Props, name: string, fallback = 0) =>
 const str = (props: Props, name: string) => (typeof props[name] === "string" ? (props[name] as string) : "");
 const pair = (props: Props, name: string): Pair | null =>
   Array.isArray(props[name]) ? (props[name] as Pair) : null;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const scaled = (value: Pair, [w, h]: Pair): Pair => [value[0] * w, value[1] * h];
 const words = (value: string) => value.split(/[\s,]+/).filter(Boolean);
 
@@ -89,7 +91,7 @@ function drawMedia(ctx: Ctx, x: number, y: number, [width, height]: Pair, label:
   }
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, width, height, Math.min(radius, width / 2, height / 2));
+  ctx.roundRect(x, y, width, height, Math.max(0, Math.min(radius, width / 2, height / 2)));
   ctx.fillStyle = "#6b7488";
   ctx.fill();
   ctx.clip();
@@ -115,7 +117,8 @@ function drawMedia(ctx: Ctx, x: number, y: number, [width, height]: Pair, label:
 export function elementSize(element: Drawable, scene: Scene): Pair {
   const props = element.properties;
   const size = pair(props, "size");
-  const pixels = size && scaled(size, scene.reference);
+  // A negative axis has no meaning in ES-DE: it counts as not defined.
+  const pixels = size && scaled([Math.max(0, size[0]), Math.max(0, size[1])], scene.reference);
   const unknown = scaled(UNKNOWN_SIZE, scene.reference);
   switch (element.type) {
     case "image":
@@ -155,7 +158,10 @@ export function elementSize(element: Drawable, scene: Scene): Pair {
     }
     case "rating": {
       const [width, height] = pixels ?? [0, 0];
-      return width && !height ? [width, width / 5] : [height * 5, height];
+      // The ratio of the theme's own image, and not always a square.
+      const image = str(props, "filledPath") ? scene.image(str(props, "filledPath")) : null;
+      const [w, h] = image ? sourceSize(image) : [1, 1];
+      return height || !width ? [height * (w / h) * 5, height] : [width, (width * h) / w / 5];
     }
     case "helpsystem":
       return helpLayout(element, scene).size;
@@ -173,7 +179,8 @@ export const isHidden = ({ properties }: Drawable) =>
 export function drawElement(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
   if (isHidden(element)) return;
   ctx.save();
-  ctx.globalAlpha *= num(element.properties, "opacity", 1);
+  // The opacity of a help bar does not include its background.
+  if (element.type !== "helpsystem") ctx.globalAlpha *= num(element.properties, "opacity", 1);
   DRAW[element.type]?.(ctx, element, size, scene);
   ctx.restore();
 }
@@ -213,6 +220,10 @@ function pictureOf(element: Drawable, scene: Scene): { image: HTMLImageElement |
   return element.type === "video" && !fallback ? { image: null, size: [400, 300] } : null;
 }
 
+/** ES-DE does not show an image without one of these, although it knows the size of the file. */
+export const hasNoSize = ({ type, properties }: Drawable) =>
+  type === "image" && !["size", "maxSize", "cropSize"].some((name) => pair(properties, name)?.some(Boolean));
+
 /** `interpolation`: without a value, only an image with an oblique rotation is smooth. */
 const isNearest = (props: Drawable["properties"]) =>
   (str(props, "interpolation") || (num(props, "rotation") % 90 ? "linear" : "nearest")) === "nearest";
@@ -242,7 +253,7 @@ const colorsOf = (props: Props): ImageStyle => ({
 function drawPicture(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
   const props = element.properties;
   const picture = pictureOf(element, scene);
-  if (!picture) return;
+  if (!picture || (hasNoSize(element) && !scene.placeholders)) return;
   const cornerRadius =
     num(props, element.type === "video" ? "imageCornerRadius" : "cornerRadius") * scene.reference[0];
   if (!picture.image) {
@@ -300,47 +311,55 @@ function contentOf(element: Drawable, scene: Scene): string {
     case "clock":
       return clockText(str(props, "format"));
     case "gamelistinfo":
-      return `${GAMES.length}  ♥ ${FAVORITES}`;
+      return `${GAMEPAD} ${GAMES.length}  ${STAR} ${FAVORITES}`;
   }
   let text = str(props, "text");
-  if (field) text = metadata(field, scene.system) || str(props, "defaultValue");
+  if (field) text = metadata(field, scene.system) || str(props, "defaultValue").replace(/^:space:$/, " ");
   else if (str(props, "systemdata")) text = systemData(str(props, "systemdata"), scene.system);
-  if (text === ":space:") return " ";
   return text || (scene.placeholders ? element.name : "");
 }
 
-function styleOf(props: Props, scene: Scene): TextStyle {
+function styleOf(props: Props, scene: Scene, spacing = 1.5): TextStyle {
   return {
     family: scene.font(str(props, "fontPath")),
     // On a vertical screen, the size comes from the width.
     size: num(props, "fontSize", 0.045) * Math.min(...scene.reference),
-    lineSpacing: num(props, "lineSpacing", 1.5),
+    lineSpacing: num(props, "lineSpacing", spacing),
     align: (str(props, "horizontalAlignment") || "left") as TextStyle["align"],
     verticalAlign: (str(props, "verticalAlignment") || "center") as TextStyle["verticalAlign"],
   };
 }
 
+/** A text moves in its box if the theme asks for it; a description does it by default. */
+function scrollOf({ type, properties: props }: Drawable): Scroll | undefined {
+  if (type !== "text") return undefined;
+  const asked = props.container as boolean | null | undefined;
+  if (!(asked ?? props.metadata === "description")) return undefined;
+  if (asked && props.containerType === "horizontal") return "horizontal";
+  // The number of games can only move to the side.
+  if (str(props, "systemdata").startsWith("gamecount")) return undefined;
+  return props.containerVerticalSnap === false ? "verticalNoSnap" : "vertical";
+}
+
 function layoutOf(element: Drawable, size: Pair, scene: Scene) {
   const props = element.properties;
-  const style = styleOf(props, scene);
+  const style = styleOf(props, scene, element.type === "clock" ? 1 : 1.5);
   const text = changeCase(contentOf(element, scene), props.letterCase);
-  // A container crops at complete lines and always starts at the top.
-  const container =
-    element.type === "text" && size[1] > 0 && props.containerType !== "horizontal" &&
-    ((props.container as boolean | null) ?? props.metadata === "description");
-  if (container) style.verticalAlign = "top";
-  return { style, layout: layoutText(text, size, style, measureWith(style), container) };
+  const box: Pair = [Math.round(size[0]), Math.round(size[1])];
+  return { text, style, layout: layoutText(text, box, style, measureWith(style), scrollOf(element)) };
 }
 
 function drawText(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
   const props = element.properties;
   const size = pair(props, "size");
-  const { style, layout } = layoutOf(element, size ? scaled(size, scene.reference) : [0, 0], scene);
+  const { text, style, layout } = layoutOf(element, size ? scaled(size, scene.reference) : [0, 0], scene);
   const [left, right] = pair(props, "backgroundMargins") ?? [0, 0];
   const [refW] = scene.reference;
+  if (!text) return; // no text, no background; but a theme can use &#160; to make a color area
   if (element.type === "clock") fillPadded(ctx, 0, width, height, props, scene);
   else {
-    fillBox(ctx, -left * refW, 0, width + (left + right) * refW, height, props.backgroundColor,
+    const [top, bottom] = layout.visible ?? [0, height];
+    fillBox(ctx, -left * refW, top, width + (left + right) * refW, bottom - top, props.backgroundColor,
       num(props, "backgroundCornerRadius") * refW);
   }
   drawLines(ctx, layout, { x: 0, y: 0, width, height }, style, css(parseColor(props.color)));
@@ -371,7 +390,7 @@ function fillBox(
     ctx.fillStyle = fill;
   } else ctx.fillStyle = css(start);
   ctx.beginPath();
-  ctx.roundRect(x, y, width, height, Math.min(radius, width / 2, height / 2));
+  ctx.roundRect(x, y, width, height, Math.max(0, Math.min(radius, width / 2, height / 2)));
   ctx.fill();
 }
 
@@ -489,7 +508,8 @@ function drawEntry(ctx: Ctx, entry: Entry, props: Props, scene: Scene, style: En
   text.align = (["left", "center", "right"] as const)[origin[0] * 2];
   text.verticalAlign = (["top", "center", "bottom"] as const)[origin[1] * 2];
   const area: Pair = isCarousel ? [width * relative, height * relative] : [width, height];
-  const layout = layoutText(changeCase(entry.name, props.letterCase), area, text, measureWith(text));
+  const scroll = props.textHorizontalScrolling === true ? "horizontal" : undefined;
+  const layout = layoutText(changeCase(entry.name, props.letterCase), area, text, measureWith(text), scroll);
   const color = (selected && props.textSelectedColor) || props.textColor;
   drawLines(ctx, layout, { x: -area[0] / 2, y: -height / 2, width: area[0], height }, text, css(parseColor(color)));
 }
@@ -529,34 +549,51 @@ function drawCarousel(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
 
 /** Rows and columns that fit, and the margin that the focused item needs to grow. */
 export function gridLayout(props: Props, [width, height]: Pair, reference: Pair) {
-  const item = scaled(pair(props, "itemSize") ?? [0.15, 0.25], reference);
-  const itemScale = num(props, "itemScale", 1.05);
+  const [sizeX, sizeY] = pair(props, "itemSize") ?? [0.15, 0.25];
+  // -1 on one axis makes a square; on both, ES-DE uses the default.
+  const side = sizeX === -1 ? clamp(sizeY, 0.05, 1) * Math.min(...reference) : clamp(sizeX, 0.05, 1) * reference[0];
+  const item: Pair =
+    sizeX === -1 && sizeY === -1 ? scaled([0.15, 0.25], reference)
+    : sizeX === -1 || sizeY === -1 ? [side, side]
+    : scaled([clamp(sizeX, 0.05, 1), clamp(sizeY, 0.05, 1)], reference);
+  const itemScale = clamp(num(props, "itemScale", 1.05), 0.5, 2);
+  const inwards = props.scaleInwards === true && itemScale > 1;
   const grow = (size: number) => Math.max(0, (size * itemScale - size) / 2);
   const normalized = pair(props, "itemSpacing");
   // Without itemSpacing, only the space for the focused item to grow. -1 on one
   // axis repeats, in pixels, the spacing of the other.
-  const spacing: Pair = normalized ? scaled(normalized, reference) : [grow(item[0]), grow(item[1])];
-  if (normalized && normalized[0] < 0) spacing[0] = Math.max(0, spacing[1]);
-  if (normalized && normalized[1] < 0) spacing[1] = Math.max(0, spacing[0]);
-  const margin: Pair = props.scaleInwards === true ? [0, 0] : [grow(item[0]), grow(item[1])];
+  const spacing: Pair = normalized
+    ? scaled([clamp(normalized[0], 0, 0.1), clamp(normalized[1], 0, 0.1)], reference)
+    : [grow(item[0]), grow(item[1])];
+  if (normalized && normalized[0] === -1) spacing[0] = spacing[1];
+  else if (normalized && normalized[1] === -1) spacing[1] = spacing[0];
+  const margin: Pair = inwards ? [0, 0] : [grow(item[0]), grow(item[1])];
   const fitting = (axis: 0 | 1, area: number) =>
     (area - 2 * margin[axis] + spacing[axis]) / (item[axis] + spacing[axis]) + 1e-6;
   // The limit only prevents the drawing of thousands of very small items.
   const limit = (value: number) => Math.min(30, Math.max(1, value));
+  const isFractional = props.fractionalRows === true;
+  const rows = limit(isFractional ? Math.ceil(fitting(1, height)) : Math.floor(fitting(1, height)));
   return {
     item,
     itemScale,
+    inwards,
     spacing,
     margin,
     columns: limit(Math.floor(fitting(0, width))),
-    rows: limit(props.fractionalRows === true ? Math.ceil(fitting(1, height)) : Math.floor(fitting(1, height))),
+    rows,
+    // Complete rows only: ES-DE cuts the rest of the area. The margin of the last row
+    // can show the start of the next one.
+    height: isFractional || height <= item[1] ? height : rows * (item[1] + spacing[1]) + margin[1] * 2 - spacing[1],
+    showsNext: !isFractional && spacing[1] < margin[1],
   };
 }
 
 function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
   const props = element.properties;
-  const { item, itemScale, spacing, margin, columns, rows } = gridLayout(props, size, scene.reference);
-  clipTo(ctx, 0, 0, size[0], size[1]);
+  const layout = gridLayout(props, size, scene.reference);
+  const { item, itemScale, inwards, spacing, margin, columns, rows } = layout;
+  clipTo(ctx, 0, 0, size[0], layout.height);
 
   const cell = (index: number) => {
     const [column, row] = [index % columns, Math.floor(index / columns)];
@@ -564,22 +601,31 @@ function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
     const scale = selected ? itemScale : 1;
     let x = margin[0] + item[0] * (column + 0.5) + spacing[0] * column;
     let y = margin[1] + item[1] * (row + 0.5) + spacing[1] * row;
-    if (props.scaleInwards === true) {
-      // The focused item is the one in the corner: it grows inward.
-      x += (item[0] * (scale - 1)) / 2;
-      y += (item[1] * (scale - 1)) / 2;
+    if (inwards && selected) {
+      // The focused item is the first one: it grows inward, away from the sides that it touches.
+      const isTall = y + (item[1] / 2) * itemScale > size[1];
+      x += item[0] * (scale - 1) * (columns === 1 ? -0.5 : 0.5);
+      y += item[1] * (scale - 1) * (isTall ? -0.5 : 0.5);
     }
+    // A background image follows the others only if there is a saturation for them.
+    const others = props.unfocusedItemSaturation;
+    const saturation = typeof others !== "number" ? 1 : selected ? num(props, "imageSaturation", 1) : others;
     const layer = (image: string, color: unknown, prefix: "background" | "selector") => {
-      const relative = num(props, `${prefix}RelativeScale`, 1) * scale;
+      const relative = clamp(num(props, `${prefix}RelativeScale`, 1), 0.2, 1) * scale;
       const [w, h] = [item[0] * relative, item[1] * relative];
       const radius = num(props, `${prefix}CornerRadius`) * scene.reference[0] * Math.max(1, itemScale) * scale;
       const picture = image ? scene.image(image) : null;
       if (picture) {
+        // ES-DE looks at the colors of the background also for the second color of the selector.
+        const end = props.backgroundColorEnd;
+        const hasEnd = !!end && end !== (props.backgroundColor || "FFFFFFFF");
         drawImage(ctx, picture, -w / 2, -h / 2, w, h, {
           color: color || undefined,
-          colorEnd: props[`${prefix}ColorEnd`],
+          colorEnd: hasEnd && color ? props[`${prefix}ColorEnd`] : undefined,
           gradientType: props[`${prefix}GradientType`],
           cornerRadius: radius,
+          saturation: prefix === "background" ? saturation : 1,
+          dimming: selected ? 1 : num(props, "unfocusedItemDimming", 1),
         });
       } else if (color) {
         fillBox(ctx, -w / 2, -h / 2, w, h, color, radius, gradientOf(props, prefix));
@@ -601,8 +647,10 @@ function drawGrid(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
     selector("top");
     ctx.restore();
   };
-  // The focused item last, on top of its neighbors.
-  for (let index = rows * columns - 1; index >= 0; index--) cell(index);
+  // The focused item last, on top of its neighbors; the others in their order.
+  const count = (rows + (layout.showsNext ? 1 : 0)) * columns;
+  for (let index = 1; index < count; index++) cell(index);
+  cell(0);
 }
 
 function drawTextlist(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
@@ -644,7 +692,7 @@ function drawTextlist(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
   const measure = measureWith(style);
   names.slice(0, rows).forEach((name, index) => {
     const favorite = !systems && index < FAVORITES;
-    const text = changeCase(favorite ? `★ ${name}` : name, props.letterCase);
+    const text = changeCase(favorite ? `${STAR}  ${name}` : name, props.letterCase);
     const textWidth = measure(text);
     let x = margin;
     if (style.align === "center") x = Math.max(margin, (width - textWidth) / 2);
@@ -664,31 +712,34 @@ function drawTextlist(ctx: Ctx, element: Drawable, [width, height]: Pair, scene:
 
 function drawRating(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
   const props = element.properties;
-  const part = (path: string, from: number, to: number, alpha: number) => {
+  const step = width / 5;
+  const part = (path: string, from: number, to: number, isFilled: boolean) => {
     const image = path ? scene.image(path) : null;
     ctx.save();
     clipTo(ctx, width * from, 0, width * (to - from), height);
     for (let star = 0; star < 5; star++) {
       if (image) {
-        drawImage(ctx, image, star * height, 0, height, height, { color: props.color, nearest: isNearest(props) });
-      } else {
-        const { rgb } = parseColor(props.color);
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = rgb;
-        starPath(ctx, (star + 0.5) * height, height / 2, height * 0.46);
-        ctx.fill();
+        drawImage(ctx, image, star * step, 0, step, height, { color: props.color, nearest: isNearest(props) });
+        continue;
       }
+      ctx.fillStyle = ctx.strokeStyle = css(parseColor(props.color));
+      ctx.lineWidth = height * 0.03;
+      ctx.lineJoin = "round";
+      starPath(ctx, (star + 0.5) * step, height * 0.53, height * 0.39);
+      if (isFilled) ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
   };
-  part(str(props, "unfilledPath"), RATING / 5, 1, 0.3);
-  part(str(props, "filledPath"), 0, RATING / 5, 1);
+  // The empty icons are also below the filled ones, unless `overlay` is off.
+  part(str(props, "unfilledPath"), props.overlay === false ? RATING / 5 : 0, 1, false);
+  part(str(props, "filledPath"), 0, RATING / 5, true);
 }
 
 function starPath(ctx: Ctx, x: number, y: number, radius: number) {
   ctx.beginPath();
   for (let point = 0; point < 10; point++) {
-    const reach = point % 2 ? radius * 0.45 : radius;
+    const reach = point % 2 ? radius * 0.55 : radius;
     const angle = (point * Math.PI) / 5 - Math.PI / 2;
     ctx.lineTo(x + reach * Math.cos(angle), y + reach * Math.sin(angle));
   }
@@ -699,55 +750,81 @@ const BADGES = ["collection", "folder", "favorite", "completed", "kidgame", "bro
 /** The badges of the sample game. */
 const ACTIVE_BADGES = ["favorite", "completed", "controller", "manual"];
 
-/** Badges to show, in the order of the theme. Without `slots`, ES-DE shows none. */
-export function badgesOf(slots: string): string[] {
-  const named = words(slots);
+/** The badges that the theme asks for, in its order. Without `slots`, ES-DE shows none. */
+export function slotsOf(slots: string): string[] {
+  const named = words(slots.toLowerCase());
   const all = named.includes("all") ? [...named, ...BADGES] : named;
-  const known = [...new Set(all)].filter((badge) => BADGES.includes(badge));
+  return [...new Set(all)].filter((badge) => BADGES.includes(badge));
+}
+
+/** Badges to show for the sample game. */
+export function badgesOf(slots: string): string[] {
+  const known = slotsOf(slots);
   const active = known.filter((badge) => ACTIVE_BADGES.includes(badge));
   return active.length ? active : known.slice(0, 1);
 }
 
-function drawBadges(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
-  const props = element.properties;
-  const [refW, refH] = scene.reference;
-  const normalized = pair(props, "itemMargin") ?? [0.01, 0.01];
+/** The place and the size of each badge (FlexboxComponent.cpp). *sources*: the images to show. */
+export function badgeLayout(props: Props, size: Pair, reference: Pair, slots: number, sources: Pair[]) {
+  const box: Pair = [clamp(size[0], reference[0] * 0.03, reference[0]), clamp(size[1], reference[1] * 0.03, reference[1])];
+  const [marginX, marginY] = pair(props, "itemMargin") ?? [0.01, 0.01];
   const margin = [
-    normalized[0] < 0 ? normalized[1] * refH : normalized[0] * refW,
-    normalized[1] < 0 ? normalized[0] * refW : normalized[1] * refH,
+    clamp(Math.round(marginX === -1 ? marginY * reference[1] : marginX * reference[0]), 0, box[0] / 2),
+    clamp(Math.round(marginY === -1 ? marginX * reference[0] : marginY * reference[1]), 0, box[1] / 2),
   ];
   const isRow = props.direction !== "column";
-  const badges = badgesOf(str(props, "slots"));
+  const align = str(props, "horizontalAlignment");
   const lines = Math.max(1, num(props, "lines", 3));
-  if (!badges.length) return;
   let perLine = Math.max(1, num(props, "itemsPerLine", 4));
-  if (perLine * lines < badges.length) perLine = badges.length;
+  // The badges that the game does not have also count.
+  if (perLine * lines < slots) perLine = slots;
   const [columns, rows] = isRow ? [perLine, lines] : [lines, perLine];
   const limit: Pair = [
-    (width + margin[0] - columns * margin[0]) / columns,
-    (height + margin[1] - rows * margin[1]) / rows,
+    (box[0] + margin[0] - columns * margin[0]) / columns,
+    (box[1] + margin[1] - rows * margin[1]) / rows,
   ];
-  const images = badges.map((badge) => (element.icons?.[badge] ? scene.image(element.icons[badge]) : null));
-  const sizes = images.map((image) => fitInside(limit, image ? sourceSize(image) : [1, 1]));
-  const cell: Pair = [Math.max(...sizes.map(([w]) => w)), Math.max(...sizes.map(([, h]) => h))];
-  // In the last line, only the remaining items are aligned.
-  badges.forEach((badge, index) => {
+  // The first badge gives the largest width of the others.
+  const first = fitInside(limit, sources[0]);
+  const sizes = sources.map((source, index) => (index ? fitInside([first[0], limit[1]], source) : first));
+  const highest = Math.max(...sizes.map(([, h]) => h));
+  const step = [Math.round(first[0]) + margin[0], highest + margin[1]];
+
+  const count = sources.length;
+  const free = (used: number) => box[0] - used * step[0] + margin[0];
+  return sizes.map(([width, height], index) => {
     const line = Math.floor(index / perLine);
     const inLine = index % perLine;
-    const [column, row] = isRow ? [inLine, line] : [line, inLine];
-    const filled = isRow ? Math.min(perLine, badges.length - line * perLine) : Math.ceil(badges.length / perLine);
-    const free = width - (filled * (cell[0] + margin[0]) - margin[0]);
-    const align = str(props, "horizontalAlignment");
-    const x = column * (cell[0] + margin[0]) + (align === "right" ? free : align === "center" ? free / 2 : 0);
-    const y = row * (cell[1] + margin[1]);
+    let x = (isRow ? inLine : line) * step[0];
+    if (isRow) {
+      // Only a line that is not complete moves to the side.
+      const missing = line === Math.floor(count / perLine) ? perLine - (count % perLine) : 0;
+      if (align === "right") x += Math.round(free(perLine)) + missing * step[0];
+      if (align === "center") x += Math.round(free(perLine) / 2) + (missing * step[0]) / 2;
+    } else {
+      if (align === "right") x = box[0] - x - Math.round(first[0]); // the first line is on the right
+      if (align === "center") x += Math.round(free(Math.ceil(count / perLine)) / 2);
+    }
+    const y = (isRow ? line : inLine) * step[1] + Math.max(0, Math.floor((Math.round(highest) - height) / 2));
+    return { x, y, size: [width, height] as Pair };
+  });
+}
+
+function drawBadges(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
+  const props = element.properties;
+  const slots = str(props, "slots");
+  const badges = badgesOf(slots);
+  if (!badges.length) return;
+  const images = badges.map((badge) => (element.icons?.[badge] ? scene.image(element.icons[badge]) : null));
+  const sources = images.map((image): Pair => (image ? sourceSize(image) : [1, 1]));
+  badgeLayout(props, size, scene.reference, slotsOf(slots).length, sources).forEach(({ x, y, size: [w, h] }, index) => {
     const image = images[index];
-    if (image) drawImage(ctx, image, x, y, ...sizes[index], {
+    if (image) drawImage(ctx, image, x, y, w, h, {
       color: props.badgeIconColor,
       colorEnd: props.badgeIconColorEnd,
       gradientType: props.badgeIconGradientType,
       nearest: isNearest(props),
     });
-    else drawMedia(ctx, x, y, sizes[index], badge, sizes[index][0] * 0.15);
+    else drawMedia(ctx, x, y, [w, h], badges[index], w * 0.15);
   });
 }
 
@@ -773,9 +850,13 @@ function helpLayout(element: Drawable, scene: Scene) {
   const props = element.properties;
   const style: TextStyle = { ...styleOf(props, scene), align: "left", verticalAlign: "center" };
   const wanted = words(str(props, "entries") || "all");
-  const measure = measureWith(style);
-  // The icons have the height of the letter "S" plus 25%.
+  // The icons have the height of the letter "S" plus 25%. The scale is that of the icons to the
+  // letters: below 1 the letters are smaller, and above 1 the icons are.
   const height = style.size * 0.72 * 1.25;
+  const relative = clamp(num(props, "entryRelativeScale", 1), 0.2, 3);
+  style.size *= Math.min(1, relative);
+  const iconHeight = height / Math.max(1, relative);
+  const measure = measureWith(style);
   const [refW] = scene.reference;
   const gap = num(props, "iconTextSpacing", 0.00416) * refW;
   const spacing = num(props, "entrySpacing", 0.00833) * refW;
@@ -784,32 +865,35 @@ function helpLayout(element: Drawable, scene: Scene) {
     .map(([entry, label]) => {
       const path = BUTTONS[entry].map((button) => element.icons?.[button]).find(Boolean);
       const image = path ? scene.image(path) : null;
-      const iconWidth = image ? fitAxis([0, height], sourceSize(image))[0] : height;
+      const iconWidth = image ? fitAxis([0, iconHeight], sourceSize(image))[0] : iconHeight;
       const text = changeCase(label, props.letterCase === "none" ? "uppercase" : props.letterCase);
       return { entry, text, image, iconWidth, textWidth: measure(text) };
     });
   const total = entries.reduce((sum, { iconWidth, textWidth }) => sum + iconWidth + gap + textWidth + spacing, 0);
-  return { style, entries, gap, spacing, size: [Math.max(1, total), height] as Pair };
+  return { style, entries, gap, spacing, iconHeight, size: [Math.max(1, total), height] as Pair };
 }
 
 function drawHelp(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: Scene) {
   const props = element.properties;
-  const { style, entries, gap, spacing } = helpLayout(element, scene);
+  const { style, entries, gap, spacing, iconHeight } = helpLayout(element, scene);
   let x = spacing * (pair(props, "origin")?.[0] ?? 0);
   if (entries.length) fillPadded(ctx, x, width - spacing, height, props, scene);
+  ctx.globalAlpha *= clamp(num(props, "opacity", 1), 0.2, 1);
+  const iconY = (height - iconHeight) / 2;
   for (const { entry, text, image, iconWidth, textWidth } of entries) {
     const textFirst = props.entryLayout === "textFirst";
     const iconX = textFirst ? x + textWidth + gap : x;
-    if (image) drawImage(ctx, image, iconX, 0, iconWidth, height, { color: props.iconColor });
-    else drawBadgeLetter(ctx, iconX, height, LETTERS[entry], css(parseColor(props.iconColor)));
+    if (image) drawImage(ctx, image, iconX, iconY, iconWidth, iconHeight, { color: props.iconColor });
+    else drawBadgeLetter(ctx, iconX, iconY, iconHeight, LETTERS[entry], css(parseColor(props.iconColor)));
     drawLines(ctx, { lines: [text], width: textWidth, height, lineHeight: height },
       { x: textFirst ? x : x + iconWidth + gap, y: 0, width: textWidth, height }, style, css(parseColor(props.textColor)));
     x += iconWidth + gap + textWidth + spacing;
   }
 }
 
-function drawBadgeLetter(ctx: Ctx, x: number, size: number, letter: string, color: string) {
+function drawBadgeLetter(ctx: Ctx, x: number, y: number, size: number, letter: string, color: string) {
   ctx.save();
+  ctx.translate(0, y);
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = size * 0.08;
   ctx.beginPath();

@@ -9,7 +9,7 @@ the file, which the serializer uses as the base to write.
 
 from .schema.es_de_elements import ELEMENTS
 from .values import InvalidValueError, format_value, limit_to_range, parse_value, range_text
-from .xml_input import XmlInputError, child_elements, decode_source, parse_root, split_names
+from .xml_input import XML_SPACE, XmlInputError, child_elements, decode_source, parse_root, split_names
 
 
 class ThemeParseError(Exception):
@@ -58,7 +58,7 @@ def parse_theme_xml(xml_bytes: bytes) -> dict:
             # Global variables of the theme (fonts, spacerImage...). Those of a
             # colorScheme come from /variables/parse and are merged in the frontend.
             model["variables"].update(
-                {child.tag: (child.text or "").strip() for child in child_elements(node)}
+                {child.tag: (child.text or "").strip(XML_SPACE) for child in child_elements(node)}
             )
         elif node.tag == "view":
             for view_name in split_names(node.get("name", "")):

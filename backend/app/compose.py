@@ -26,6 +26,7 @@ from .schema.es_de_elements import ELEMENTS, PropType
 from .systems import SYSTEMS
 from .values import InvalidValueError, limit_to_range, parse_value
 from .xml_input import (
+    XML_SPACE,
     XmlInputError,
     child_elements,
     decode_source,
@@ -627,7 +628,7 @@ def _has_start(path: str) -> bool:
 
 
 def _text(node) -> str:
-    return (node.text or "").strip()
+    return (node.text or "").strip(XML_SPACE)
 
 
 def _leading_number(text: str) -> float:

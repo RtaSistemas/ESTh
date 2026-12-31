@@ -941,16 +941,16 @@ _UNIT_OF = {name: unit for unit, names in _UNITS.items() for name in names}
 # What the preview does not draw. A test compares this list with the code of the preview.
 _NOT_DRAWN = frozenset("""
     audio containerResetDelay containerScrollGap containerScrollSpeed containerStartDelay
-    containerVerticalSnap controllerIconColor controllerIconColorEnd controllerIconGradientType
-    controllerPos controllerSize customFolderLinkIcon defaultFolderImage delay entryRelativeScale
+    controllerIconColor controllerIconColorEnd controllerIconGradientType
+    controllerPos controllerSize customFolderLinkIcon defaultFolderImage delay
     entrySpacingDimmed fadeAbovePrimary fadeInTime fadeInType fastScrolling folderLinkIconColor
     folderLinkIconColorEnd folderLinkIconGradientType folderLinkPos folderLinkSize fontSizeDimmed
     gameOverridePath hideIfZero iconColorDimmed iconTextSpacingDimmed imageCropSize imageMaxSize
     imageSize itemTransitions letterCaseAutoCollections letterCaseCustomCollections letterCaseSystemNameSuffix metadataElement mipmap onIterationsDone
-    opacityDimmed originDimmed overlay pillarboxThreshold pillarboxes posDimmed
+    opacityDimmed originDimmed pillarboxThreshold pillarboxes posDimmed
     renderDuringTransitions rowTransitions scanlines scrollFadeIn secondaryColor selectedSecondaryBackgroundColor selectedSecondaryColor stationary
     systemNameSuffix textColorDimmed textHorizontalScrollDelay textHorizontalScrollGap
-    textHorizontalScrollSpeed textHorizontalScrolling videoCornerRadius
+    textHorizontalScrollSpeed videoCornerRadius
     indicators collectionIndicators
 """.split())
 NOT_IN_PREVIEW = _NOT_DRAWN | {"video.imageCropPos", "image.scaleFactor", "video.iterationCount"}

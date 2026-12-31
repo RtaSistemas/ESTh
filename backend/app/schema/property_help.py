@@ -134,7 +134,7 @@ HELP: dict[str, str | tuple[str, str]] = {
     "systemNameSuffix": ("In a collection, writes the name of the system after the name of the game: Sonic [MD].", "the view is gamelist"),
     "text.systemNameSuffix": ("In a collection, writes the name of the system after the name of the game: Sonic [MD].", "metadata is name or description"),
     "letterCaseSystemNameSuffix": ("Capital or small letters for the name of the system after the game.", _SUFFIX),
-    "format": "How to write the date and the time. %Y is the year, %m the month, %d the day, %H the hour, %M the minute.",
+    "format": "How to write the date and the time. %Y is the year, %m the month, %d the day, %H the hour, %M the minute, %S the second. Other codes, such as the name of a month, show nothing.",
     "displayRelative": "Writes the time that passed, such as 3 days ago, and not the date.",
 
     # Carousel and grid

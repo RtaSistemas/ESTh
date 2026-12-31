@@ -89,29 +89,19 @@ export function clockText(format: string): string {
 }
 
 const two = (value: number) => String(value).padStart(2, "0");
-const name = (date: Date, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-US", options).format(date);
 
 const FIELDS: Record<string, (date: Date) => string> = {
   Y: (d) => String(d.getFullYear()),
-  y: (d) => two(d.getFullYear() % 100),
   m: (d) => two(d.getMonth() + 1),
   d: (d) => two(d.getDate()),
   H: (d) => two(d.getHours()),
-  I: (d) => two(d.getHours() % 12 || 12),
   M: (d) => two(d.getMinutes()),
   S: (d) => two(d.getSeconds()),
-  p: (d) => (d.getHours() < 12 ? "AM" : "PM"),
-  B: (d) => name(d, { month: "long" }),
-  b: (d) => name(d, { month: "short" }),
-  A: (d) => name(d, { weekday: "long" }),
-  a: (d) => name(d, { weekday: "short" }),
-  "%": () => "%",
 };
 
-/** The date codes of ES-DE; an unknown code stays as it is. */
+/** The six date codes of ES-DE (timeToString, in TimeUtil.cpp); any other code shows nothing. */
 export function strftime(format: string, date: Date): string {
-  return format.replace(/%(.)/g, (whole, code) => FIELDS[code]?.(date) ?? whole);
+  return format.replace(/%(.?)/gs, (_, code) => FIELDS[code]?.(date) ?? "");
 }
 
 /** Buttons that ES-DE shows in the help bar, by view. */

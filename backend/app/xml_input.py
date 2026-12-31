@@ -28,6 +28,11 @@ def parse_root(xml_bytes: bytes):
     return root
 
 
+# What ES-DE does not count as text. A no-break space (&#160;) is a text: themes can use it
+# to show only the background of an element.
+XML_SPACE = " \t\r\n"
+
+
 def child_elements(node) -> list:
     """Children that are elements; comments and instructions do not count."""
     return [child for child in node if isinstance(child.tag, str)]

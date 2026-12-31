@@ -2,6 +2,7 @@
 // gets null until the file loads; the arrival of a file draws everything again.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadIconFont } from "./iconFont";
 import { loadAnimation, type Animation } from "./animation";
 
 const FALLBACK_FONT = "sans-serif";
@@ -31,6 +32,7 @@ export function useAssets(
 
   useEffect(() => {
     mounted.current = true;
+    void loadIconFont().then(() => mounted.current && redraw((version) => version + 1));
     return () => void (mounted.current = false);
   }, []);
 

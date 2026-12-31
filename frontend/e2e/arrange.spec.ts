@@ -4,7 +4,7 @@ import { BLUE, expect, RED, test, type Editor } from "./editor";
 
 const theme = (...elements: string[]) => `<theme><view name="gamelist">${elements.join("")}</view></theme>`;
 const box = (name: string, color: string, values: string) =>
-  `<text name="${name}"><text> </text><backgroundColor>${color}</backgroundColor>${values}</text>`;
+  `<text name="${name}"><text>&#160;</text><backgroundColor>${color}</backgroundColor>${values}</text>`;
 const pos = (xml: string, name: string) => xml.split(`name="${name}"`)[1].match(/<pos>([^<]*)/)![1].split(" ").map(Number);
 
 const button = (editor: Editor, name: string) => editor.page.getByRole("button", { name, exact: true });
@@ -202,7 +202,7 @@ test("without screen formats, the elements that share the origin also stay", asy
   await editor.openFolder({
     "capabilities.xml": "<themeCapabilities/>",
     "theme.xml": theme(
-      `<text name="a, b"><text> </text><backgroundColor>FF0000</backgroundColor><size>0.2 0.2</size><origin>0 0</origin></text>`,
+      `<text name="a, b"><text>&#160;</text><backgroundColor>FF0000</backgroundColor><size>0.2 0.2</size><origin>0 0</origin></text>`,
       `<text name="a"><pos>0.1 0.4</pos><origin>0 0</origin></text><text name="b"><pos>0.5 0.4</pos></text>`
     ),
   });

@@ -11,7 +11,7 @@ Supports the two real formats found in ES-DE themes:
    `<theme>`.
 """
 
-from .xml_input import XmlInputError, child_elements, parse_root, split_names
+from .xml_input import XML_SPACE, XmlInputError, child_elements, parse_root, split_names
 
 
 class VariablesParseError(Exception):
@@ -19,7 +19,7 @@ class VariablesParseError(Exception):
 
 
 def _variables_from_node(variables_node) -> dict[str, str]:
-    return {child.tag: (child.text or "").strip() for child in child_elements(variables_node)}
+    return {child.tag: (child.text or "").strip(XML_SPACE) for child in child_elements(variables_node)}
 
 
 def parse_variables_xml(xml_bytes: bytes, scheme_name: str | None = None) -> dict[str, str]:

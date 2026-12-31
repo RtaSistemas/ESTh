@@ -168,15 +168,11 @@ function render(
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
-  const ctx = canvas.getContext("2d")!;
+  const isShaded = !!style.brightness || (style.saturation ?? 1) !== 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: isShaded })!;
   ctx.scale(canvas.width / width, canvas.height / height);
 
-  const filters = [
-    (style.saturation ?? 1) !== 1 && `saturate(${style.saturation})`,
-    (style.dimming ?? 1) !== 1 && `brightness(${style.dimming})`,
-    style.brightness && `brightness(${Math.max(0, 1 + style.brightness)})`,
-  ].filter(Boolean);
-  if (filters.length) ctx.filter = filters.join(" ");
+  if (!isShaded && (style.dimming ?? 1) !== 1) ctx.filter = `brightness(${style.dimming})`;
 
   ctx.save();
   if (style.cornerRadius) {
@@ -201,7 +197,8 @@ function render(
   ctx.restore();
   ctx.filter = "none";
 
-  tint(ctx, width, height, style);
+  if (isShaded) shade(ctx, style);
+  else tint(ctx, width, height, style);
   if (style.fade) {
     const mask = ctx.createLinearGradient(0, height, 0, height - style.fade);
     mask.addColorStop(0, "#000000ff");
@@ -211,6 +208,54 @@ function render(
     ctx.fillRect(0, 0, width, height);
   }
   return canvas;
+}
+
+/**
+ * Brightness and saturation, with the calculations of core.glsl: a brightness adds the same to
+ * each color, and nothing is cut before the multiplication by the color of the element.
+ */
+function shade(ctx: CanvasRenderingContext2D, style: ImageStyle) {
+  const { width, height } = ctx.canvas;
+  const image = ctx.getImageData(0, 0, width, height);
+  const { data } = image;
+  const add = 0.3 * 255 * Math.min(2, Math.max(-2, style.brightness ?? 0));
+  const saturation = Math.min(1, Math.max(0, style.saturation ?? 1));
+  const start = channels(style.color ?? "FFFFFFFF");
+  const end = style.colorEnd ? channels(style.colorEnd) : start;
+  const dimming = style.dimming ?? 1;
+  const vertical = style.gradientType === "vertical";
+  const steps = vertical ? height : width;
+  // The color of each row or column, so that a pixel only multiplies.
+  const factors = new Float32Array(steps * 4);
+  for (let step = 0; step < steps; step++) {
+    const part = (step + 0.5) / steps;
+    for (let channel = 0; channel < 4; channel++) {
+      const value = start[channel] + (end[channel] - start[channel]) * part;
+      factors[step * 4 + channel] = channel < 3 ? value * dimming : value;
+    }
+  }
+  for (let y = 0, at = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, at += 4) {
+      if (!data[at + 3]) continue;
+      const red = data[at] + add;
+      const green = data[at + 1] + add;
+      const blue = data[at + 2] + add;
+      const gray = (0.299 * red + 0.587 * green + 0.114 * blue) * (1 - saturation);
+      const step = (vertical ? y : x) * 4;
+      // The array of a canvas rounds, and cuts at 0 and 255.
+      data[at] = (gray + red * saturation) * factors[step];
+      data[at + 1] = (gray + green * saturation) * factors[step + 1];
+      data[at + 2] = (gray + blue * saturation) * factors[step + 2];
+      data[at + 3] *= factors[step + 3];
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+/** RRGGBBAA as four numbers from 0 to 1. */
+function channels(value: unknown): number[] {
+  const { rgb, alpha } = parseColor(value);
+  return [...[1, 3, 5].map((at) => parseInt(rgb.slice(at, at + 2), 16) / 255), alpha];
 }
 
 /** Multiplies each pixel by the color, without painting what is transparent. */

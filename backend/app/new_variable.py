@@ -15,7 +15,7 @@ from .schema.es_de_elements import ELEMENTS
 from .serializer import is_variable_name
 from .theme_folder import compose_model, theme_sources, written_files
 from .values import InvalidValueError, parse_value, value_problem
-from .xml_input import encode_source, parse_root, split_names, variable_containers, variable_nodes
+from .xml_input import XML_SPACE, encode_source, parse_root, split_names, variable_containers, variable_nodes
 
 _SHOWN_GAPS = 4
 
@@ -31,13 +31,13 @@ def create_variable(model: dict, options: dict[str, str], name: str, value: str,
     """
     if not is_variable_name(name):
         raise ChangeError("the name of a variable starts with a letter and has only letters without accents, numbers, _, - and dots")
-    if not value.strip():
+    if not value.strip(XML_SPACE):
         raise ChangeError("the variable needs a value")
     model = deepcopy(model)
     if name in _defined_names(model):
         raise ChangeError(f'the theme already has a variable with the name "{name}"')
     before = compose_model(model, options)
-    variable = {"name": name, "text": value.strip()}
+    variable = {"name": name, "text": value.strip(XML_SPACE)}
     if scope == "theme":
         _add(model, THEME_FILE, "", 0, variable)
     else:

@@ -104,3 +104,21 @@ test("an image larger than its file has hard edges, as in ES-DE, until the user 
   await editor.undo.click();
   await editor.expectPixel(0.45, 0.5, RED);
 });
+
+test("an image without a size does not show, as in ES-DE, and the panel tells it", async ({ editor }) => {
+  await openTheme(editor, {
+    "theme.xml": '<theme><view name="system"><image name="back"><pos>0 0</pos><size>1 1</size><path>./red.png</path></image>' +
+      '<image name="art"><pos>0 0</pos><zIndex>90</zIndex><path>./blue.png</path></image></view></theme>',
+    "red.png": png(RED),
+    "blue.png": png(BLUE),
+  });
+  await editor.showView("system");
+  await editor.expectPixel(0.002, 0.002, RED);
+  await editor.row("art").click();
+  const notice = editor.page.locator(".inspector-notice");
+  await expect(notice).toContainText("does not show an image without a size");
+  await editor.property("size").first().fill("1920");
+  await editor.property("size").last().fill("1080");
+  await expect(notice).toBeHidden();
+  await editor.expectPixel(0.7, 0.7, BLUE);
+});

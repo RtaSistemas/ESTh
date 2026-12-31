@@ -101,6 +101,7 @@ frontend/src/
 ├── render/elements.ts           desenho e tamanho de cada tipo, com as contas do C++ do ES-DE
 ├── render/carousel.ts           lugar, tamanho e ordem dos itens do carrossel, como no CarouselComponent.h
 ├── render/text.ts               linhas e posição do texto
+├── render/iconFont.ts           a estrela e o controle que o ES-DE escreve no meio do texto
 ├── render/image.ts              tamanho, tile, cor e cantos de imagem
 ├── render/color.ts              cores RRGGBBAA
 ├── render/sample.ts             jogo de exemplo
@@ -326,6 +327,13 @@ frontend/src/
   vazia ao abrir o menu (GuiMenu.cpp): por isso o rótulo é obrigatório.
 - **Em `textlist`, `lineSpacing` muda a distância entre linhas, mas não a altura
   de cada texto**, que é sempre 1,5 × a fonte.
+- **`image` sem `size`, `maxSize` nem `cropSize` não aparece no ES-DE**, e o preview também não a desenha
+  (`hasNoSize`); o painel avisa. Só o arquivo aberto sozinho mostra o contorno, para dar o que editar.
+- **`<text> </text>` é um valor vazio e derruba o tema; `&#160;` vale** e mostra só o fundo. Por isso o espaço é cortado
+  com `XML_SPACE` (xml_input.py), nunca com `strip()` puro. `:space:` só vale em `defaultValue`.
+- **Conferido na tela do ES-DE 3.5.0** (46 casos, `render/elements.ts` e `text.ts`): palavra longa quebra entre letras; `-1`
+  em `itemSize` da grade é um item quadrado; os `badges` que o jogo não tem também contam no tamanho; brilho soma e
+  saturação usa .299/.587/.114, nunca o filtro CSS; `format` só conhece Y, m, d, H, M e S. Mudou ali: compare de novo.
 - **`image` maior que o próprio arquivo fica serrilhada no ES-DE** (`interpolation` é
   `nearest` por padrão; só com rotação oblíqua é `linear`). Bastam 4% a mais. O
   preview desenha assim e o painel oferece `linear` (`hasHardEdges`). Salvar e mover

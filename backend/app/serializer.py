@@ -22,6 +22,7 @@ from .schema.es_de_elements import ELEMENTS
 from .source_patch import NAME, Child, SourcePatcher
 from .values import InvalidValueError, format_value, is_empty, limit_to_range, parse_value, value_problem
 from .xml_input import (
+    XML_SPACE,
     XmlInputError,
     child_elements,
     encode_source,
@@ -185,7 +186,7 @@ def _new_variables(root, refs: dict, added: dict[str, dict]) -> list:
             raise ThemeSerializeError(f"{name!r} is not a valid name for a variable")
         if not isinstance(text, str) or is_empty(text):
             raise ThemeSerializeError(f"the variable {name} cannot be without a value")
-        found.append((key, container, name, text.strip()))
+        found.append((key, container, name, text.strip(XML_SPACE)))
     return found
 
 
@@ -198,8 +199,8 @@ def _variable_changes(root, refs: dict, edits: dict[str, str]) -> dict[int, str]
             raise ThemeSerializeError(f"the edit of the variable {position} does not match the file")
         if is_empty(text):
             raise ThemeSerializeError(f"the variable {node.tag} cannot be without a value")
-        if text.strip() != (node.text or "").strip():
-            changes[refs[node]] = text.strip()
+        if text.strip(XML_SPACE) != (node.text or "").strip(XML_SPACE):
+            changes[refs[node]] = text.strip(XML_SPACE)
     return changes
 
 
@@ -351,7 +352,7 @@ def _verify_file(root, changes: _FileChanges, result: bytes, is_theme: bool) -> 
     def shape(node, is_root: bool = False):
         # The direct <view> blocks of theme.xml belong to the model: `_verify` checks them.
         children = [child for child in child_elements(node) if not (is_root and is_theme and child.tag == "view")]
-        return node.tag, dict(node.attrib), (node.text or "").strip(), [shape(child) for child in children]
+        return node.tag, dict(node.attrib), (node.text or "").strip(XML_SPACE), [shape(child) for child in children]
 
     try:
         found = parse_root(result)
@@ -476,7 +477,7 @@ def _content(model: dict) -> Counter:
         for element in elements:
             defaults = {p.name: format_value(p.default, p) for p in ELEMENTS[element["type"]].properties
                         if not is_empty(p.default)}
-            texts = {name: text.strip() for name, text in _property_texts(element).items()}
+            texts = {name: text.strip(XML_SPACE) for name, text in _property_texts(element).items()}
             found[view_name, element["type"], element["name"],
                   tuple(sorted({**defaults, **texts}.items()))] += 1
     return found

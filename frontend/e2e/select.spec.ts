@@ -4,7 +4,7 @@ import { BLUE, expect, RED, test, type Editor } from "./editor";
 
 const theme = (...elements: string[]) => `<theme><view name="gamelist">${elements.join("")}</view></theme>`;
 const box = (name: string, color: string, pos: string, size: string, rest = "") =>
-  `<text name="${name}"><pos>${pos}</pos><size>${size}</size><text> </text><backgroundColor>${color}</backgroundColor>${rest}</text>`;
+  `<text name="${name}"><pos>${pos}</pos><size>${size}</size><text>&#160;</text><backgroundColor>${color}</backgroundColor>${rest}</text>`;
 const pos = (xml: string, name: string) => xml.split(`name="${name}"`)[1].match(/<pos>([^<]*)/)![1].split(" ").map(Number);
 
 const chosen = (editor: Editor) => editor.page.locator('.element-row[aria-pressed="true"] .element-name').allTextContents();

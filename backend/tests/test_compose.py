@@ -451,3 +451,12 @@ def test_a_value_of_one_aspect_ratio_tells_which(theme):
     assert "aspectRatio" not in sources["color"]
     assert sources["fontSize"]["aspectRatio"] == "16:9, 16:10"
     assert sources["pos"]["aspectRatio"] == "16:9"
+
+
+def test_a_no_break_space_is_a_text_and_a_space_is_not(theme):
+    # Seen in ES-DE 3.5.0: with &#160; the background shows, and with a space it rejects the theme.
+    result = theme({"theme.xml": gamelist(text("a", text="&#160;"))})
+    assert find(result, "a")["properties"]["text"] == "\u00a0"
+    assert not any("has no value" in warning for warning in result["warnings"])
+
+    assert any("has no value" in warning for warning in theme({"theme.xml": gamelist(text("a", text=" "))})["warnings"])

@@ -13,7 +13,7 @@ import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoin
 import { isNewVisit, loadPersistedProject, savePersistedProject, type Panel, type PersistedProject } from "./persistence";
 import { forgetPictures, forgetTheme, keepPicture, loadRecent, nameOf, rememberTheme, whenOf } from "./recent";
 import { useAssets } from "./render/assets";
-import { elementSize, hasHardEdges, isHidden, type Scene } from "./render/elements";
+import { elementSize, hasHardEdges, hasNoSize, isHidden, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
 import { PreviewOptionsBar } from "./components/PreviewOptionsBar";
 import { ContextMenu } from "./components/ContextMenu";
@@ -1633,7 +1633,12 @@ export default function App() {
                 </>
               }
               notice={
-                selectedItem && hasHardEdges(selectedItem.element, scene) ? (
+                selectedItem && hasNoSize(selectedItem.element) ? (
+                  <p className="inspector-notice">
+                    ES-DE does not show an image without a size. Set <code>size</code>, <code>maxSize</code> or{" "}
+                    <code>cropSize</code>.
+                  </p>
+                ) : selectedItem && hasHardEdges(selectedItem.element, scene) ? (
                   <p className="inspector-notice">
                     The image is larger than its file, and ES-DE shows it with hard edges.
                     {!(isFull && lockReason(selectedItem, "interpolation")) && (

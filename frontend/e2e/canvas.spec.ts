@@ -169,8 +169,8 @@ test("the color of a variable applies only to the preview", async ({ editor }) =
 
 test("To front puts an element over the others, and one Undo takes it back", async ({ editor }) => {
   await editor.importTheme(
-    '<theme><view name="gamelist"><text name="over"><pos>0 0</pos><size>1 1</size><text> </text><backgroundColor>FF0000</backgroundColor><zIndex>70</zIndex></text>' +
-      '<text name="under"><pos>0 0</pos><size>1 1</size><text> </text><backgroundColor>0000FF</backgroundColor></text></view></theme>'
+    '<theme><view name="gamelist"><text name="over"><pos>0 0</pos><size>1 1</size><text>&#160;</text><backgroundColor>FF0000</backgroundColor><zIndex>70</zIndex></text>' +
+      '<text name="under"><pos>0 0</pos><size>1 1</size><text>&#160;</text><backgroundColor>0000FF</backgroundColor></text></view></theme>'
   );
   await editor.expectPixel(0.5, 0.5, RED);
   await editor.row("under").click();

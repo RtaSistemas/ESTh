@@ -10,6 +10,7 @@ import math
 import re
 
 from .schema.es_de_elements import PropertyDef, PropType
+from .xml_input import XML_SPACE
 
 _COLOR = re.compile(r"[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?")
 
@@ -33,7 +34,7 @@ def parse_value(raw_text: str, prop_def: PropertyDef):
     Value of the property, or InvalidValueError with the cause. The range is not
     checked here: see `limit_to_range`.
     """
-    text = raw_text.strip()
+    text = raw_text.strip(XML_SPACE)
     if "${" in text:        # resolved only for display
         return text
     if prop_def.type == PropType.NORMALIZED_PAIR:
@@ -85,7 +86,7 @@ def range_text(prop_def: PropertyDef) -> str:
 
 def is_empty(value) -> bool:
     """No value. ES-DE rejects the theme if the property exists and is empty."""
-    return value is None or (isinstance(value, str) and not value.strip())
+    return value is None or (isinstance(value, str) and not value.strip(XML_SPACE))
 
 
 def is_reference(value) -> bool:
@@ -121,12 +122,12 @@ def value_problem(value, prop_def: PropertyDef) -> str | None:
         return None
     if not isinstance(value, str):
         return f"{value!r} is not a text"
-    return _text_problem(value.strip(), prop_def)
+    return _text_problem(value.strip(XML_SPACE), prop_def)
 
 
 def format_value(value, prop_def: PropertyDef) -> str:
     if is_reference(value):
-        return value.strip()
+        return value.strip(XML_SPACE)
     if prop_def.type == PropType.NORMALIZED_PAIR:
         # "+ 0.0" prevents "-0.00000"
         return " ".join(f"{round(v, 5) + 0.0:.5f}" for v in value)
