@@ -9,12 +9,17 @@ Extract the file and start `esth`. The editor opens in your browser. You do not 
 
 **New in this version**
 
-- Add images for many systems at one time, and see which systems have none.
-- Select the file of a `path` from a list. You do not write it.
-- Animations: GIF and Lottie, with **Play** in the preview.
-- Transitions between the screens.
-- **To front** and **To back**, and more properties for `video`.
-- The preview shows the hard edges of an image that is too large, and can make it smooth.
+- A start screen with your recent themes: one click opens them. The **File** menu is now the **Theme** menu.
+- Align elements with each other or with the screen, and make the spaces between them equal.
+- Guides when you drag, a menu for the right button, and an area to select many elements. You can lock and hide elements.
+- Duplicate, copy and paste, also from one screen to the other.
+- A new panel: the usual properties first, sizes in pixels or percent, and a **?** that explains each property.
+- One change for many elements at the same time.
+- A color has a code that you can type, and an opacity. The nine points of `origin` do not move the element.
+- About 100 more properties of ES-DE.
+- The list of the keys: push **?**.
+
+Themes from version 0.1 open without changes.
 
 **Guide and video**
 

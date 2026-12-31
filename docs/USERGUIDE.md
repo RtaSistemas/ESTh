@@ -15,11 +15,12 @@ each step. It makes the same theme as this guide.
 - [5. Add your images](#5-add-your-images)
 - [6. Move and resize](#6-move-and-resize)
 - [7. Edit the screen of the games](#7-edit-the-screen-of-the-games)
-- [8. Add, rename and remove elements](#8-add-rename-and-remove-elements)
+- [8. Add, align and remove elements](#8-add-align-and-remove-elements)
 - [9. Add an animation](#9-add-an-animation)
 - [10. Select the transitions](#10-select-the-transitions)
 - [11. Save](#11-save)
 - [12. See the theme in ES-DE](#12-see-the-theme-in-es-de)
+- [13. Open the theme again](#13-open-the-theme-again)
 - [Edit a theme of another person](#edit-a-theme-of-another-person)
 - [If there is a problem](#if-there-is-a-problem)
 
@@ -51,14 +52,21 @@ To stop it, close the dark window.
 
 ## 2. The window
 
+When you start ESTh, it asks what you want to do:
+
+![The start screen](images/start.png)
+
+When a theme is open, the window has these parts:
+
 ![The ESTh window with a theme open](images/editor.png)
 
 | Area | What it does |
 |---|---|
-| Top | Make or open a theme, undo, redo and save. |
+| Top | The **Theme** menu, undo, redo, and **Save**. The keyboard button shows all the keys. |
 | Left | The elements of the screen. The ones at the top of the list are in front. |
 | Center | The preview. Click an element to select it. |
 | Above the preview | The two screens, and the system that the preview shows. |
+| Below the preview | The grid, the guides and the zoom. |
 | Right | The properties of the selected element, and the variables. |
 
 ES-DE has two screens. In ESTh, their names are:
@@ -70,7 +78,7 @@ The preview shows sample games. ESTh does not read your games.
 
 ## 3. Make a theme
 
-1. Click **New theme**.
+1. On the start screen, click **New theme**. If a theme is open, it is in the **Theme** menu.
 2. Write a name, for example `buttons`.
 3. Select how the theme shows the games: **List**, **Carousel** or **Grid**.
 4. Examine the folder. If ESTh finds the themes folder of ES-DE, it is already selected.
@@ -116,11 +124,15 @@ without a logo shows its name as text.
 2. In the list on the left, select `background`.
 3. On the right, click the folder button of `path`. Select `images/art/${system.theme}.jpg` and click **Use**.
    ES-DE replaces `${system.theme}` with the name of each system.
+
+   ![The window to select a path](images/path.png)
+
 4. The image is dark because `background` has a dark color, and ES-DE mixes the two. Click
    the **?** near `color`, then **Remove the value**.
-5. Use the **System** list above the preview to see other systems.
 
-![The window to select a path](images/path.png)
+   ![The explanation of a property](images/help.png)
+
+5. Use the **System** list above the preview to see other systems.
 
 ![The screen of the systems with a background image](images/system.png)
 
@@ -133,15 +145,26 @@ Use images that you made or that you have permission to use, mainly if you will 
 
 | To do this | Do this |
 |---|---|
-| Move | Drag the element. |
-| Move a small distance | Push an arrow key. With `Shift`, the distance is larger. |
-| Resize | Drag a white square at a corner. |
+| Move | Drag the element. With `Shift`, it moves in one direction only. |
+| Move 1 pixel | Push an arrow key. With `Shift`, 10 pixels. |
+| Resize | Drag a white square. With `Shift`, the shape stays the same. |
+| Put it at a side or in the center of the screen | Use the buttons of **Align to the screen**, on the right. |
 | Set an exact position | Write the numbers in `pos` and `size`, on the right. |
+
+When you drag, lines show that the element is in line with a different one or with the screen. Hold `Alt` to move
+it without them.
 
 The numbers are pixels of a screen of 1920 × 1080. Click **%** to see parts of the screen: `50 50` is the center, on all screens.
 
 If an element does not appear, it can be behind a different one. Select it in the list on the left and click
-**To front**, near `zIndex`. **To back** puts it behind the others.
+**To front**, the first arrow near `zIndex`. **To back**, the last one, puts it behind the others. You can also
+click an element with the right button: a menu shows all that is under the mouse.
+
+A **padlock** in the list shows a locked element: the mouse does not move it. `background` starts locked. You can change its
+properties on the right. The **eye** hides an element, but only in the editor.
+
+The right side shows the usual properties first. The others are in **More properties**. Click the **?** of a
+property to read what it does.
 
 An image that is larger than its file has hard edges in ES-DE. The preview shows them too. Click
 **Make it smooth** on the right, or use a larger file.
@@ -166,13 +189,20 @@ Here, click **Change only here**.
 The gray box is the place of the image of the game. ES-DE shows your images there. To show a different image, for
 example the front of the box, select the element and click the button of `imageType`.
 
-## 8. Add, rename and remove elements
+## 8. Add, align and remove elements
 
 - **Add:** click **+** above the list and select a type. Then set its properties on the right.
   A new `text` gets the color of another text on the screen.
+- **Align:** hold `Shift` and click two or more elements. Then click a button on the right, for example **Top**.
+  **Selection** aligns them with each other, and **Screen** with the screen. With three or more, **Across** and **Down**
+  make the spaces between them equal.
+- **Change many at one time:** with many elements selected, a change on the right applies to all of them.
+- **Make a copy:** push `Ctrl+D`. `Ctrl+C` and `Ctrl+V` also copy from one screen to the other.
 - **Rename:** select the element and push `F2`. The name is only for you. The two screens can use the same name.
 - **Remove:** select the element and push `Delete`.
 - **A mistake:** push `Ctrl+Z`. ESTh keeps many steps.
+
+![Two texts in line](images/align.png)
 
 ![The types of elements](images/add.png)
 
@@ -235,6 +265,19 @@ files to the folder `.esth-backup`, in the folder of the theme.
 The preview is near the real result, but not equal. Look at the theme in ES-DE before you
 publish it. If the clock does not appear, activate it in the menu of ES-DE.
 
+## 13. Open the theme again
+
+ESTh shows your last themes on the start screen. Click one to open it.
+
+![The start screen with a recent theme](images/recent.png)
+
+If your last work is not saved, ESTh opens it, and not the start screen. Thus you can continue. To change from one
+theme to another, use **Recent themes** in the **Theme** menu.
+
+Push `?` to see all that the keyboard and the mouse can do:
+
+![The list of the keys](images/keys.png)
+
 ## Edit a theme of another person
 
 1. Make a copy of the folder of the theme.
@@ -251,6 +294,7 @@ Read [Edit a theme that exists](../README.md#edit-a-theme-that-exists) for the d
 | Problem | Solution |
 |---|---|
 | The browser does not open. | Read the address in the dark window, for example `http://localhost:8000`, and open it. |
+| A theme in the list has the message "The folder is not there." | You moved the folder or changed its name. Open it with **Open theme folder**. |
 | "The backend does not respond." | The dark window is closed. Start ESTh again. |
 | An image does not appear. | Examine the name of the file. On Linux, `SNES.png` and `snes.png` are different. |
 | "ES-DE looks for .jpg files here." | The image has a different format. Convert it, or select a different place in **Copy to**. |

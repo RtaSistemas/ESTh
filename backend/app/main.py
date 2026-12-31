@@ -51,7 +51,7 @@ from .variables import VariablesParseError, parse_variables_xml
 
 DEV_SERVER = "http://localhost:5173"
 
-app = FastAPI(title="ES-DE Theme Editor API", version="0.1.1")
+app = FastAPI(title="ES-DE Theme Editor API", version="0.2.0")
 
 
 # Registered before CORS, to be inside it: the default error handling
