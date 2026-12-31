@@ -1,5 +1,3 @@
-**This is a test version.** Keep a copy of your themes.
-
 ESTh is a visual editor for ES-DE themes. You move the parts of the screen with the mouse, and ESTh writes the XML files.
 
 | Computer | File |
@@ -7,7 +5,7 @@ ESTh is a visual editor for ES-DE themes. You move the parts of the screen with 
 | Windows 10 or 11 | `ESTh-windows-x64.zip` |
 | Linux | `ESTh-linux-x64.tar.gz` |
 
-Extract the file and start `esth`. The editor opens in your browser. You do not need Python or Node.js.
+Extract the file and start `esth`. The editor opens in your browser. You do not need Python or Node.js. Keep a copy of your themes.
 
 **New in this version**
 

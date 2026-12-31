@@ -1148,11 +1148,13 @@ If no port is given, `esth` uses the first free port from 8000. With a second ES
 ### Publish a version
 
 Change the version in `backend/app/main.py` and `frontend/package.json`, and the text in
-`docs/release-notes.md`. After the push, open the **Actions** tab on GitHub, select **Release**,
-and click **Run workflow**.
+`docs/release-notes.md`. After the push, make a tag with the same version, for example `v0.2.0`: with
+`git push`, or on the **Releases** page of GitHub. As an alternative, open the **Actions** tab, select
+**Release**, and click **Run workflow**. This makes the tag too.
 
-`.github/workflows/release.yml` makes the tag and the executables, tests them, adds the licenses
-(`backend/package.py`) and publishes them as a test version.
+`.github/workflows/release.yml` makes the executables, tests them, adds the licenses
+(`backend/package.py`) and publishes them. It stops if the tag and the version of the program are different.
+A version with a suffix, for example `v0.2.0-beta`, becomes a pre-release.
 
 `CLAUDE.md` contains the code rules and the commit message format, in
 Portuguese.

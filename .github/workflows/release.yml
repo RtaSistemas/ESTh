@@ -1,15 +1,46 @@
 name: Release
 
-# Started by a person, in the Actions tab: makes the executables and publishes them as a
-# test version. The tag comes from the version in frontend/package.json.
-on: workflow_dispatch
+# Starts with a tag, for example v0.2.0, or with the button in the Actions tab. It makes the
+# executables and publishes them. A version with a suffix, for example v0.2.0-beta, is a pre-release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Two runs do not publish at the same time.
+concurrency:
+  group: release
+
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: version
+        run: |
+          TAG="v$(jq -r .version frontend/package.json)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$TAG" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the version of the program is $TAG. Change frontend/package.json and backend/app/main.py, or use the correct tag."
+            exit 1
+          fi
+          # With the button, the tag can exist already: the files must come from its code.
+          COMMIT="$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}" || git rev-parse HEAD)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.file }})
+    needs: version
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -24,6 +55,8 @@ jobs:
             file: ESTh-windows-x64.zip
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.commit }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -50,7 +83,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -64,7 +97,10 @@ jobs:
       - run: sha256sum ESTh-* > SHA256SUMS.txt
         working-directory: files
       - run: |
-          TAG="v$(jq -r .version frontend/package.json)"
+          case "$TAG" in
+            *-*) KIND=(--prerelease) ;;
+            *) KIND=(--prerelease=false --latest) ;;
+          esac
           # The page can exist already, made by hand: then add what it does not have.
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" files/* docs/tutorial.mp4
@@ -72,8 +108,12 @@ jobs:
             if ! gh release view "$TAG" --json body --jq .body | grep -v "Full Changelog" | grep -q "[^[:space:]]"; then
               gh release edit "$TAG" --notes-file docs/release-notes.md
             fi
+            # After the files: a page without files is never the latest version.
+            gh release edit "$TAG" "${KIND[@]}"
           else
-            gh release create "$TAG" files/* docs/tutorial.mp4 --target "$GITHUB_SHA" --prerelease --title "ESTh $TAG" --notes-file docs/release-notes.md
+            gh release create "$TAG" files/* docs/tutorial.mp4 --target "$COMMIT" "${KIND[@]}" --title "ESTh $TAG" --notes-file docs/release-notes.md
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          COMMIT: ${{ needs.version.outputs.commit }}
