@@ -9,12 +9,13 @@ Extract the file and start `esth`. The editor opens in your browser. You do not 
 
 **New in this version**
 
-This version has no new functions. It makes the preview agree with ES-DE 3.5.0 in more places:
+The program is the same as in 0.2.1. The documents and the video are new:
 
-- The preview of lists, grids, texts, images, ratings, badges, dates, the clock, the game counter and the help bar. We compared them with the screen of ES-DE.
-- A grid with `-1` in `itemSize` does not stop the preview.
-- ES-DE does not show an image without a size. The preview does the same, and the panel tells you.
-- A text with only `&#160;` shows its background, and does not give an incorrect warning.
+- The video has a voice in English and subtitles. It ends with the theme in the real ES-DE.
+- The user guide shows each step with pictures.
+- A new reference explains each function, element and limit.
+
+Version 0.2.1 made the preview agree with ES-DE 3.5.0 in more places.
 
 Themes from versions 0.1 and 0.2 open without changes.
 
