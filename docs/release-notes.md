@@ -9,19 +9,14 @@ Extract the file and start `esth`. The editor opens in your browser. You do not 
 
 **New in this version**
 
-- A start screen with your recent themes: one click opens them. The **File** menu is now the **Theme** menu.
-- Align elements with each other or with the screen, and make the spaces between them equal.
-- Guides when you drag, a menu for the right button, and an area to select many elements. You can lock and hide elements.
-- Duplicate, copy and paste, also from one screen to the other.
-- A new panel: the usual properties first, sizes in pixels or percent, and a **?** that explains each property.
-- One change for many elements at the same time.
-- A color has a code that you can type, and an opacity. The nine points of `origin` do not move the element.
-- The preview of the carousel now agrees with ES-DE: space, scale, order, rotation, reflections and alignment.
-- The panel tells you when ES-DE does not use a value, and what it needs.
-- About 100 more properties of ES-DE.
-- The list of the keys: push **?**.
+This version has no new functions. It makes the preview agree with ES-DE 3.5.0 in more places:
 
-Themes from version 0.1 open without changes.
+- The preview of lists, grids, texts, images, ratings, badges, dates, the clock, the game counter and the help bar. We compared them with the screen of ES-DE.
+- A grid with `-1` in `itemSize` does not stop the preview.
+- ES-DE does not show an image without a size. The preview does the same, and the panel tells you.
+- A text with only `&#160;` shows its background, and does not give an incorrect warning.
+
+Themes from versions 0.1 and 0.2 open without changes.
 
 **Guide and video**
 
