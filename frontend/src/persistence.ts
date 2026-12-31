@@ -57,7 +57,7 @@ export function loadPersistedProject(): PersistedProject | null {
   } catch {
     // Damaged JSON, localStorage not available (private mode in some browsers),
     // etc. The restore is best effort and must never stop the editor: it starts
-    // with the normal starting model.
+    // with the start screen.
     return null;
   }
 }
@@ -72,6 +72,12 @@ export function savePersistedProject(project: PersistedProject): boolean {
     clearPersistedProject();
     return false;
   }
+}
+
+/** A new visit, and not a reload of the page or the button to go back. */
+export function isNewVisit(): boolean {
+  const [visit] = performance.getEntriesByType?.("navigation") ?? [];
+  return !visit || (visit as PerformanceNavigationTiming).type === "navigate";
 }
 
 export function clearPersistedProject(): void {

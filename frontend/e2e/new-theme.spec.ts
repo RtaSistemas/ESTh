@@ -17,7 +17,7 @@ async function create(editor: Editor, name: string, layout: string) {
   await dialog.getByRole("button", { name: "Create theme" }).click();
   return dialog;
 }
-const topButton = (editor: Editor) => editor.page.locator(".topbar > .toolbar-group > button", { hasText: "New theme" });
+const startButton = (editor: Editor) => editor.page.getByRole("main").getByRole("button", { name: "New theme" });
 
 test("the tutorial of the README operates as it is written", async ({ editor }) => {
   const { page } = editor;
@@ -26,7 +26,7 @@ test("the tutorial of the README operates as it is written", async ({ editor }) 
   const [text] = [...tutorial.matchAll(/```xml\n([\s\S]*?)```/g)].map((m) => m[1]);
   const status = page.locator(".folder-status");
 
-  await topButton(editor).click(); // step 1
+  await startButton(editor).click(); // step 1
   await create(editor, "my-theme", "List");
   await expect(status).toContainText("Saved");
   const theme = join(editor.folder, "my-theme");
@@ -66,9 +66,11 @@ test("the tutorial of the README operates as it is written", async ({ editor }) 
 
 test("a new theme does not replace a folder, and Undo gives back the previous work", async ({ editor }) => {
   const { page } = editor;
+  await editor.importTheme("<theme><view name=\"gamelist\"/></theme>");
   await editor.addElement("rating");
   mkdirSync(join(editor.folder, "mine"));
-  await topButton(editor).click();
+  await editor.openMenu();
+  await page.getByRole("button", { name: "New theme" }).click();
   const dialog = await create(editor, "mine", "Grid");
   await expect(dialog.getByRole("alert")).toContainText("already exists");
   await dialog.getByLabel("Name").fill("other");
@@ -92,7 +94,7 @@ test("a new theme does not replace a folder, and Undo gives back the previous wo
 
 test("a list shows only with two choices, and no function goes away", async ({ editor }) => {
   const { page } = editor;
-  await topButton(editor).click();
+  await startButton(editor).click();
   await create(editor, "simple", "Carousel");
   await expect(page.getByLabel("System", { exact: true })).toBeVisible();
   for (const name of ["Variant", "Colors", "Font", "Screen"]) await expect(page.getByLabel(name, { exact: true })).toHaveCount(0);
@@ -122,7 +124,7 @@ test("a list shows only with two choices, and no function goes away", async ({ e
 
 test("with one place in the theme, Move or copy has it selected", async ({ editor }) => {
   const { page } = editor;
-  await topButton(editor).click();
+  await startButton(editor).click();
   await create(editor, "one", "List");
   await editor.row("clock").click();
   await page.getByRole("button", { name: /Move or copy/ }).click();
@@ -132,7 +134,7 @@ test("with one place in the theme, Move or copy has it selected", async ({ edito
 
 test("Remove the value takes the property out of the file, also when it is a variable", async ({ editor }) => {
   const { page } = editor;
-  await topButton(editor).click();
+  await startButton(editor).click();
   await create(editor, "less", "List");
   // In ES-DE, size has priority over maxSize: a new image can use maxSize only without size.
   await editor.addElement("image");
@@ -158,7 +160,7 @@ test("Remove the value takes the property out of the file, also when it is a var
 
 test("an element can have the name of one in the other view, and Rename changes only its own view", async ({ editor }) => {
   const { page } = editor;
-  await topButton(editor).click();
+  await startButton(editor).click();
   await create(editor, "names", "List");
   const rename = async (from: string, to: string) => {
     await editor.row(from).click();

@@ -57,7 +57,7 @@ test("shows, plays and edits the animations of a theme, and asks no site for a f
     animation("plain", "<path>./fx/square.json</path><stationary>always</stationary>"),
   ].join("")}</view></theme>`;
   writeFileSync(join(folder, "theme.xml"), theme);
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   await page.getByLabel("Folder path").fill(folder);
   await page.getByRole("button", { name: "Go", exact: true }).click();
   await page.getByRole("button", { name: "Open this theme" }).click();
@@ -99,7 +99,7 @@ test("a new animation, with a file chosen from the theme", async ({ editor }) =>
   const { page, folder } = editor;
   writeFileSync(join(folder, "blink.gif"), gif(0, 1));
   writeFileSync(join(folder, "theme.xml"), '<theme><view name="system"/></theme>');
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   await page.getByLabel("Folder path").fill(folder);
   await page.getByRole("button", { name: "Go", exact: true }).click();
   await page.getByRole("button", { name: "Open this theme" }).click();

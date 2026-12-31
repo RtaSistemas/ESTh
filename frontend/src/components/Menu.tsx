@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
-/** A button that opens a list of actions; closes after one, with Esc or with a click outside. */
+/** A button that opens a list of actions; closes after one, with Esc or with a click outside. A `<details>` in it is a second list. */
 export function Menu({ label, children }: { label: string; children: ReactNode }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -18,7 +18,12 @@ export function Menu({ label, children }: { label: string; children: ReactNode }
   }, []);
 
   return (
-    <details ref={menu} className="menu">
+    <details
+      ref={menu}
+      className="menu"
+      // The next time, the second list is closed.
+      onToggle={(e) => e.target === menu.current && menu.current.querySelector("details")?.removeAttribute("open")}
+    >
       <summary className="btn">
         {label}
         <Icon name="chevron" size={14} />

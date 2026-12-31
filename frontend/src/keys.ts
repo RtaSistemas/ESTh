@@ -2,6 +2,9 @@
 
 const FIELD = "input:not([type=checkbox], [type=color], [type=file]), select, textarea";
 
+/** The key that the shortcuts use on this computer. */
+export const MAIN_KEY = /mac/i.test(navigator.platform) ? "Cmd" : "Ctrl";
+
 /** The key belongs to a text, number or list field. */
 export const isTyping = ({ target }: Event) => target instanceof Element && target.matches(FIELD);
 

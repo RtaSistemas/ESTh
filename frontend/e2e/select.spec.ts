@@ -131,6 +131,7 @@ test("a group moves live, and a locked member stays", async ({ editor }) => {
 });
 
 test("the panels close, and the canvas gets their space", async ({ editor }) => {
+  await editor.importTheme(theme(BACK, A));
   const width = async () => (await editor.canvas.boundingBox())!.width;
   const before = await width();
   await editor.page.keyboard.press("Control+\\");

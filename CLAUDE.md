@@ -109,7 +109,10 @@ frontend/src/
 ├── components/ElementList.tsx  lista de elementos, da frente para o fundo
 ├── components/Viewport.tsx     zoom, rolagem e barra da grade
 ├── components/DraftInput.tsx   campo que guarda o texto incompleto
-├── components/Menu.tsx         menu File
+├── components/Menu.tsx         menu Theme
+├── components/StartScreen.tsx  tela inicial, com os temas recentes
+├── components/ShortcutsDialog.tsx  lista de atalhos do teclado e do mouse
+├── recent.ts                    temas recentes: pasta, hora e miniatura, só neste navegador
 ├── components/Icon.tsx         ícones SVG (nunca emoji ou letra no lugar de ícone)
 ├── components/AddDialog.tsx    tipo e destino de um elemento novo
 ├── components/DestinationList.tsx  lista de lugares do tema
@@ -169,7 +172,10 @@ frontend/src/
   arte de terceiros, em pasta que não existia (`create_theme`). Não acrescente
   variantes nem repetições a ele (`tests/test_new_theme.py`).
 - **Tela simples não tira função**: seletor com uma só escolha some, e volta com a
-  segunda. O comando que cria a segunda fica sempre à vista no menu File.
+  segunda. O comando que cria a segunda fica sempre à vista no menu Theme.
+- **Sem tema aberto, o modelo é `NO_THEME`** (App.tsx) e a tela é a inicial: nunca gravá-lo no navegador (apagaria
+  o trabalho de outra aba) nem deixá-lo no histórico. Uma visita nova só mostra a tela inicial se tudo está salvo na
+  pasta; trabalho não salvo sempre volta. Atalho novo entra também em `ShortcutsDialog.tsx`.
 - **O editor é para qualquer tema.** Nada no código pode depender do nome de um
   arquivo, variante ou elemento de um tema. Confira mudanças em mais de um tema.
 - **Regra de desenho ou de composição vem do C++ do ES-DE**, não de memória nem

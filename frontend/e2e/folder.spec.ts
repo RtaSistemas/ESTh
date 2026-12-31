@@ -22,7 +22,7 @@ const save = (editor: Editor) => editor.page.getByRole("button", { name: "Save",
 
 async function openFolder(editor: Editor, name: string) {
   const { page } = editor;
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   await page.getByLabel("Folder path").fill(editor.folder);
   await page.getByRole("button", { name: "Go", exact: true }).click();
   await page.getByRole("button", { name: `${name} theme` }).click();
@@ -31,7 +31,7 @@ async function openFolder(editor: Editor, name: string) {
 }
 
 test("opens the folder with the images, saves and keeps the original", async ({ editor }) => {
-  await expect(save(editor)).toBeDisabled();
+  await expect(save(editor)).toHaveCount(0);
   const folder = createTheme(editor, "theme-a");
   await openFolder(editor, "theme-a");
   await editor.expectPixel(0.4, 0.4, RED);
@@ -113,7 +113,7 @@ test("a theme imported as a file is not written to the folder opened before", as
 
 test("a wrong path shows the cause in the folder chooser", async ({ editor }) => {
   const { page } = editor;
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   await expect(page.getByRole("list", { name: "Folders" })).toBeVisible();
   await page.getByLabel("Folder path").fill("/does/not/exist");
   await page.getByRole("button", { name: "Go", exact: true }).click();
@@ -130,7 +130,7 @@ test("the folder chooser does not move while the first list loads, and keeps the
     await late;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   const go = page.getByRole("button", { name: "Go", exact: true });
   const before = await go.boundingBox();
   await page.getByLabel("Folder path").fill("/does/not/exist");
@@ -146,7 +146,7 @@ test("the folder chooser does not move while the first list loads, and keeps the
 
 test("a path typed just after the first list arrives replaces the path of the list", async ({ editor }) => {
   const { page, folder } = editor;
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   await expect(page.getByLabel("Folder path")).not.toHaveValue("");
   await expect(page.getByLabel("Folder path")).toBeFocused();
   await page.keyboard.insertText(folder);

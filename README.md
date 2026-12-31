@@ -135,7 +135,7 @@ npm run dev
 
 ### Step 4: Open the editor
 
-Open <http://localhost:5173>. The editor shows a small example theme.
+Open <http://localhost:5173>. The [start screen](#start-screen) shows.
 
 Use this address exactly. The frontend looks for the backend only at
 `http://localhost:8000`, and the backend refuses requests from other sites.
@@ -163,7 +163,7 @@ this program uses the same Python environment.
 
 This procedure makes a theme from the start. You do not need images or fonts.
 
-**1. Make the theme.** At the top, click **New theme**. Write the name
+**1. Make the theme.** On the start screen, click **New theme**. Write the name
 `my-theme` and select **List**. The window shows the themes folder of ES-DE, if ESTh finds
 it. If not, go to the folder that you want. Click **Create theme**. ESTh makes this folder:
 
@@ -218,6 +218,21 @@ again. In its main menu, open **UI settings** and select the theme.
 
 ## The screen
 
+### Start screen
+
+When no theme is open, ESTh asks what you want to do:
+
+- **New theme** makes a [new theme](#make-a-new-theme).
+- **Open theme folder** opens a [theme that exists](#edit-a-theme-that-exists).
+- **Recent themes** has the last six themes that you opened, each with a picture. Click one to open it. If its folder
+  is not there, a message tells you. The cross removes the theme from the list. It does not change the folder.
+- **Import theme.xml** opens only one file, without its folder.
+
+When you open ESTh again, this screen shows if all your work is saved in the folder of the theme. If not, your
+work shows, and you can continue. A reload of the page keeps the open theme. The list of recent themes stays in this browser.
+
+### The editor
+
 The screen has the list of elements on the left, the canvas in the center, and
 the properties on the right. The bar at the top shows the name of the theme
 folder, and "Saved" or "Not saved". Put the pointer on the
@@ -229,27 +244,34 @@ A button that shows only a symbol has a name. Put the pointer on it to read it.
 
 | Button | Function |
 |---|---|
-| **Open theme folder** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
-| **New theme** | Makes the folder of a new theme and opens it. The button shows when no theme folder is open. It is also in the **File** menu. |
-| **Save** | Writes the files that you edited in that folder. ESTh keeps the previous versions. |
-| **File** | Opens the menu below. |
+| **Theme** | Opens the menu below. |
 | **Undo** / **Redo** | Undo / redo. If you type a number, or push an arrow key many times without a pause, that is one step. |
+| The two panels | Close or open the list of elements and the panel of the properties. The canvas gets their space. |
+| The keyboard | Shows all that the [keyboard](#keyboard) and the mouse do. The key `?` does the same. |
+| **Save** | Writes the files that you edited in the folder of the theme. ESTh keeps the previous versions. |
 
-In the **File** menu, **New theme** makes a [new theme](#make-a-new-theme), and
-**Create variant or file** makes a [new part of the theme](#make-a-variant-or-a-file). The second one is there
-only when the canvas shows the full theme. **Transitions** and **Images of the theme** are also for a
-theme that you opened from its folder:
+The **Theme** menu has three groups. The first one is for the theme as a whole:
 
 | Item | Function |
 |---|---|
-| **Transitions** | Selects [how ES-DE goes from one screen to another](#transitions). |
+| **New theme** | Makes the folder of a [new theme](#make-a-new-theme) and opens it. |
+| **Open theme folder** | Opens a theme from its folder, with its images and color schemes. It replaces the current theme. You can undo it. |
+| **Recent themes** | Shows the other themes that you opened. Click one to open it. If the current theme is not saved, a message tells you, and **Undo** goes back to it. |
+| **Save** | The same as the button. |
+
+**Change this theme** shows only for a theme that you opened from its folder. The last two items are there only when
+the canvas shows the full theme:
+
+| Item | Function |
+|---|---|
 | **Images of the theme** | Shows [the images of each system](#images-of-the-theme), and copies new ones into the theme. |
+| **Transitions** | Selects [how ES-DE goes from one screen to another](#transitions). |
+| **Create variant or file** | Makes a [new part of the theme](#make-a-variant-or-a-file). |
 
-The other items are for work without the folder of the theme:
+**One file, without its folder**:
 
 | Item | Function |
 |---|---|
-| **Start again** | Deletes the current work and the loaded images, and shows the example theme. You cannot undo this. |
 | **Import theme.xml** | Opens a theme file. It replaces the current theme. You can undo it. |
 | **Export theme.xml** | Downloads the theme file. |
 | **Import capabilities.xml** | Loads the list of color schemes. |
@@ -338,7 +360,7 @@ The bar at the bottom of the canvas has these controls:
 - **−** and **+** change the zoom. **Fit** shows the full screen again.
   You can also hold `Ctrl` and turn the mouse wheel. 100% is the real size.
 
-The two buttons at the left of **File** close the list of elements and the panel of the properties. The
+The two panel buttons at the top close the list of elements and the panel of the properties. The
 canvas gets their space. `Ctrl+\` closes or opens the two.
 
 With the full theme, only a selected element has a label. In the other mode,
@@ -442,6 +464,7 @@ the elements use different variables, ESTh asks one time for all of them.
 | `Ctrl+S` | Saves. |
 | `Ctrl+\` | Closes or opens the two panels. |
 | `+` / `-` / `0` | Increase the zoom / decrease it / show the full screen. |
+| `?` | Shows the list of the keys and of the mouse. |
 
 On macOS, use `Cmd` in place of `Ctrl`. When you type in a field, the arrow keys,
 `Delete`, `Esc` and the zoom keys do not change the theme.
@@ -495,7 +518,7 @@ them.
 
 ## Edit a theme that exists
 
-**1.** Click **Open theme folder**. Go to the folder that
+**1.** On the start screen or in the **Theme** menu, click **Open theme folder**. Go to the folder that
 contains `theme.xml`, or write its full path. Click **Open
 this theme**.
 
@@ -693,7 +716,7 @@ not make the change, and tells you which one.
 The options of a theme are the variants, the color schemes, the screen shapes and
 the font sizes. The user selects them in the menu of ES-DE. To make one:
 
-1. Open the theme from its folder. In the **File** menu, click **Create variant
+1. Open the theme from its folder. In the **Theme** menu, click **Create variant
    or file**.
 2. Select the type: **Variant**, **Colors** (color scheme), **Screen** (screen
    shape) or **Font** (font size).
@@ -743,7 +766,7 @@ files again.
 
 ### Images of the theme
 
-In the **File** menu, **Images of the theme** shows each group of images that has one file for each system.
+In the **Theme** menu, **Images of the theme** shows each group of images that has one file for each system.
 
 - **By system** shows the systems that have an image and the systems that do not. A theme can leave
   systems out, so this is information and not an error. It also shows a file with a name that is almost the
@@ -757,7 +780,7 @@ ESTh does not change the size or the format of an image. The copies go into the 
 
 ### Transitions
 
-In the **File** menu, **Transitions** shows the profiles of the theme. A profile gives **Instant**, **Slide** or
+In the **Theme** menu, **Transitions** shows the profiles of the theme. A profile gives **Instant**, **Slide** or
 **Fade** to each of the six changes of screen. ESTh writes them in `capabilities.xml`.
 
 - ES-DE uses the first profile. **Use this one** puts a profile in the first place.
@@ -828,7 +851,8 @@ property tells you. For the full description, refer to the
 ## Where ESTh keeps your work
 
 ESTh saves the project automatically in your browser, on your computer. When
-you load the page again, the theme, the color schemes and the images return.
+you load the page again, the theme, the color schemes and the images return. If all is saved in the folder of
+the theme, a new visit starts with the [start screen](#start-screen).
 The undo history does not return.
 
 The project is not in a file until you save or export it. If you clear the
@@ -861,7 +885,7 @@ files, use **Save**.
   in the place of all. The Inspector tells you. Use GIF files for the others.
 - The movement of the transitions, moving text and the movement of the lists. The
   first game is always the selected game. To select the transitions, use
-  **Transitions** in the **File** menu.
+  **Transitions** in the **Theme** menu.
 - Elements that ES-DE shows only when its menu is open (`scope` is `menu`). The
   list of elements shows them, and you can edit their properties.
 - The languages of a theme. The preview does not apply `<language>` blocks.
@@ -1118,7 +1142,10 @@ frontend/
 │   ├── components/CanvasMarks.tsx  guides, area and highlight, over the canvas
 │   ├── components/ContextMenu.tsx  menu of a right-click
 │   ├── components/DraftInput.tsx  field that keeps text that is not complete
-│   ├── components/Menu.tsx        File menu
+│   ├── components/Menu.tsx        Theme menu
+│   ├── components/StartScreen.tsx  start screen and recent themes
+│   ├── components/ShortcutsDialog.tsx  list of the keys and of the mouse
+│   ├── recent.ts                  list of recent themes, with their pictures
 │   ├── components/Icon.tsx        symbols of the buttons and types
 │   ├── components/AddDialog.tsx   type and place of a new element
 │   ├── components/DestinationList.tsx     places of the theme, to select one

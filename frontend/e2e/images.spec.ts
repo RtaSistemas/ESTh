@@ -10,7 +10,7 @@ async function openTheme(editor: Editor, files: Record<string, string | Buffer>)
     writeFileSync(join(editor.folder, name), content);
   }
   const { page } = editor;
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   await page.getByLabel("Folder path").fill(editor.folder);
   await page.getByRole("button", { name: "Go", exact: true }).click();
   await page.getByRole("button", { name: "Open this theme" }).click();

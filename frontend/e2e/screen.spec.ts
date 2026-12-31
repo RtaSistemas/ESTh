@@ -24,7 +24,7 @@ async function openFolder(editor: Editor, files: Record<string, string>) {
   const folder = join(editor.folder, "theme");
   mkdirSync(folder);
   for (const [name, content] of Object.entries(files)) writeFileSync(join(folder, name), content);
-  await page.getByRole("button", { name: "Open theme folder" }).click();
+  await editor.chooseFolder();
   await page.getByLabel("Folder path").fill(folder);
   await page.getByRole("button", { name: "Go", exact: true }).click();
   await page.getByRole("button", { name: "Open this theme" }).click();
@@ -240,10 +240,9 @@ test("an edit made while a file is imported does not break the history", async (
   });
   const other = '<theme><view name="gamelist"><image name="later"><pos>0 0</pos><size>0.1 0.1</size></image></view></theme>';
   await editor.page.locator("label.file-btn", { hasText: "Import theme.xml" }).locator("input").setInputFiles({ name: "theme.xml", mimeType: "text/xml", buffer: Buffer.from(other) });
-  // Two steps back during the request: the import goes after the step that is on the screen.
+  // One step back during the request: the import goes after the step that is on the screen.
   await editor.row("a").click();
   await editor.page.keyboard.press("ArrowRight");
-  await editor.page.getByRole("button", { name: "Undo" }).click();
   await editor.page.getByRole("button", { name: "Undo" }).click();
   release();
   await expect(editor.row("later")).toBeVisible();

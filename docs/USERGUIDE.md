@@ -95,7 +95,7 @@ All the elements that use the color change at the same time: here, the selected 
 
 The images stay in the folder of the theme. ESTh copies them there with the names that ES-DE reads.
 
-1. In the **File** menu, click **Images of the theme**.
+1. In the **Theme** menu, click **Images of the theme**.
 2. Click **Add images** and select your files. You can select many files at one time.
 3. In **Copy to**, select **A logo for each system** (PNG files) or **A background for each system** (JPG files).
 4. Examine the system of each image. ESTh finds it in the name of the file, for example `Super Nintendo.png`.
@@ -204,7 +204,7 @@ You can use many GIF files.
 
 A transition is how ES-DE goes from one screen to another.
 
-1. In the **File** menu, click **Transitions**.
+1. In the **Theme** menu, click **Transitions**.
 2. Click **New profile** and write a label. ES-DE shows it in its menu.
 3. Select **Instant**, **Slide** or **Fade** for all the changes of screen, or for each one.
 4. Click **Apply**.
@@ -238,7 +238,7 @@ publish it. If the clock does not appear, activate it in the menu of ES-DE.
 ## Edit a theme of another person
 
 1. Make a copy of the folder of the theme.
-2. In ESTh, click **Open theme folder** and select the copy.
+2. On the start screen of ESTh or in the **Theme** menu, click **Open theme folder** and select the copy.
 3. Select the variant, the colors and the screen shape above the preview.
 
 ESTh keeps all the parts of the files that you do not change. Read the license of the theme

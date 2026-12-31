@@ -471,7 +471,7 @@ for (const [moment, waits] of [["while the user types", false], ["after the user
     const first = page.waitForResponse(/\/folders$/);
     const path = page.getByLabel("Folder path");
     const go = page.getByRole("button", { name: "Go", exact: true });
-    await page.getByRole("button", { name: "Open theme folder" }).click();
+    await editor.chooseFolder();
     await path.fill(folder);
     if (waits) {
       await go.click();
@@ -497,7 +497,7 @@ test("creates a variant as a copy, changes only it, saves and undoes", async ({ 
     await expect(page.locator(".save-state")).toHaveText("Saved");
   };
   const start = async () => {
-    await page.getByText("File", { exact: true }).click();
+    await page.locator(".menu > summary").click();
     await page.getByRole("button", { name: "Create variant or file" }).click();
   };
   // An edit that is not saved yet also goes to the copy.
@@ -535,7 +535,7 @@ test("creates a file, and an element in it", async ({ editor }) => {
   const folder = await open(editor);
   const { page } = editor;
   const dialog = page.getByRole("dialog");
-  await page.getByText("File", { exact: true }).click();
+  await page.locator(".menu > summary").click();
   await page.getByRole("button", { name: "Create variant or file" }).click();
   await dialog.getByRole("button", { name: "File", exact: true }).click();
   await dialog.getByLabel("Path").fill("../x.xml");
@@ -563,7 +563,7 @@ test("makes and changes transitions, saves and undoes", async ({ editor }) => {
   const profiles = dialog.getByRole("group", { name: "Profiles" });
   const read = () => readFileSync(join(folder, "capabilities.xml"), "utf8");
   const start = async () => {
-    await page.getByText("File", { exact: true }).click();
+    await page.locator(".menu > summary").click();
     await page.getByRole("button", { name: "Transitions", exact: true }).click();
   };
   const apply = async () => {

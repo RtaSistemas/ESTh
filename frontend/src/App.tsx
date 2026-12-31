@@ -10,7 +10,8 @@ import { boxTopLeftToPos, resolveElementBox, type PixelBox, type Unit } from "./
 import { countTypes, groupOf } from "./group";
 import { alsoRemoved, composedItems, copyDestinations, editTarget, fileItems, fileOf, isLater, lockReason, isMain, layerOf, markKey, originOf, ratioOf, stepOf, type Destination, type EditorMarks, type Item, type PreviewOptions, type Target } from "./items";
 import { THEME_FILE, cloneModel, editedFiles, isEdited, namesIn, newKey, outgoing, revisionKey, unusedName, withFile } from "./model";
-import { clearPersistedProject, loadPersistedProject, savePersistedProject, type Panel } from "./persistence";
+import { isNewVisit, loadPersistedProject, savePersistedProject, type Panel, type PersistedProject } from "./persistence";
+import { forgetPictures, forgetTheme, keepPicture, loadRecent, nameOf, rememberTheme, whenOf } from "./recent";
 import { useAssets } from "./render/assets";
 import { elementSize, hasHardEdges, isHidden, type Scene } from "./render/elements";
 import { usePreview } from "./usePreview";
@@ -27,8 +28,10 @@ import { RemoveDialog } from "./components/RemoveDialog";
 import { ElementList } from "./components/ElementList";
 import { ImagesDialog } from "./components/ImagesDialog";
 import { Menu } from "./components/Menu";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
+import { StartScreen } from "./components/StartScreen";
 import { Viewport } from "./components/Viewport";
-import { isAsking, isTyping, shortcutOf } from "./keys";
+import { MAIN_KEY, isAsking, isTyping, shortcutOf } from "./keys";
 import { PathDialog } from "./components/PathDialog";
 import { UseVariableDialog } from "./components/UseVariableDialog";
 import type { NewVariable, Scope } from "./components/NewVariableForm";
@@ -38,66 +41,15 @@ import { VariablesPanel } from "./components/VariablesPanel";
 import { countUses, fits, isColor, linkedVariables, locationOf, opacityOf, textForVariable, toText, variablesOf, type Variable } from "./variables";
 import type { ColorSchemeInfo, Schema, ThemeElement, ThemeModel, ViewName } from "./schema/types";
 
-// Starting model: one element of each main type, with values from the example
-// in THEMES.md and a carousel in the center, only so that the editor does not
-// open empty.
-const SEED_MODEL: ThemeModel = {
-  views: {
-    system: [
-      {
-        type: "carousel",
-        name: "systemCarousel",
-        properties: {
-          pos: [0, 0.38378],
-          size: [1, 0.2324],
-          origin: [0, 0],
-          zIndex: 50,
-          type: "horizontal",
-          itemSize: [0.25, 0.155],
-          itemScale: 1.2,
-          maxItemCount: 3,
-          horizontalOffset: 0,
-          verticalOffset: 0,
-        },
-      },
-    ],
-    gamelist: [
-      {
-        type: "text",
-        name: "gameName",
-        properties: {
-          pos: [0.27, 0.32],
-          size: [0.12, 0.41],
-          origin: [0.5, 0.5],
-          zIndex: 40,
-          text: "Super Mario World",
-          fontPath: "",
-          fontSize: 0.045,
-          color: "${gameNameColor}",
-          horizontalAlignment: "left",
-          verticalAlignment: "center",
-          letterCase: "none",
-        },
-      },
-      {
-        type: "image",
-        name: "frame1",
-        properties: {
-          pos: [0.5, 0.5],
-          size: [0.8, 0.8],
-          origin: [0.5, 0.5],
-          zIndex: 10,
-          path: "./core/frame.png",
-          tile: false,
-          color: "FFFFFFFF",
-          cornerRadius: 0,
-        },
-      },
-    ],
-  },
-  warnings: [],
-  variables: {},
-};
+// The model while no theme is open: the page shows the start screen.
+const NO_THEME: ThemeModel = { views: { system: [], gamelist: [] }, warnings: [], variables: {} };
+
+/** The work of the last visit. A theme that is all in its folder does not open again by itself: the start screen has it. */
+function lastProject(): PersistedProject | null {
+  const project = loadPersistedProject();
+  if (!project?.saved || !project.model.folder || !isNewVisit()) return project;
+  return { ...project, model: NO_THEME, saved: false, colorSchemes: [], selectedScheme: "", variablesByScheme: {} };
+}
 
 interface Change {
   id: string;
@@ -136,23 +88,26 @@ export default function App() {
   // The backend did not answer the first request.
   const [isWaiting, setIsWaiting] = useState(false);
 
-  // Read only once (lazy initializer); the useState calls below start from it
-  // and not always from SEED_MODEL.
-  const [persisted] = useState(() => loadPersistedProject());
+  // Read only once (lazy initializer); the useState calls below start from it.
+  const [persisted] = useState(lastProject);
 
   // Undo/redo history: a stack of model snapshots and a pointer. Each real
   // change (move, edit a property, add, remove, import) pushes a new snapshot
   // and discards the "future" if the user edits after an undo.
   // The undo history is not stored, only the current snapshot.
   const [{ steps: history, index: historyIndex }, setHistory] = useState({
-    steps: [persisted?.model ?? SEED_MODEL],
+    steps: [persisted?.model ?? NO_THEME],
     index: 0,
   });
   const model = history[historyIndex];
+  const isStart = model === NO_THEME;
 
-  /** Another theme, as a new step after the one that is on the screen when it arrives. */
+  /** Another theme, as a new step after the one that is on the screen when it arrives. Undo does not go to the start screen. */
   function replaceModel(next: ThemeModel) {
-    setHistory(({ steps, index }) => ({ steps: [...steps.slice(0, index + 1), next], index: index + 1 }));
+    setHistory(({ steps, index }) => {
+      const past = steps.slice(0, index + 1).filter((step) => step !== NO_THEME);
+      return { steps: [...past, next], index: past.length };
+    });
   }
 
   function undo() {
@@ -200,7 +155,7 @@ export default function App() {
   const shownModel = useRef(model);
   shownModel.current = model;
   const [tab, setTab] = useState<"element" | "variables">("element");
-  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | "images" | "transitions" | null>(null);
+  const [dialog, setDialog] = useState<"add" | "remove" | "rename" | "move" | "create" | "images" | "transitions" | "shortcuts" | null>(null);
   // Counts the times that the editor added images to the folder.
   const [imagesVersion, setImagesVersion] = useState(0);
   // The property that will use a variable; empty to only create one.
@@ -211,6 +166,10 @@ export default function App() {
   const [choosingFolder, setChoosingFolder] = useState(false);
   const [namingTheme, setNamingTheme] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [recent, setRecent] = useState(loadRecent);
+  useEffect(() => {
+    if (model.folder) setRecent(rememberTheme(model.folder));
+  }, [model.folder]);
   // The model that is the same as the disk: any edit creates another object.
   const [savedModel, setSavedModel] = useState<ThemeModel | null>(persisted?.saved ? persisted.model : null);
   const isSaved = savedModel === model;
@@ -244,6 +203,11 @@ export default function App() {
 
   // Restores the assets stored in an earlier session, once, on mount.
   useEffect(() => {
+    // Nothing uses the files of an import that is not open any more.
+    if (isStart) {
+      void clearAssetFiles();
+      return;
+    }
     loadAllAssetFiles().then((files) => {
       const urlMap: Record<string, string> = {};
       for (const [key, blob] of Object.entries(files)) {
@@ -258,8 +222,17 @@ export default function App() {
   // Autosave: any change in the project goes to localStorage (short debounce, so
   // that it does not write on each key when you type a number in the Inspector).
   useEffect(() => {
-    const save = () =>
-      setIsKept(savePersistedProject({ model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, unit, saved: isSaved }));
+    // The start screen must not replace the work that another tab of the browser keeps.
+    if (isStart) return;
+    const save = () => {
+      const project = { model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, unit, saved: isSaved };
+      let isDone = savePersistedProject(project);
+      if (!isDone) {
+        setRecent(forgetPictures());
+        isDone = savePersistedProject(project);
+      }
+      setIsKept(isDone);
+    };
     const timeout = setTimeout(save, 400);
     // A reload or a closed page before the pause does not lose the last edit.
     window.addEventListener("pagehide", save);
@@ -269,23 +242,16 @@ export default function App() {
     };
   }, [model, view, selectedScheme, colorSchemes, variablesByScheme, revisions, fullTheme, options, marks, closed, unit, isSaved]);
 
-  function startAgain() {
-    const ok = window.confirm(
-      "This discards the current theme (and the undo history) and starts again. Continue?"
-    );
-    if (!ok) return;
-    setMarks({});
-    clearPersistedProject();
-    clearAssetFiles();
-    setHistory({ steps: [SEED_MODEL], index: 0 });
-    setSelected([]);
-    setView("gamelist");
-    setColorSchemes([]);
-    setSelectedScheme("");
-    setVariablesByScheme({});
-    setAssetMap({});
-    setSavedModel(null);
-  }
+  // The picture for the list of recent themes: after a pause, and without the marks of a selection.
+  useEffect(() => {
+    const folder = model.folder;
+    if (!folder || !isFull || composed?.base.folder !== folder || selected.length) return;
+    const timeout = setTimeout(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>(".canvas-frame canvas");
+      if (canvas) keepPicture(folder, canvas);
+    }, 1000);
+    return () => clearTimeout(timeout);
+  });
 
   useEffect(() => {
     let retry: ReturnType<typeof setTimeout>;
@@ -1013,6 +979,8 @@ export default function App() {
   }
 
   function showOpened(opened: { model: ThemeModel; revision: string; colorSchemes: ColorSchemeInfo[] }) {
+    // One click opens a recent theme: the changes in the other one are still one step back.
+    setNotice(model.folder && !isSaved ? `${nameOf(model.folder)} has changes that are not saved. Undo goes back to it.` : "");
     replaceModel(opened.model);
     setAnswers({});
     setSavedModel(opened.model);
@@ -1122,6 +1090,11 @@ export default function App() {
   shortcuts.current = (event) => {
     if (isAsking()) return;
     const shortcut = shortcutOf(event);
+    if (shortcut === "?" && !isTyping(event)) {
+      event.preventDefault();
+      return setDialog("shortcuts");
+    }
+    if (isStart) return;
     const step = shortcut.startsWith("shift+") ? 10 : 1;
     const run = (action: () => void) => {
       event.preventDefault();
@@ -1171,6 +1144,13 @@ export default function App() {
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  const others = recent.filter(({ folder }) => folder !== model.folder);
+  const waitingMessage = !schema && isWaiting && (
+    <p className="preview-error" role="alert">
+      The backend does not respond. Start it; the page then continues without a reload.
+    </p>
+  );
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -1178,133 +1158,196 @@ export default function App() {
           <rect width="24" height="24" rx="7" />
           <path d="M6.5 7.5h11v7h-11zM9.5 17.5h5" />
         </svg>
-        {model.folder ? (
-          <div className="folder-status" role="status" title={model.folder}>
-            <strong>{model.folder.split(/[\\/]/).pop()}</strong>
-            <span className={`save-state${isSaved ? "" : " unsaved"}`}>{isSaved ? "Saved" : "Not saved"}</span>
-          </div>
-        ) : (
-          <div className="theme-name">Theme without a folder</div>
+        <Menu label="Theme">
+          <h3>Theme</h3>
+          <button className="btn" onClick={() => setNamingTheme(true)} title="Make the folder of a new theme">
+            <Icon name="plus" size={15} />
+            New theme
+          </button>
+          <button className="btn" onClick={() => setChoosingFolder(true)}>
+            <Icon name="folder" size={15} />
+            Open theme folder
+          </button>
+          {others.length > 0 && (
+            <details className="submenu">
+              <summary>
+                <Icon name="clock" size={15} />
+                Recent themes
+                <Icon name="right" size={12} />
+              </summary>
+              <div className="submenu-items">
+                {others.map(({ folder, opened }) => (
+                  <button key={folder} title={folder} onClick={() => handleOpenFolder(folder)}>
+                    <span>{nameOf(folder)}</span>
+                    <small>{whenOf(opened)}</small>
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+          {!isStart && (
+            <button className="btn" onClick={handleSave} disabled={!model.folder || saving}>
+              <Icon name="save" size={15} />
+              Save
+              <kbd aria-hidden="true">{MAIN_KEY}+S</kbd>
+            </button>
+          )}
+          {model.folder && (
+            <>
+              <h3>Change this theme</h3>
+              <button className="btn" onClick={() => setDialog("images")} title="Systems without an image, and small images">
+                <Icon name="image" size={15} />
+                Images of the theme
+              </button>
+              {isFull && composed && (
+                <button className="btn" onClick={() => setDialog("transitions")} title="How ES-DE goes from one screen to another">
+                  <Icon name="play" size={15} />
+                  Transitions
+                </button>
+              )}
+              {isFull && composed && (
+                <button className="btn" onClick={() => setDialog("create")}>
+                  <Icon name="copy" size={15} />
+                  Create variant or file
+                </button>
+              )}
+            </>
+          )}
+          <h3>One file, without its folder</h3>
+          <label className="file-btn">
+            <Icon name="file" size={15} />
+            Import theme.xml
+            <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImport)} />
+          </label>
+          {!isStart && (
+            <button className="btn" onClick={handleExport}>
+              <Icon name="file" size={15} />
+              Export theme.xml
+            </button>
+          )}
+          {/* The full theme already reads these files from the folder. */}
+          {!isStart && !isFull && (
+            <label className="file-btn">
+              <Icon name="file" size={15} />
+              Import capabilities.xml
+              <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImportCapabilities)} />
+            </label>
+          )}
+          {!isFull && colorSchemes.length > 0 && (
+            <label className="file-btn">
+              <Icon name="file" size={15} />
+              Import variables of {selectedScheme}
+              <input
+                type="file"
+                accept=".xml"
+                onChange={(e) => pickFile(e, (file) => handleImportVariables(file, selectedScheme))}
+              />
+            </label>
+          )}
+          {!isStart && !model.folder && (
+            <label className="file-btn">
+              <Icon name="folder" size={15} />
+              Import assets folder
+              <input
+                type="file"
+                // @ts-expect-error webkitdirectory is not in lib.dom.d.ts
+                webkitdirectory=""
+                onChange={(e) => e.target.files && handleImportAssets(e.target.files)}
+              />
+            </label>
+          )}
+        </Menu>
+        {!isStart && (
+          <>
+            {model.folder ? (
+              <div className="folder-status" role="status" title={model.folder}>
+                <strong>{nameOf(model.folder)}</strong>
+                <span className={`save-state${isSaved ? "" : " unsaved"}`}>{isSaved ? "Saved" : "Not saved"}</span>
+              </div>
+            ) : (
+              <div className="theme-name">Theme without a folder</div>
+            )}
+            <div className="toolbar-group">
+              <button className="btn btn-icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} disabled={historyIndex === 0}>
+                <Icon name="undo" />
+              </button>
+              <button
+                className="btn btn-icon"
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+                onClick={redo}
+                disabled={historyIndex === history.length - 1}
+              >
+                <Icon name="redo" />
+              </button>
+            </div>
+          </>
         )}
-
-        <div className="toolbar-group">
-          <button className="btn btn-icon" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} disabled={historyIndex === 0}>
-            <Icon name="undo" />
-          </button>
-          <button
-            className="btn btn-icon"
-            aria-label="Redo"
-            title="Redo (Ctrl+Shift+Z)"
-            onClick={redo}
-            disabled={historyIndex === history.length - 1}
-          >
-            <Icon name="redo" />
-          </button>
-        </div>
 
         <span className="toolbar-spacer" />
 
         <div className="toolbar-group">
-          {(["left", "right"] as const).map((panel) => {
-            const isClosed = closed.includes(panel);
-            const name = panel === "left" ? "list of elements" : "properties";
-            return (
-              <button
-                key={panel}
-                className={`btn btn-icon${isClosed ? " btn-accent" : ""}`}
-                aria-label={`Panel of the ${name}`}
-                aria-pressed={!isClosed}
-                title={`${isClosed ? "Show" : "Hide"} the ${name} (Ctrl+\\: the two panels)`}
-                onClick={() => togglePanels([panel])}
-              >
-                <Icon name={panel === "left" ? "panelLeft" : "panelRight"} />
-              </button>
-            );
-          })}
-          <span className="toolbar-divider" />
-          <Menu label="File">
-            <button className="btn" onClick={() => setNamingTheme(true)} title="Make the folder of a new theme">
-              New theme
-            </button>
-            <button className="btn" onClick={startAgain} title="Discard the current work and show the example">
-              Start again
-            </button>
-            <label className="file-btn">
-              Import theme.xml
-              <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImport)} />
-            </label>
-            <button className="btn" onClick={handleExport}>
-              Export theme.xml
-            </button>
-            {isFull && composed && (
-              <button className="btn" onClick={() => setDialog("create")}>
-                Create variant or file
-              </button>
-            )}
-            {isFull && composed && (
-              <button className="btn" onClick={() => setDialog("transitions")} title="How ES-DE goes from one screen to another">
-                Transitions
-              </button>
-            )}
-            {model.folder && (
-              <button className="btn" onClick={() => setDialog("images")} title="Systems without an image, and small images">
-                Images of the theme
-              </button>
-            )}
-            {/* The full theme already reads these files from the folder. */}
-            {!isFull && (
-              <label className="file-btn">
-                Import capabilities.xml
-                <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImportCapabilities)} />
-              </label>
-            )}
-            {!isFull && colorSchemes.length > 0 && (
-              <label className="file-btn">
-                Import variables of {selectedScheme}
-                <input
-                  type="file"
-                  accept=".xml"
-                  onChange={(e) => pickFile(e, (file) => handleImportVariables(file, selectedScheme))}
-                />
-              </label>
-            )}
-            {!model.folder && (
-              <label className="file-btn">
-                Import assets folder
-                <input
-                  type="file"
-                  // @ts-expect-error webkitdirectory is not in lib.dom.d.ts
-                  webkitdirectory=""
-                  onChange={(e) => e.target.files && handleImportAssets(e.target.files)}
-                />
-              </label>
-            )}
-          </Menu>
-          {!model.folder && (
-            <button className="btn" onClick={() => setNamingTheme(true)}>
-              <Icon name="plus" />
-              New theme
+          {!isStart &&
+            (["left", "right"] as const).map((panel) => {
+              const isClosed = closed.includes(panel);
+              const name = panel === "left" ? "list of elements" : "properties";
+              return (
+                <button
+                  key={panel}
+                  className={`btn btn-icon${isClosed ? " btn-accent" : ""}`}
+                  aria-label={`Panel of the ${name}`}
+                  aria-pressed={!isClosed}
+                  title={`${isClosed ? "Show" : "Hide"} the ${name} (Ctrl+\\: the two panels)`}
+                  onClick={() => togglePanels([panel])}
+                >
+                  <Icon name={panel === "left" ? "panelLeft" : "panelRight"} />
+                </button>
+              );
+            })}
+          {!isStart && <span className="toolbar-divider" />}
+          <button className="btn btn-icon" aria-label="Keyboard and mouse" title="Keyboard and mouse (?)" onClick={() => setDialog("shortcuts")}>
+            <Icon name="keyboard" />
+          </button>
+          {!isStart && (
+            <button
+              className="btn btn-primary"
+              onClick={handleSave}
+              disabled={!model.folder || saving}
+              title={
+                model.folder
+                  ? `Writes ${[THEME_FILE, ...editedFiles(model)].join(", ")} and keeps the previous version in .esth-backup (Ctrl+S)`
+                  : "Open the theme from its folder to save in it"
+              }
+            >
+              Save
             </button>
           )}
-          <button className="btn" onClick={() => setChoosingFolder(true)}>
-            <Icon name="folder" />
-            Open theme folder
-          </button>
-          <button
-            className="btn btn-primary"
-            onClick={handleSave}
-            disabled={!model.folder || saving}
-            title={
-              model.folder
-                ? `Writes ${[THEME_FILE, ...editedFiles(model)].join(", ")} and keeps the previous version in .esth-backup (Ctrl+S)`
-                : "Open the theme from its folder to save in it"
-            }
-          >
-            Save
-          </button>
         </div>
       </header>
 
+      {namingTheme && <NewThemeDialog onCreate={createTheme} onClose={() => setNamingTheme(false)} />}
+      {choosingFolder && (
+        <FolderDialog start={model.folder} onOpen={handleOpenFolder} onClose={() => setChoosingFolder(false)} />
+      )}
+      {dialog === "shortcuts" && <ShortcutsDialog onClose={() => setDialog(null)} />}
+
+      {isStart ? (
+        <StartScreen
+          recent={recent}
+          onNew={() => setNamingTheme(true)}
+          onChooseFolder={() => setChoosingFolder(true)}
+          onOpen={handleOpenFolder}
+          onForget={(folder) => setRecent(forgetTheme(folder))}
+          onImport={
+            <label className="start-import">
+              Import theme.xml
+              <input type="file" accept=".xml" onChange={(e) => pickFile(e, handleImport)} />
+            </label>
+          }
+        >
+          {waitingMessage}
+        </StartScreen>
+      ) : (
       <div className={["app-body", ...closed.map((panel) => `no-${panel}`)].join(" ")}>
         <ElementList
           items={items}
@@ -1343,15 +1386,11 @@ export default function App() {
             onChange={(name, value) => setOptions((prev) => ({ ...prev, [name]: value }))}
           />
 
-          {!schema && isWaiting && (
-            <p className="preview-error" role="alert">
-              The backend does not respond. Start it; the page then continues without a reload.
-            </p>
-          )}
+          {waitingMessage}
           {!isKept && (
             <p className="preview-error" role="alert">
               The browser cannot keep this work: a reload of the page loses it. Use{" "}
-              {model.folder ? "Save" : "File › Export theme.xml"}.
+              {model.folder ? "Save" : "Theme › Export theme.xml"}.
             </p>
           )}
           {isFull && previewError && (
@@ -1544,14 +1583,6 @@ export default function App() {
               onClose={() => setDialog(null)}
             />
           )}
-          {namingTheme && <NewThemeDialog onCreate={createTheme} onClose={() => setNamingTheme(false)} />}
-          {choosingFolder && (
-            <FolderDialog
-              start={model.folder}
-              onOpen={handleOpenFolder}
-              onClose={() => setChoosingFolder(false)}
-            />
-          )}
         </div>
 
         <div className="sidebar">
@@ -1660,6 +1691,7 @@ export default function App() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

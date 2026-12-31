@@ -35,6 +35,7 @@ test("an invalid value shows the cause and downloads nothing", async ({ editor }
 });
 
 test("with the backend stopped, shows the cause and downloads nothing", async ({ editor }) => {
+  await editor.importTheme(THEME);
   await editor.page.route("**/theme/serialize", (route) => route.abort());
   let downloads = 0;
   editor.page.on("download", () => downloads++);
@@ -69,7 +70,11 @@ test("a theme without a folder gets its images, colors and variables one by one"
   const capabilities = '<themeCapabilities><colorScheme name="dark"><label>Dark</label></colorScheme></themeCapabilities>';
   const colors = `<theme><colorScheme name="dark"><variables><gameNameColor>FFCC00FF</gameNameColor></variables></colorScheme></theme>`;
 
-  // The text of the sample theme is the only yellow thing on the screen.
+  await editor.importTheme(`<theme><view name="gamelist">
+    <text name="gameName"><pos>0.27 0.32</pos><size>0.12 0.41</size><text>Super Mario World</text><fontSize>0.045</fontSize><color>\${gameNameColor}</color></text>
+    <image name="frame1"><pos>0.5 0.5</pos><size>0.8 0.8</size><origin>0.5 0.5</origin><zIndex>10</zIndex><path>./core/frame.png</path></image>
+  </view></theme>`);
+  // The text is the only yellow thing on the screen.
   const yellow = () =>
     editor.canvas.evaluate((node) => {
       const canvas = node as HTMLCanvasElement;

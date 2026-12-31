@@ -55,7 +55,7 @@ export class Editor {
 
   async open() {
     await this.page.goto("/");
-    await expect(this.canvas).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: "What do you want to do?" })).toBeVisible();
   }
 
   private async importFile(button: string, name: string, content: string) {
@@ -65,10 +65,13 @@ export class Editor {
       .setInputFiles({ name, mimeType: "text/xml", buffer: Buffer.from(content) });
   }
 
-  /** Imports and waits for the arrival: Undo becomes active only when the model changes. */
+  /** Imports and waits for the arrival. */
   async importTheme(xml: string) {
+    const arrival = this.page.waitForResponse(/\/theme\/parse$/);
     await this.importFile("Import theme.xml", "theme.xml", xml);
-    await expect(this.undo).toBeEnabled();
+    await arrival;
+    await expect(this.page.getByText("Theme without a folder")).toBeVisible();
+    await expect(this.canvas).toBeVisible();
   }
 
   importInvalidTheme(xml: string) {
@@ -102,7 +105,7 @@ export class Editor {
       mkdirSync(dirname(join(folder, name)), { recursive: true });
       writeFileSync(join(folder, name), content);
     }
-    await this.page.getByRole("button", { name: "Open theme folder" }).click();
+    await this.chooseFolder();
     await this.page.getByLabel("Folder path").fill(folder);
     await this.page.getByRole("button", { name: "Go", exact: true }).click();
     await this.page.getByRole("button", { name: "Open this theme" }).click();
@@ -110,8 +113,14 @@ export class Editor {
     return folder;
   }
 
+  /** The window to open a folder: from the start screen, or from the menu. */
+  async chooseFolder() {
+    if (await this.canvas.isVisible()) await this.openMenu();
+    await this.page.getByRole("button", { name: "Open theme folder" }).click();
+  }
+
   openMenu() {
-    return this.page.locator("summary", { hasText: "File" }).click();
+    return this.page.locator(".menu > summary").click();
   }
 
   /** The line of an element in the list. */
