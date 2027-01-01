@@ -60,7 +60,7 @@ If Windows shows "Windows protected your PC", read [the first step of the guide]
 
 [![Watch the video tutorial](docs/images/tutorial.webp)](docs/tutorial.mp4)
 
-From an empty folder to the real ES-DE, in less than six minutes. It has a voice in English and
+From an empty folder to the real ES-DE, in six minutes. It has a voice in English and
 [subtitles](docs/tutorial.srt). The page of each [release](https://github.com/RtaSistemas/ESTh/releases) also has the video.
 
 ## Documents
