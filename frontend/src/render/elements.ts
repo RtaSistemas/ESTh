@@ -13,6 +13,8 @@ import {
   dateText,
   FAVORITES,
   GAMES,
+  CONTROLLER_ART,
+  artOf,
   HELP,
   metadata,
   RATING,
@@ -35,6 +37,8 @@ export interface Scene {
   systemEntries: SystemEntry[];
   /** null: it does not exist or did not load yet. */
   image(path: string): HTMLImageElement | null;
+  /** The art of a sample game. null: it did not load yet. */
+  sample(art: string): HTMLImageElement | null;
   /** null: it does not exist, is not an animation, or did not load yet. */
   animation(path: string): Animation | null;
   /** Milliseconds since the animations started; null while they do not play. */
@@ -65,13 +69,13 @@ const words = (value: string) => value.split(/[\s,]+/).filter(Boolean);
 
 // ── Game media ───────────────────────────────────────────────────────────
 
-// Common ratio of each type: the editor does not have the images of the games.
+// Common ratio of each type, for the sample games and the types without art.
 const MEDIA_SHAPE: Record<string, Pair> = {
   marquee: [400, 150],
   cover: [300, 400],
   backcover: [300, 400],
-  "3dbox": [300, 380],
-  physicalmedia: [300, 300],
+  "3dbox": [333, 520],
+  physicalmedia: [480, 323],
   fanart: [640, 360],
 };
 const mediaShape = (type: string): Pair => MEDIA_SHAPE[words(type)[0]] ?? [400, 300];
@@ -205,7 +209,7 @@ const DRAW: Record<string, (ctx: Ctx, element: Drawable, size: Pair, scene: Scen
 // ── image, video ─────────────────────────────────────────────────────────
 
 /** What an image/video shows: a file of the theme or the media of a game. */
-function pictureOf(element: Drawable, scene: Scene): { image: HTMLImageElement | null; size: Pair } | null {
+function pictureOf(element: Drawable, scene: Scene): { image: HTMLImageElement | null; size: Pair; isSample?: boolean } | null {
   const props = element.properties;
   const path = str(props, "path");
   if (element.type === "image" && path) {
@@ -213,11 +217,19 @@ function pictureOf(element: Drawable, scene: Scene): { image: HTMLImageElement |
     return image && { image, size: sourceSize(image) };
   }
   // With imageType, the sample game has the media, so `default` does not appear.
-  if (str(props, "imageType")) return { image: null, size: mediaShape(str(props, "imageType")) };
+  const imageType = str(props, "imageType");
+  if (imageType) {
+    const art = artOf(imageType, 0);
+    const image = art ? scene.sample(art) : null;
+    return { image, size: image ? sourceSize(image) : mediaShape(imageType), isSample: true };
+  }
   const fallback = str(props, "defaultImage") || str(props, "default");
   const image = fallback ? scene.image(fallback) : null;
   if (image) return { image, size: sourceSize(image) };
-  return element.type === "video" && !fallback ? { image: null, size: [400, 300] } : null;
+  if (element.type !== "video" || fallback) return null;
+  // The video of the game: a picture of it. A video of the theme stays a box.
+  const isOfGame = scene.view === "gamelist" && !path;
+  return { image: isOfGame ? scene.sample(artOf("screenshot", 0)!) : null, size: [400, 300], isSample: true };
 }
 
 /** ES-DE does not show an image without one of these, although it knows the size of the file. */
@@ -232,8 +244,10 @@ const isNearest = (props: Drawable["properties"]) =>
 export function hasHardEdges(element: Drawable, scene: Scene): boolean {
   const props = element.properties;
   if (element.type !== "image" || props.tile === true || !isNearest(props)) return false;
-  const image = pictureOf(element, scene)?.image;
-  if (!image || isOneColor(image)) return false;
+  const picture = pictureOf(element, scene);
+  const image = picture?.image;
+  // The images of the user have another size than those of the sample game.
+  if (!image || picture.isSample || isOneColor(image)) return false;
   const [width, height] = elementSize(element, scene);
   const [w, h] = sourceSize(image);
   // A cropped image fills the area: its real size comes from its ratio.
@@ -266,7 +280,7 @@ function drawPicture(ctx: Ctx, element: Drawable, [width, height]: Pair, scene: 
     cornerRadius,
     flipHorizontal: props.flipHorizontal === true,
     flipVertical: props.flipVertical === true,
-    nearest: isNearest(props),
+    nearest: picture.isSample ? props.interpolation === "nearest" : isNearest(props),
   };
   if (!pair(props, "size") && !pair(props, "maxSize") && pair(props, "cropSize")) {
     style.crop = pair(props, "cropPos") ?? [0.5, 0.5];
@@ -410,6 +424,8 @@ interface Entry {
   image: string;
   /** Media type, when the item is a game. */
   media: string;
+  /** The art of a sample game. */
+  art?: string | null;
 }
 
 /** The item *offset* positions after the selected one. The list goes around. */
@@ -424,9 +440,10 @@ function entryAt(offset: number, props: Props, scene: Scene): Entry {
     const entry = entries[(((middle + offset) % entries.length) + entries.length) % entries.length];
     return { name: entry.text, image: entry.image ?? "", media: "" };
   }
-  const name = GAMES[((offset % GAMES.length) + GAMES.length) % GAMES.length];
-  const media = words(str(props, "imageType"))[0] ?? "";
-  return { name, image: "", media: media === "none" ? "" : media };
+  const game = ((offset % GAMES.length) + GAMES.length) % GAMES.length;
+  const imageType = str(props, "imageType");
+  const media = words(imageType)[0] ?? "";
+  return { name: GAMES[game], image: "", media: media === "none" ? "" : media, art: artOf(imageType, game) };
 }
 
 /** The selected item has its own colors; what it does not have comes from the others. */
@@ -461,7 +478,7 @@ interface EntryStyle {
 /** Draws an item with the center of its box at 0,0. */
 function drawEntry(ctx: Ctx, entry: Entry, props: Props, scene: Scene, style: EntryStyle, reflection = false) {
   const { box, scale, selected, radiusScale, origin = [0.5, 0.5], carouselFont } = style;
-  const image = entry.image ? scene.image(entry.image) : null;
+  const image = entry.art ? scene.sample(entry.art) : entry.image ? scene.image(entry.image) : null;
   const dimming = selected ? 1 : num(props, "unfocusedItemDimming", 1);
   if (image || entry.media) {
     const relative = num(props, "imageRelativeScale", 1) * scale;
@@ -824,7 +841,13 @@ function drawBadges(ctx: Ctx, element: Drawable, size: Pair, scene: Scene) {
       gradientType: props.badgeIconGradientType,
       nearest: isNearest(props),
     });
-    else drawMedia(ctx, x, y, [w, h], badges[index], w * 0.15);
+    else {
+      const art = badges[index] === "controller" ? scene.sample(CONTROLLER_ART) : null;
+      drawMedia(ctx, x, y, [w, h], art ? "" : badges[index], w * 0.15);
+      if (!art) return;
+      const [width, height] = fitInside([w * 0.86, h * 0.86], sourceSize(art));
+      drawImage(ctx, art, x + (w - width) / 2, y + (h - height) / 2, width, height, {});
+    }
   });
 }
 

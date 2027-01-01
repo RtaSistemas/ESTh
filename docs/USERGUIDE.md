@@ -127,7 +127,8 @@ The theme operates in ES-DE immediately. All the next steps are changes to it.
 | **5** Tools of the preview | The grid, the guides and the zoom. |
 | **6** Properties | The values of the selected element. The other tab has the variables. |
 
-The preview shows sample games and gray boxes, because ESTh does not read your games. ES-DE puts your games there.
+ESTh does not read your games. The preview shows sample games: four have images, and the others show a gray box.
+These images are only in the preview. They do not go into your theme, and ES-DE shows your games there.
 
 ## 5. Change the colors
 
@@ -271,7 +272,7 @@ Here, click **Change only here**.
 
 ![The screen of the games](images/gamelist.webp)
 
-The gray box is the place of the image of the game. ES-DE shows your images there. Drag a corner to change its size.
+The image is from a sample game. ES-DE shows your images there. Drag a corner to change its size.
 To show a different image, for example the front of the box, select the element and click the button of `imageType`.
 
 ## 11. Add, align and remove elements

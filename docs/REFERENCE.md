@@ -503,7 +503,7 @@ lists. They change only the preview. They do not change the theme.
 | **Colors** | The color scheme. |
 | **Font** | The font size. |
 | **Screen** | The shape of the screen. |
-| **System** | The game system, for example Super Nintendo. Many themes have different images and text for each system. |
+| **System** | The game system, for example Sega Mega Drive. Many themes have different images and text for each system. |
 
 A list does not show if the theme has fewer than two choices for it: there is nothing
 to select. It comes into view when you [make the second one](#make-a-variant-or-a-file). ESTh gets the
@@ -762,11 +762,11 @@ Import the variables again for each color scheme that you want to see.
 | `carousel` | both | 1 | The systems of the theme, or sample games |
 | `grid` | both | 1 | The systems of the theme, or sample games |
 | `textlist` | both | 1 | The systems, or sample game names |
-| `image` | both | no limit | The real image. For the image of a game, a gray box with the type of the image |
+| `image` | both | no limit | The real image. For the image of a game, the art of a sample game |
 | `text` | both | no limit | The real text, or data of a sample game |
-| `video` | both | no limit | A gray box, or the image in `defaultImage`. It does not play the video |
+| `video` | both | no limit | The image in `defaultImage`, or a screenshot of the sample game. It does not play the video |
 | `animation` | both | no limit | The real GIF or Lottie animation. It is still until you click **Play** below the canvas |
-| `badges` | `gamelist` | no limit | Four sample badges, with the icons of the theme |
+| `badges` | `gamelist` | no limit | Four sample badges, with the icons of the theme. Without an icon, a gray box; the `controller` shows a gamepad |
 | `rating` | `gamelist` | no limit | A sample rating of 4.5 stars |
 | `datetime` | `gamelist` | no limit | A sample date, in the format of the theme |
 | `gamelistinfo` | `gamelist` | no limit | A sample counter |
@@ -793,8 +793,10 @@ there. Save frequently.
 ## Limits
 
 **The preview does not read your games.** It shows sample games, dates and
-counters. A gray box shows where the image or the video of a game goes. The
-real image can have a different shape. The time, the fade and the other properties of a `video` have
+counters. The first four games have art: a cover, a 3D box, a logo, a screenshot,
+a cartridge, a mix, and a picture of the controls for `fanart`. A gray box shows where the
+other images go: those of the other games, `backcover` and `titlescreen`. The games are for
+the Sega Mega Drive. Your images can have a different shape and quality. The art does not go into the theme. The time, the fade and the other properties of a `video` have
 an effect only in ES-DE.
 
 **Variants and files.** You can make a variant, a color scheme, a screen shape,

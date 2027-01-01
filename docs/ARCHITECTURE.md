@@ -309,7 +309,7 @@ frontend/
 │   ├── render/text.ts             lines and position of text
 │   ├── render/iconFont.ts         the star and the gamepad that ES-DE writes in a text
 │   ├── render/color.ts            colors of ES-DE
-│   ├── render/sample.ts           sample game and dates
+│   ├── render/sample.ts           sample games, their art, and dates
 │   ├── render/assets.ts           loads images, fonts and animations
 │   ├── render/animation.ts        reads GIF and Lottie files, and tells the frame to show
 │   ├── api.ts                     requests to the backend, and errors
@@ -320,6 +320,7 @@ frontend/
 │   ├── persistence.ts             project in localStorage
 │   ├── assetStorage.ts            images in IndexedDB
 │   └── styles.css
+├── public/sample/                 art of the sample games, made with box3d
 ├── tests/                         tests of the parts
 └── e2e/                           tests in the browser
 ```

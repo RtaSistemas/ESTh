@@ -25,7 +25,7 @@ test("one path for the images of all systems, in a file of another folder", asyn
   await openTheme(editor, {
     "theme.xml": "<theme><include>./parts/system.xml</include></theme>",
     "parts/system.xml": `<theme><view name="system">${image}</view></theme>`,
-    "images/art/snes.png": png(RED),
+    "images/art/megadrive.png": png(RED),
     "images/art/gb.png": png(BLUE),
     "images/one.png": png(BLUE),
   });
@@ -68,12 +68,12 @@ test("a theme without images gets ready paths, which operate when the files arri
   await choose(editor);
   const dialog = page.getByRole("dialog", { name: "Choose an image for path" });
   await dialog.getByText("A background for each system").click();
-  await expect(dialog).toContainText("images/art/snes.jpg");
+  await expect(dialog).toContainText("images/art/megadrive.jpg");
   await dialog.getByRole("button", { name: "Use" }).click();
   await expect(editor.property("path")).toHaveValue("./images/art/${system.theme}.jpg");
 
   mkdirSync(join(editor.folder, "images/art"), { recursive: true });
-  writeFileSync(join(editor.folder, "images/art/snes.jpg"), png(BLUE));
+  writeFileSync(join(editor.folder, "images/art/megadrive.jpg"), png(BLUE));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await editor.expectPixel(0.5, 0.5, BLUE);
 });

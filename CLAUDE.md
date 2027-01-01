@@ -106,7 +106,7 @@ frontend/src/
 ├── render/iconFont.ts           a estrela e o controle que o ES-DE escreve no meio do texto
 ├── render/image.ts              tamanho, tile, cor e cantos de imagem
 ├── render/color.ts              cores RRGGBBAA
-├── render/sample.ts             jogo de exemplo
+├── render/sample.ts             jogos de exemplo, e a arte de cada um (`frontend/public/sample/`)
 ├── render/assets.ts             carrega imagens, fontes e animações
 ├── render/animation.ts          lê GIF e Lottie; diz o quadro de cada momento
 ├── keys.ts                      atalhos: nome da tecla, e quando ela é de um campo
@@ -229,6 +229,9 @@ frontend/src/
   e junta mudanças seguidas com a mesma. Nunca junta com o passo que está salvo.
 - **Campo que edita o tema é `DraftInput`**: um número vazio ou incompleto não
   chega ao modelo, e um valor de variável só pergunta no fim da digitação.
+- **Os jogos de exemplo são de Mega Drive**, como o sistema que o preview abre (`DEFAULT_SYSTEM`, em compose.py).
+  Só os quatro primeiros têm arte (`artOf`); ela não se repete nos outros, que mostram a caixa cinza. A arte foi feita com o
+  box3d (caixa `megadrive`, cartucho `mega-cart`, controle `8bitdo-m30`), só existe no preview e nunca vai para o tema.
 - **Elemento novo não grava valores padrão**, só o que falta para ele aparecer: `pos` (e
   `size`) sem padrão no ES-DE, `new_values` do schema e a cor, quando o padrão é preto
   (`colorForNew`). O resto o desenho completa com o schema (`withDefaults`).

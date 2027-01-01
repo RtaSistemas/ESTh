@@ -44,7 +44,7 @@ Ids = tuple[list[int | str], list[int | str]]       # of the elements and of the
 _INTERNAL = {"fixed", "bySystem", "incomplete"}     # of a variable definition, only for `variable_gaps`
 _DEFINITIONS = {name: {each.name: each for each in definition.properties} for name, definition in ELEMENTS.items()}
 _PRIMARIES = {name for name, definition in ELEMENTS.items() if definition.group == "primary"}
-DEFAULT_SYSTEM = "snes"
+DEFAULT_SYSTEM = "megadrive"  # the sample games of the editor are for it
 _CAROUSEL_REACH = 5             # systems on each side of the chosen one
 _CAROUSEL_SEARCH = 12           # how far to look for a system that the theme draws
 _MAX_DEPTH = 30

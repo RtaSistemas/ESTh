@@ -9,12 +9,15 @@ Extract the file and start `esth`. The editor opens in your browser. You do not 
 
 **New in this version**
 
-ESTh has a new look. It is the same as in [EmuPipeline](https://github.com/RtaSistemas/EVS) and [box3d](https://github.com/RtaSistemas/box3d). All the functions are the same:
+ESTh has a new look. It is the same as in [EmuPipeline](https://github.com/RtaSistemas/EVS) and [box3d](https://github.com/RtaSistemas/box3d). No function was removed:
 
 - Cyan shows the main action, the selection and the focus. The fields and the buttons have a clearer outline.
 - The selection on the canvas has a dark edge. Thus you can see it on a light theme too.
 - There is a new icon and a new name at the top, and new letters for the values and the paths.
-- The pictures of the guide and the video show the new look.
+- The preview shows sample games with real art: covers, 3D boxes, cartridges, logos, screenshots, mixes and a
+  controller. Before, it showed gray boxes. The art is only in the preview, and does not go into your theme.
+- The preview starts with the Sega Mega Drive, the system of the sample games.
+- The pictures of the guide and the video show the new look. The video still shows the earlier sample games.
 
 Your themes do not change: these colors are only for the editor.
 

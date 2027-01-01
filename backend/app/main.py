@@ -12,6 +12,7 @@ If the frontend is built (npm run build), it also serves the page.
 """
 
 import logging
+import mimetypes
 import sys
 from pathlib import Path
 from typing import Literal
@@ -407,6 +408,7 @@ def _theme_file(file: Path) -> FileResponse:
 
 # Last: the page takes "/", and the routes above have precedence.
 _bundle = getattr(sys, "_MEIPASS", None)        # internal folder of the executable
+mimetypes.add_type("image/webp", ".webp")       # some computers do not know it
 PAGE = Path(_bundle) / "frontend" if _bundle else Path(__file__).parents[2] / "frontend" / "dist"
 if PAGE.is_dir():
     app.mount("/", StaticFiles(directory=PAGE, html=True), name="page")

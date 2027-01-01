@@ -52,7 +52,7 @@ test("the tutorial of CONTRIBUTING.md operates as it is written", async ({ edito
   await expect(editor.property("text")).toHaveValue("New text");
   await page.getByRole("button", { name: "Redo" }).click();
 
-  writeFileSync(join(theme, "images/logos/snes.png"), png(BLUE)); // step 7
+  writeFileSync(join(theme, "images/logos/megadrive.png"), png(BLUE)); // step 7
   await editor.showView("system");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await editor.expectPixel(0.5, 0.47, BLUE);

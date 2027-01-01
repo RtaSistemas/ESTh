@@ -88,7 +88,7 @@ You can use each one without the others.
 
 - **The preview is near the real ES-DE, but not equal.** Look at your theme in ES-DE before you publish it.
 - **Keep a copy of your themes.** ESTh makes backups, but it is under development.
-- **ESTh does not read your games.** The preview shows sample games.
+- **ESTh does not read your games.** The preview shows sample games, with their own art.
 - **On macOS,** there is no download. Start ESTh [from the source](CONTRIBUTING.md#start-esth-from-the-source).
 
 ## License
@@ -96,7 +96,7 @@ You can use each one without the others.
 ESTh has the [MIT license](LICENSE). The executable contains programs of other persons, with their
 own licenses: the download has them in `THIRD-PARTY-LICENSES.txt`.
 
-The pictures and the video use art made for ESTh and for [box3d](https://github.com/RtaSistemas/box3d). *Box3D* and
+The preview, the pictures and the video use art made for ESTh and for [box3d](https://github.com/RtaSistemas/box3d). *Box3D* and
 the *Iron Lion* series are not real games.
 
 ESTh is not part of ES-DE. The names of the systems belong to their owners.

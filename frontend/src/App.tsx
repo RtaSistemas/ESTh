@@ -297,8 +297,8 @@ export default function App() {
     view,
     reference: (isFull && composed?.preview.reference) || schema?.referenceResolution || [1920, 1080],
     system: {
-      name: (isFull && system?.name) || "snes",
-      fullName: (isFull && system?.displayName) || "Nintendo SNES (Super Nintendo)",
+      name: (isFull && system?.name) || "megadrive",
+      fullName: (isFull && system?.displayName) || "Sega Mega Drive",
     },
     systemEntries: (isFull && composed?.preview.systemEntries) || [],
     placeholders: !isFull,
