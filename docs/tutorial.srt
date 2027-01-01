@@ -3,198 +3,198 @@
 Welcome to ESTh, the visual editor for ES-DE themes.
 
 2
-00:00:06,320 --> 00:00:11,508
+00:00:06,317 --> 00:00:11,505
 This video starts without a theme, and ends with your own theme in the real ES-DE.
 
 3
-00:00:11,586 --> 00:00:17,532
+00:00:11,580 --> 00:00:17,526
 You do not write code. You move the parts of the screen with the mouse, and ESTh writes the files.
 
 4
-00:00:17,844 --> 00:00:25,075
+00:00:17,836 --> 00:00:25,067
 Download ESTh from the Releases page on GitHub. There is one file for Windows, and one for Linux.
 
 5
-00:00:25,152 --> 00:00:33,082
+00:00:25,143 --> 00:00:33,073
 Extract the file and start the program. The dark window is the program: keep it open. The page in your browser is the editor.
 
 6
-00:00:33,515 --> 00:00:40,592
+00:00:33,678 --> 00:00:40,755
 A theme has two screens. On the system screen, you select a console. On the gamelist screen, you select a game.
 
 7
-00:00:40,982 --> 00:00:49,141
+00:00:41,135 --> 00:00:49,294
 Each part of a screen is an element: an image, a text, a list. Each element has properties, such as its position and its color.
 
 8
-00:00:49,454 --> 00:00:52,925
+00:00:49,605 --> 00:00:53,076
 This is the start screen. Click New theme, and write a name.
 
 9
-00:00:54,492 --> 00:01:00,087
+00:00:54,533 --> 00:01:00,138
 Select how the theme shows the games: a list, a carousel or a grid. Here, we use a list.
 
 10
-00:01:00,087 --> 00:01:07,036
+00:01:00,211 --> 00:01:07,160
 ESTh found the themes folder of ES-DE. The new theme goes directly there. Click Create theme.
 
 11
-00:01:07,392 --> 00:01:13,039
+00:01:07,512 --> 00:01:13,159
 The theme is ready. It already operates in ES-DE. All the next steps make it better.
 
 12
-00:01:13,116 --> 00:01:19,318
+00:01:13,237 --> 00:01:19,439
 In the center is the preview. It shows sample games, because ESTh does not read your games.
 
 13
-00:01:19,394 --> 00:01:23,975
+00:01:19,514 --> 00:01:24,095
 On the left is the list of elements. The first one is in front of all the others.
 
 14
-00:01:24,057 --> 00:01:27,315
+00:01:24,168 --> 00:01:27,426
 On the right are the properties of the element that you select.
 
 15
-00:01:27,391 --> 00:01:31,773
+00:01:27,502 --> 00:01:31,881
 Here, you select which of the two screens you see. Now it is the gamelist screen.
 
 16
-00:01:31,773 --> 00:01:38,764
+00:01:31,881 --> 00:01:38,872
 Click Variables. A variable is a name for a value. The new theme has five colors, and each one is a variable.
 
 17
-00:01:38,844 --> 00:01:44,705
+00:01:38,946 --> 00:01:44,807
 Change the accent color to orange. All the elements that use this color change at the same time.
 
 18
-00:01:44,762 --> 00:01:49,727
+00:01:44,863 --> 00:01:49,828
 Now go to the system screen. It shows the names of the consoles. We want logos.
 
 19
-00:01:49,803 --> 00:01:55,770
+00:01:49,903 --> 00:01:55,870
 Open the Theme menu, and click Images of the theme. This window shows which systems have an image.
 
 20
-00:01:55,851 --> 00:02:01,072
+00:01:55,946 --> 00:02:01,167
 Click Add images, and select your files. You can select many files at one time.
 
 21
-00:02:01,148 --> 00:02:08,246
+00:02:01,242 --> 00:02:08,340
 ESTh finds the system in the name of each file. Examine the list, and select the group for the logos.
 
 22
-00:02:08,321 --> 00:02:13,584
+00:02:08,415 --> 00:02:13,678
 Click Copy. The files are now in the theme, with the names that ES-DE reads.
 
 23
-00:02:13,740 --> 00:02:18,363
+00:02:13,835 --> 00:02:18,458
 Do the same for the backgrounds. This time, select the group for the backgrounds.
 
 24
-00:02:23,441 --> 00:02:29,984
+00:02:23,285 --> 00:02:29,828
 The images are in the theme, but no element shows the backgrounds. Select the element with the name background.
 
 25
-00:02:30,060 --> 00:02:35,067
+00:02:29,901 --> 00:02:34,908
 Click the folder button near path. Select the path for all the systems, and click Use.
 
 26
-00:02:35,876 --> 00:02:42,376
+00:02:35,578 --> 00:02:42,070
 The image is dark, because this element has a dark color. ES-DE mixes the color and the image.
 
 27
-00:02:42,376 --> 00:02:47,788
+00:02:42,070 --> 00:02:47,482
 Click the question mark near color. It explains the property, and it can remove the value.
 
 28
-00:02:48,595 --> 00:02:55,138
+00:02:48,208 --> 00:02:54,751
 Now select other systems above the preview. It is only one path, but each system shows its own image.
 
 29
-00:02:55,702 --> 00:03:01,986
+00:02:55,161 --> 00:03:01,445
 To move an element, drag it. Pink lines show when it is in line with another element, or with the screen.
 
 30
-00:03:02,062 --> 00:03:09,203
+00:03:01,519 --> 00:03:08,660
 For an exact position, write the numbers on the right. They are pixels of a screen of 1920 by 1080.
 
 31
-00:03:11,329 --> 00:03:18,811
+00:03:10,739 --> 00:03:18,221
 An element can also move. Put a GIF file in the folder of the theme. Then click the plus button, and select animation.
 
 32
-00:03:18,884 --> 00:03:26,665
+00:03:18,294 --> 00:03:26,075
 Select the file, and set the position and the size. If the second number of the size is zero, the animation keeps its shape.
 
 33
-00:03:31,634 --> 00:03:37,004
+00:03:31,958 --> 00:03:37,328
 Click Play below the preview to see it move. To front puts it in front of all the other elements.
 
 34
-00:03:38,507 --> 00:03:44,974
+00:03:53,015 --> 00:03:59,482
 Now click gamelist. Use the same background here, with a dark color, so that the text is easy to read.
 
 35
-00:03:48,691 --> 00:03:56,408
+00:04:03,372 --> 00:04:11,089
 This color comes from a variable, so ESTh asks a question. Change all the places that use it, or only this one?
 
 36
-00:03:56,485 --> 00:04:00,445
+00:04:11,166 --> 00:04:15,126
 Here, only this background must change. Click Change only here.
 
 37
-00:04:00,613 --> 00:04:05,876
+00:04:15,277 --> 00:04:20,540
 The gray box is the place for the image of the game. Drag a corner to change its size.
 
 38
-00:04:05,951 --> 00:04:11,684
+00:04:27,272 --> 00:04:33,005
 Click the plus button again, and select text. Write the words, and set the position and the size.
 
 39
-00:04:19,508 --> 00:04:26,460
+00:04:42,404 --> 00:04:49,356
 Hold Shift and click a second element. Now the two are selected. Click Top, and their top edges are in line.
 
 40
-00:04:26,536 --> 00:04:30,349
+00:04:49,431 --> 00:04:53,244
 If you make a mistake, click Undo. You can go back many steps.
 
 41
-00:04:30,782 --> 00:04:37,581
+00:04:53,709 --> 00:05:00,499
 A transition is how ES-DE goes from one screen to another. In the Theme menu, click Transitions.
 
 42
-00:04:37,683 --> 00:04:45,367
+00:05:00,499 --> 00:05:08,183
 Make a new profile, and write its label. Here, all the changes of screen use Fade. The preview does not show this movement.
 
 43
-00:04:45,601 --> 00:04:52,102
+00:05:08,411 --> 00:05:14,912
 Click Save. ESTh changes only the files that you edited, and keeps a copy of the previous ones.
 
 44
-00:04:52,621 --> 00:05:00,530
+00:05:15,421 --> 00:05:23,330
 This is the real ES-DE. Start it again. Then open its main menu, and select your theme in UI settings.
 
 45
-00:05:00,608 --> 00:05:07,471
+00:05:23,404 --> 00:05:30,267
 The positions and the colors are the same. Each system has its logo and its background, and the animation moves.
 
 46
-00:05:07,549 --> 00:05:12,450
+00:05:30,343 --> 00:05:35,244
 And this is the screen of the games. The gray box now has the image of each game.
 
 47
-00:05:13,899 --> 00:05:17,946
+00:05:36,715 --> 00:05:40,762
 The next time, your theme is on the start screen. One click opens it.
 
 48
-00:05:18,021 --> 00:05:25,375
+00:05:40,836 --> 00:05:48,190
 To edit the theme of another person, make a copy of its folder. Then click Open theme folder, and select the copy.
 
 49
-00:05:27,134 --> 00:05:31,565
+00:05:49,933 --> 00:05:54,364
 Push the question mark key to see all that the keyboard and the mouse can do.
 
 50
-00:05:33,432 --> 00:05:38,648
+00:05:56,201 --> 00:06:01,417
 That is all. Now make your own theme. The user guide has all these steps, with pictures.
 
