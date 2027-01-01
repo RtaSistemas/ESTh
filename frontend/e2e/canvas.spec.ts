@@ -92,7 +92,7 @@ test("the grid draws the rows and columns that fit in the area", async ({ editor
   // items of 0.2 and a spacing of 0.05: 2 fit.
   await editor.importTheme(
     theme(
-      '<grid name="g"><pos>0.1 0.3</pos><size>0.66 0.5</size><itemSize>0.15 0.2</itemSize>' +
+      '<grid name="g"><pos>0.1 0.3</pos><size>0.66 0.5</size><itemSize>0.15 0.2</itemSize><imageType>cover</imageType>' +
         "<itemSpacing>0.05 0.05</itemSpacing><itemScale>1</itemScale></grid>"
     )
   );

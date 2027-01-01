@@ -1,56 +1,70 @@
-// Sample game: the editor does not read the gamelist of the user. The labels are
-// those of ES-DE in English, which is how themes are usually made.
+// Sample games: the editor does not read the gamelist of the user. The games are not real.
+// The labels are those of ES-DE in English, which is how themes are usually made.
 
+/** The first ones have art, in `public/sample`. It is for the preview only: no theme gets it. */
 export const GAMES = [
-  "Super Mario World",
-  "Sonic the Hedgehog",
-  "Street Fighter II",
-  "Chrono Trigger",
-  "Metroid",
-  "Castlevania",
-  "Mega Man X",
-  "Contra",
-  "Donkey Kong Country",
-  "F-Zero",
-  "Final Fight",
-  "Gradius III",
-  "Kirby Super Star",
-  "Pilotwings",
-  "R-Type",
-  "Secret of Mana",
-  "Star Fox",
-  "Super Metroid",
-  "Tetris Attack",
-  "Zombies Ate My Neighbors",
+  "Iron Lion",
+  "Box3D",
+  "Iron Lion II",
+  "Iron Lion III",
+  "Blue Comet",
+  "Castle of Embers",
+  "Deep Harbor",
+  "Drift Signal",
+  "Emerald Path",
+  "Forgotten Orbit",
+  "Glass Mountain",
+  "Hollow Lantern",
+  "Iron Meadow",
+  "Jade Circuit",
+  "Kite and Thunder",
+  "Lunar Orchard",
+  "Midnight Ferry",
+  "Northern Static",
+  "Paper Kingdom",
+  "Quiet Volcano",
 ];
+const WITH_ART = 4;
+
+const ART = ["miximage", "screenshot", "cover", "3dbox", "marquee", "physicalmedia", "fanart"];
+/** The controller of the sample games, for a theme without its own badge. */
+export const CONTROLLER_ART = "controller";
+
+/** The image of a game for a list of `imageType`: the first type that it has. null: no image. */
+export function artOf(imageType: string, game: number): string | null {
+  // In ES-DE, `image` is a short form of `miximage, screenshot, titlescreen, cover`.
+  const types = imageType.split(/[\s,]+/).map((type) => (type === "image" ? "miximage" : type));
+  const type = game < WITH_ART && types.find((each) => ART.includes(each));
+  return type ? `${type}-${game}` : null;
+}
 
 /** How many of the first games are favorites (they get the star in the list). */
-export const FAVORITES = 2;
+export const FAVORITES = 4;
 
 export const RATING = 4.5;
 
-const RELEASE_DATE = new Date(1990, 10, 21);
+const RELEASE_DATE = new Date(1992, 8, 21);
 const LAST_PLAYED = new Date(2024, 0, 15, 20, 30);
 const CLOCK = new Date(2024, 0, 15, 14, 32);
 
 const SYSTEM_DATA: Record<string, string> = {
-  gamecount: "20 games (2 favorites)",
+  gamecount: "20 games (4 favorites)",
   gamecountGames: "20 games",
   gamecountGamesNoText: "20",
-  gamecountFavorites: "2 favorites",
-  gamecountFavoritesNoText: "2",
+  gamecountFavorites: "4 favorites",
+  gamecountFavoritesNoText: "4",
 };
 
 const METADATA: Record<string, string> = {
   name: GAMES[0],
   description:
-    "Mario and Luigi are on vacation in Dinosaur Land when Princess Toadstool disappears. " +
-    "With the help of Yoshi, they cross seven worlds, forests, ghost houses and castles to " +
-    "find her and to free the dinosaurs that Bowser has trapped inside magic eggs.",
+    "The machines of the city do not obey any more. A young pilot starts the Iron Lion, the " +
+    "only robot that can stop them. Cross the harbor, the towers and the old factory, find the " +
+    "person who gave the order, and switch on the lights of the city before the moon goes down.",
   rating: String(RATING),
-  developer: "Nintendo EAD",
-  publisher: "Nintendo",
-  genre: "Platform / Run Jump",
+  developer: "Box3D Studio",
+  publisher: "Box3D",
+  genre: "Action / Platform",
   players: "1-2",
   favorite: "yes",
   completed: "no",
@@ -80,7 +94,7 @@ export function metadata(field: string, system: SampleSystem): string {
 
 export function dateText(field: string, format: string, relative: boolean | null | undefined): string {
   const isLastPlayed = field === "lastplayed";
-  if (relative ?? isLastPlayed) return isLastPlayed ? "9 days ago" : "34 years ago";
+  if (relative ?? isLastPlayed) return isLastPlayed ? "9 days ago" : "31 years ago";
   return strftime(format, isLastPlayed ? LAST_PLAYED : RELEASE_DATE);
 }
 

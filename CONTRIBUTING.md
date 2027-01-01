@@ -181,7 +181,7 @@ my-theme/
 **2. Change a color.** On the right, click **Variables**. Change `accentColor` to
 `FF8800`. The selected game and the stars become orange.
 
-**3. Move an element.** Click the gray box of the game image and drag it. The
+**3. Move an element.** Click the image of the game and drag it. The
 **Element** tab shows its properties. The `pos` values change.
 
 **4. Change the size of an element.** Drag one of the white squares around it.
@@ -193,7 +193,7 @@ Inspector, set `pos` to `960` and `972` pixels. The file keeps them as parts of 
 **6. Correct an error.** At the top, click the left arrow (**Undo**) or
 the right arrow (**Redo**).
 
-**7. Add a logo.** Put a PNG image with the name `snes.png` in the folder
+**7. Add a logo.** Put a PNG image with the name `megadrive.png` in the folder
 `images/logos`. You can also use [Images of the theme](docs/REFERENCE.md#images-of-the-theme). In ESTh, click **system** above the canvas. The image replaces the
 name of the system. The systems without an image continue to show their names.
 

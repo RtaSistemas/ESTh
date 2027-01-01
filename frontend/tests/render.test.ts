@@ -1,11 +1,12 @@
 // The calculations of the drawing, checked against the ES-DE code. The drawing itself is
 // tested in the browser (e2e/).
 
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { css, parseColor } from "../src/render/color";
-import { badgeLayout, badgesOf, drawElement, elementSize, gridLayout, hasNoSize, type Drawable, type Scene } from "../src/render/elements";
+import { badgeLayout, badgesOf, drawElement, elementSize, gridLayout, hasHardEdges, hasNoSize, type Drawable, type Scene } from "../src/render/elements";
 import { fitAxis, fitInside } from "../src/render/image";
-import { dateText, strftime } from "../src/render/sample";
+import { GAMES, artOf, dateText, strftime } from "../src/render/sample";
 import { changeCase, layoutText, wrapText, type TextStyle } from "../src/render/text";
 
 const measure = (text: string) => text.length * 10;
@@ -104,7 +105,7 @@ it("dates: lastplayed is relative by default, releasedate is not", () => {
   expect(strftime("%d/%m/%Y %H:%M %q %%", new Date(2024, 0, 5, 7, 3))).toBe("05/01/2024 07:03  ");
   // ES-DE has no names of months or days.
   expect(strftime("%b %d, %A", new Date(2024, 0, 5))).toBe(" 05, ");
-  expect(dateText("releasedate", "%Y", null)).toBe("1990");
+  expect(dateText("releasedate", "%Y", null)).toBe("1992");
   expect(dateText("lastplayed", "%Y", null)).toBe("9 days ago");
   expect(dateText("lastplayed", "%Y", false)).toBe("2024");
 });
@@ -166,4 +167,34 @@ it(":space: is a space only in defaultValue, as in ES-DE", () => {
   };
   expect(drawn({ text: ":space:" })).toBe(":space:");
   expect(drawn({ metadata: "unknown", defaultValue: ":space:" })).toBe("");
+});
+
+describe("art of the sample games", () => {
+  it("follows the order of imageType, as ES-DE does", () => {
+    expect(artOf("cover", 0)).toBe("cover-0");
+    expect(artOf("backcover, 3dbox", 2)).toBe("3dbox-2");
+    expect(artOf("image", 1)).toBe("miximage-1");
+    expect(artOf("titlescreen", 0)).toBeNull();
+    expect(artOf("none", 0)).toBeNull();
+    expect(artOf("", 0)).toBeNull();
+  });
+
+  it("does not repeat: the games after the fourth have no art", () => {
+    const art = GAMES.map((_, game) => artOf("cover", game)).filter(Boolean);
+    expect(art).toEqual(["cover-0", "cover-1", "cover-2", "cover-3"]);
+    expect(new Set(GAMES).size).toBe(GAMES.length);
+  });
+
+  it("is in the program, for each type and game", () => {
+    for (const type of ["cover", "3dbox", "marquee", "screenshot", "miximage", "physicalmedia", "fanart"]) {
+      for (let game = 0; game < 4; game++) expect(existsSync(`public/sample/${artOf(type, game)}.webp`)).toBe(true);
+    }
+  });
+
+  it("gives no advice about hard edges: the images of the user have another size", () => {
+    const art = Object.assign(document.createElement("canvas"), { naturalWidth: 10, naturalHeight: 10 });
+    const scene = { reference: [1000, 500], view: "gamelist", image: () => null, sample: () => art } as unknown as Scene;
+    const image = { type: "image", name: "a", properties: { imageType: "cover", size: [1, 1] } } as Drawable;
+    expect(hasHardEdges(image, scene)).toBe(false);
+  });
 });

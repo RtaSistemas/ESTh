@@ -10,6 +10,8 @@ let nextFont = 1;
 
 export interface Assets {
   image(path: string): HTMLImageElement | null;
+  /** The art of a sample game (`artOf`, in sample.ts). It is part of the program. */
+  sample(art: string): HTMLImageElement | null;
   font(path: string): string;
   animation(path: string): Animation | null;
   /** The file is there, but it is not an animation that the browser can read. */
@@ -47,24 +49,28 @@ export function useAssets(
     if (mounted.current) redraw((version) => version + 1);
   }, []);
 
+  function load(url: string): HTMLImageElement | null {
+    const known = images.current;
+    if (known.has(url)) return known.get(url)!;
+    known.set(url, null);
+    const image = new Image();
+    // In development, the images come from another port; without this, the browser
+    // does not allow reading the canvas.
+    image.crossOrigin = "anonymous";
+    image.onload = () => {
+      known.set(url, image);
+      loaded();
+    };
+    image.src = url;
+    return null;
+  }
+
   return {
     image(path) {
       const url = imageUrl(path);
-      if (!url) return null;
-      const known = images.current;
-      if (known.has(url)) return known.get(url)!;
-      known.set(url, null);
-      const image = new Image();
-      // In development, the images come from another port; without this, the browser
-      // does not allow reading the canvas.
-      image.crossOrigin = "anonymous";
-      image.onload = () => {
-        known.set(url, image);
-        loaded();
-      };
-      image.src = url;
-      return null;
+      return url ? load(url) : null;
     },
+    sample: (art) => load(`/sample/${art}.webp`),
     font(path) {
       const url = path && fontUrl(path);
       if (!url) return FALLBACK_FONT;

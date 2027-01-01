@@ -45,21 +45,38 @@ test("shows the systems without an image, the small images and the wrong names",
   await expect(dialog.getByText("No image is smaller than the others of its set.")).toBeVisible();
 });
 
+test("the sample games show their art, and none of it goes into the theme", async ({ editor }) => {
+  const { page } = editor;
+  const art: string[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/sample/") && response.ok()) art.push(response.url().split("/sample/")[1]);
+  });
+  const view = '<grid name="g"><pos>0 0</pos><size>1 1</size><itemSize>0.15 0.2</itemSize><imageType>cover</imageType></grid>' +
+    '<image name="i"><pos>0.5 0.5</pos><size>0.2 0.2</size><imageType>titlescreen, image</imageType></image>' +
+    '<badges name="b"><pos>0 0.5</pos><slots>controller</slots></badges>';
+  await openTheme(editor, { "theme.xml": `<theme><view name="gamelist">${view}</view></theme>` });
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await editor.showView("gamelist");
+  await expect.poll(() => [...art].sort()).toEqual(
+    ["controller.webp", "cover-0.webp", "cover-1.webp", "cover-2.webp", "cover-3.webp", "miximage-0.webp"]);
+  expect(readdirSync(editor.folder)).toEqual(["theme.xml"]);
+});
+
 test("adds images with the names of the systems, asks before it replaces, and shows them at once", async ({ editor }) => {
   const { page } = editor;
   const dialog = await openTheme(editor, {
     "theme.xml": THEME("./art/${system.theme}.png"),
-    "art/snes.png": png(RED),
+    "art/megadrive.png": png(RED),
     "art/gb.png": png(RED),
   });
   await editor.expectPixel(0.5, 0.5, RED);
   await dialog.getByLabel("Add images", { exact: true }).setInputFiles([
-    file("Super Nintendo.png", png(BLUE)),
+    file("Mega Drive.png", png(BLUE)),
     file("Sega Mark III.png", png(BLUE)),
     file("IMG_1.png", png(BLUE)),
     { ...file("nes.jpg", png(BLUE)), mimeType: "image/jpeg" },
   ]);
-  await expect(dialog.getByLabel("System of Super Nintendo.png")).toHaveValue("snes");
+  await expect(dialog.getByLabel("System of Mega Drive.png")).toHaveValue("megadrive");
   await expect(dialog.getByLabel("System of Sega Mark III.png")).toHaveValue("mark3");
   await expect(dialog.getByText("ES-DE looks for .png files here")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Copy 1 image" })).toBeEnabled();
@@ -71,8 +88,8 @@ test("adds images with the names of the systems, asks before it replaces, and sh
 
   await expect(dialog.getByRole("status")).toHaveText("3 images are in the theme now.");
   await expect(dialog.getByRole("heading", { name: "4 systems have it" })).toBeVisible();
-  expect(readdirSync(join(editor.folder, "art")).sort()).toEqual(["gb.png", "mark3.png", "psx.png", "snes.png"]);
-  expect(readFileSync(join(editor.folder, "art/snes.png"))).toEqual(png(BLUE));
+  expect(readdirSync(join(editor.folder, "art")).sort()).toEqual(["gb.png", "mark3.png", "megadrive.png", "psx.png"]);
+  expect(readFileSync(join(editor.folder, "art/megadrive.png"))).toEqual(png(BLUE));
   const [backup] = readdirSync(join(editor.folder, ".esth-backup/art"));
   expect(readFileSync(join(editor.folder, ".esth-backup/art", backup))).toEqual(png(RED));
   await dialog.getByRole("button", { name: "Close" }).click();

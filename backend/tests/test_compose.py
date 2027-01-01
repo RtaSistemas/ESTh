@@ -99,7 +99,7 @@ def test_only_the_chosen_blocks_apply(theme):
 
     default = theme(files)
     assert default["selected"] == {"variant": "list", "colorScheme": "light", "fontSize": "medium",
-                                   "aspectRatio": "16:9", "system": "snes"}
+                                   "aspectRatio": "16:9", "system": "megadrive"}
     assert find(default, "a")["properties"] == {"color": "FFFFFF", "fontSize": 0.2}
     assert find(default, "both") and find(default, "all") and not find(default, "only-grid")
 
@@ -212,7 +212,7 @@ def test_a_property_for_collections_does_not_apply_to_a_system(theme):
     result = theme({"theme.xml": gamelist(text("a", text="${system.name}")
                                           + text("a", text="${system.name.autoCollections}"))})
 
-    assert find(result, "a")["properties"]["text"] == "snes"
+    assert find(result, "a")["properties"]["text"] == "megadrive"
     assert result["warnings"] == []
 
 
@@ -233,12 +233,11 @@ def test_what_makes_es_de_refuse_the_theme_is_reported(theme):
 
 def test_the_system_carousel_shows_each_neighbor_with_its_own_theme(theme):
     files = {"theme.xml": '<view name="system"><carousel name="c"><staticImage>./${system.theme}.svg'
-                          "</staticImage></carousel></view>", "snes.svg": "x"}
+                          "</staticImage></carousel></view>", "megadrive.svg": "x"}
     entries = theme(files)["systemEntries"]
 
     assert len(entries) == 11
-    assert entries[5] == {"name": "Nintendo SNES (Super Nintendo)", "image": "snes.svg",
-                          "text": "Nintendo SNES (Super Nintendo)"}
+    assert entries[5] == {"name": "Sega Mega Drive", "image": "megadrive.svg", "text": "Sega Mega Drive"}
     assert all(entry["image"] is None for entry in entries if entry is not entries[5])
 
 

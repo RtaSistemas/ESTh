@@ -126,7 +126,7 @@ export function PathDialog({ folder, property, kind, file, current, system, onCh
             <code>{pathFrom(file, chosen)}</code>
             {chosenReady && (
               <p>
-                Then put the files in the theme, with the name of each system: <code>{forSystem(chosen, "snes")}</code>,{" "}
+                Then put the files in the theme, with the name of each system: <code>{forSystem(chosen, "megadrive")}</code>,{" "}
                 <code>{forSystem(chosen, "gb")}</code>…
               </p>
             )}

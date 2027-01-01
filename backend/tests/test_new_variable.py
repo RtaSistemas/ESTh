@@ -153,7 +153,7 @@ def test_a_name_that_is_not_correct_is_refused(model, name):
 
 
 def test_a_variable_only_for_some_systems_is_refused(model, tmp_path):
-    (tmp_path / "snes.xml").write_bytes("<theme><variables><mine>00FF00</mine></variables></theme>".encode())
+    (tmp_path / "megadrive.xml").write_bytes("<theme><variables><mine>00FF00</mine></variables></theme>".encode())
     (tmp_path / "theme.xml").write_bytes(THEME.replace("./colors.xml", "./${system.theme}.xml").encode())
     model = open_theme(str(tmp_path))["model"]
     with pytest.raises(ChangeError, match="the system 3do"):

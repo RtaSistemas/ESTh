@@ -102,7 +102,7 @@ export function ImagesDialog({ folder, onAdded, onClose }: ImagesDialogProps) {
         {!check && !error && <p className="variables-note">Reading the images…</p>}
         {check && tab === "system" && !current && (
           <p className="variables-note">
-            This theme has no images with the name of a system, such as <code>images/logos/snes.png</code>. Use{" "}
+            This theme has no images with the name of a system, such as <code>images/logos/megadrive.png</code>. Use{" "}
             <strong>Add images</strong> to make the first ones.
           </p>
         )}
