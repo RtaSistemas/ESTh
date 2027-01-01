@@ -29,6 +29,7 @@ const PATHS = {
   oneUp: "M12 19V6m0 0-5 5m5-5 5 5",
   oneDown: "M12 5v13m0 0-5-5m5 5 5-5",
   toBack: "M5 20h14M12 4v11m0 0-4-4m4 4 4-4",
+  check: "m5 12.5 4.5 4.5L19 7.5",
   warning: "M12 4 2.5 20h19zM12 10v4.5M12 17.5v.1",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   play: "M8 5v14l11-7z",

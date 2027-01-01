@@ -8,7 +8,7 @@ import type { Handle, PixelBox } from "../geometry";
 import { drawOrder, editTarget, type Item } from "../items";
 import { isHidden, drawElement, elementSize, type Scene } from "../render/elements";
 import type { Schema } from "../schema/types";
-import { CanvasMarks, type MarksHandle } from "./CanvasMarks";
+import { CanvasMarks, ON_SELECTION, SELECTION, type MarksHandle } from "./CanvasMarks";
 
 /** New position of an element and, if its size changed, the size property. */
 export interface Placement {
@@ -56,15 +56,12 @@ interface CanvasProps {
   isPlaying: boolean;
 }
 
-// Only the blue tones of the app, so that the marks do not compete with the
-// colors of the theme. Each one was checked against the canvas background
-// (#141620): the first three have a contrast of 3.84:1 or more, and the fourth,
-// used only as the selection outline and never as a fill, 7.16:1.
+// Quiet tones, so that the areas do not compete with the colors of the theme.
+// Each one has a contrast of 3.84:1 or more on a dark background.
 const CANVAS_HEX = {
   slateBlue: "#5d80ab", // contrast 4.41
   teal: "#458487", // contrast 4.21
   indigo: "#6272a5", // contrast 3.84
-  lightBlue: "#4a90ff", // only for the selection outline
 } as const;
 
 // In the file mode, a background color shows the area of each element even without
@@ -86,7 +83,6 @@ const FALLBACK_COLOR: Record<string, string> = {
   systemstatus: `${CANVAS_HEX.indigo}4d`,
 };
 
-const SELECTION_COLOR = CANVAS_HEX.lightBlue;
 
 // The handles of the selection: the corners, and the middle of each side.
 const HANDLES: Array<{ name: string; handle: Handle; cursor: string }> = [
@@ -535,12 +531,22 @@ export function Canvas({
                   sceneFunc={(context) => drawElement(context._context, element, [box.width, box.height], scene)}
                 />
               )}
+              {isSelected && (
+                <Rect
+                  name={MARK}
+                  width={box.width}
+                  height={box.height}
+                  stroke={ON_SELECTION}
+                  strokeWidth={4 / displayScale}
+                  listening={false}
+                />
+              )}
               {(isSelected || !positioned) && (
                 <Rect
                   name={MARK}
                   width={box.width}
                   height={box.height}
-                  stroke={isSelected ? SELECTION_COLOR : "#e8e9eccc"}
+                  stroke={isSelected ? SELECTION : "#e8e9eccc"}
                   strokeWidth={(isSelected ? 2 : 1.5) / displayScale}
                   dash={positioned ? undefined : [6 / displayScale, 4 / displayScale]}
                   listening={false}
@@ -553,7 +559,7 @@ export function Canvas({
           <Shape
             name={MARK}
             listening={false}
-            stroke="#7aa2f766"
+            stroke={`${SELECTION}66`}
             strokeWidth={1 / displayScale}
             sceneFunc={(context, shape) => {
               context.beginPath();
@@ -580,13 +586,13 @@ export function Canvas({
           const y = above >= 0 ? above : below + tagHeight <= refH ? below : box.y + gap;
           return (
             <Label name={MARK} key={`label-${item.id}`} x={Math.max(0, box.x)} y={y} listening={false}>
-              <Tag fill={isSelected ? SELECTION_COLOR : "#0b0c0fcc"} cornerRadius={3 / displayScale} />
+              <Tag fill={isSelected ? SELECTION : "#0b0c0fcc"} cornerRadius={3 / displayScale} />
               <KonvaText
                 text={positioned ? `${type}:${name}` : `${type}:${name} · no real pos`}
                 fontSize={fontSize}
                 fontFamily="Inter Variable, sans-serif"
                 padding={4 / displayScale}
-                fill={isSelected ? "#ffffff" : "#e8e9ec"}
+                fill={isSelected ? ON_SELECTION : "#e8e9ec"}
                 fontStyle={isSelected ? "bold" : "normal"}
               />
             </Label>
@@ -615,9 +621,11 @@ export function Canvas({
                 width={handleSize}
                 height={handleSize}
                 fill="#ffffff"
-                stroke={SELECTION_COLOR}
+                stroke={SELECTION}
                 strokeWidth={1.5 / displayScale}
                 cornerRadius={2 / displayScale}
+                shadowColor={ON_SELECTION}
+                shadowBlur={3 / displayScale}
                 draggable
                 onMouseEnter={(e) => showCursor(e, cursor)}
                 onMouseLeave={(e) => showCursor(e, "")}

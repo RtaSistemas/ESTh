@@ -1152,10 +1152,12 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <svg className="brand-mark" viewBox="0 0 24 24" role="img" aria-label="ESTh">
-          <rect width="24" height="24" rx="7" />
-          <path d="M6.5 7.5h11v7h-11zM9.5 17.5h5" />
-        </svg>
+        <div className="brand">
+          <img src="/icon.svg" alt="" />
+          <span>
+            ES<span>Th</span>
+          </span>
+        </div>
         <Menu label="Theme">
           <h3>Theme</h3>
           <button className="btn" onClick={() => setNamingTheme(true)} title="Make the folder of a new theme">
@@ -1260,7 +1262,10 @@ export default function App() {
             {model.folder ? (
               <div className="folder-status" role="status" title={model.folder}>
                 <strong>{nameOf(model.folder)}</strong>
-                <span className={`save-state${isSaved ? "" : " unsaved"}`}>{isSaved ? "Saved" : "Not saved"}</span>
+                <span className={`save-state${isSaved ? "" : " unsaved"}`}>
+                  <Icon name={isSaved ? "check" : "warning"} size={14} />
+                  {isSaved ? "Saved" : "Not saved"}
+                </span>
               </div>
             ) : (
               <div className="theme-name">Theme without a folder</div>
