@@ -2,7 +2,7 @@
 
 **Draw your ES-DE theme with the mouse. See the result immediately.**
 
-![The ESTh editor, and the same theme in ES-DE](docs/images/hero.webp)
+![ESTh. Draw the theme. See it in ES-DE. Free and open source, for Windows and Linux](docs/images/cover.webp)
 
 ESTh is a visual editor for the themes of [ES-DE](https://es-de.org) (EmulationStation Desktop Edition).
 You move, resize and color the parts of the screen. ESTh writes the XML files.
@@ -30,6 +30,8 @@ file, and makes a backup before it writes.
 
 A theme is a folder with XML files and images. Without an editor, you change numbers in a file, start ES-DE, look
 at the result, and do it again. ESTh shows the result while you edit.
+
+![The editor: the elements on the left, the screen in the center, the properties on the right](docs/images/gamelist.webp)
 
 ```mermaid
 flowchart LR
@@ -71,6 +73,16 @@ From an empty folder to the real ES-DE, in less than six minutes. It has a voice
 | Correct a problem | [Problems and solutions](docs/REFERENCE.md#problems-and-solutions) |
 | Know how the program operates inside | [Architecture](docs/ARCHITECTURE.md) |
 | Change the program | [Contributing](CONTRIBUTING.md) |
+
+## Related projects
+
+ESTh is one of three programs for a game library:
+
+- [EmuPipeline](https://github.com/RtaSistemas/EVS) prepares the library.
+- [box3d](https://github.com/RtaSistemas/box3d) makes the art.
+- **ESTh** draws the screen of ES-DE.
+
+You can use each one without the others.
 
 ## Before you use it
 

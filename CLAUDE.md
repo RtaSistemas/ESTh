@@ -283,8 +283,12 @@ frontend/src/
   documentos. `test_docs.py` acusa português no código. Só este arquivo e os commits
   são em português.
 - **Aparência**: cores, raios e fontes só pelas variáveis do topo de
-  `styles.css`. A interface é neutra e o azul marca só ação e seleção, para não
-  competir com o tema editado. Mudou a tela: olhe capturas de mais de um tema.
+  `styles.css`. A interface é neutra e o ciano marca só ação, seleção e foco, para não
+  competir com o tema editado; o magenta é só do nome. `--border` é só divisor: o que se clica leva
+  `--border-strong` (3:1). Botão cheio tem texto `--on-accent`, e só um por tela. `tests/colors.test.ts` mede o
+  contraste e recusa cor fora do topo. A identidade é comum ao box3d e ao EmuPipeline, e nunca vai para o tema do usuário. Fontes vêm do
+  próprio programa (`@fontsource`), com a licença. No canvas, a seleção tem borda escura, para aparecer em tema claro.
+  Mudou a tela: olhe capturas de mais de um tema.
 
 ## Armadilhas conhecidas
 
