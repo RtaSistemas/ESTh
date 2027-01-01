@@ -9,13 +9,14 @@ Extract the file and start `esth`. The editor opens in your browser. You do not 
 
 **New in this version**
 
-The program is the same as in 0.2.1. The documents and the video are new:
+ESTh has a new look. It is the same as in [EmuPipeline](https://github.com/RtaSistemas/EVS) and [box3d](https://github.com/RtaSistemas/box3d). All the functions are the same:
 
-- The video has a voice in English and subtitles. It ends with the theme in the real ES-DE.
-- The user guide shows each step with pictures.
-- A new reference explains each function, element and limit.
+- Cyan shows the main action, the selection and the focus. The fields and the buttons have a clearer outline.
+- The selection on the canvas has a dark edge. Thus you can see it on a light theme too.
+- There is a new icon and a new name at the top, and new letters for the values and the paths.
+- The pictures of the guide and the video show the new look.
 
-Version 0.2.1 made the preview agree with ES-DE 3.5.0 in more places.
+Your themes do not change: these colors are only for the editor.
 
 Themes from versions 0.1 and 0.2 open without changes.
 
